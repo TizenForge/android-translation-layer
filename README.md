@@ -17,7 +17,7 @@ This is the TizenForge fork of the [Android Translation Layer](https://gitlab.co
 
 ## Getting started
 
-You need a Linux PC (`x86_64`) with [Nix](https://nixos.org/download/) and flakes.
+You need a Linux PC (`x86_64`) with [Nix](https://nixos.org/download/) and flakes. The build runs some ARM programs, so the PC also needs QEMU user emulation for `arm` in `binfmt_misc`. On Debian and Ubuntu, the package `qemu-user-static` sets it up.
 
 Build the runtime for the TV and for the x86 desktop build:
 
