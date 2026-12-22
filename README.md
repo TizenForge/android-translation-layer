@@ -2,20 +2,37 @@
 
 # Android Translation Layer for Tizen
 
-Run unchanged Android TV apps on Samsung TVs with Tizen. You do not need Android on the TV or a Samsung partner account. You do not root the TV: `tizenforge setup` gets temporary root access in memory over Developer Mode, on supported firmware.
+Run Android TV apps on Samsung TVs with Tizen. Install one APK from a Linux PC and control it with the TV remote. The first app installs a shared runtime. Samsung Home stays in place.
 
-This is the TizenForge fork of the [Android Translation Layer](https://gitlab.com/android_translation_layer/android_translation_layer) (ATL), with changes since 2026. ATL runs Android apps on a Linux desktop with GTK. This fork has no GTK code. It uses the Java framework and the native graphics code of Android 12, and it replaces the system services of Android with small classes for the TV. ART comes from [art_standalone](https://github.com/TizenForge/art-standalone), and the Android libraries load through [bionic_translation](https://github.com/TizenForge/bionic-translation).
+## Install an app
 
-> Most of the TizenForge changes in this fork were written with AI tools.
+Use the [development CLI](https://github.com/TizenForge/tizenforge#getting-started) with Developer Mode enabled. With a compatible CLI binary you do not need Nix, root or a Samsung partner account. Replace `app.apk` with the path to your APK.
+
+```sh
+tizenforge check
+tizenforge install app.apk
+```
+
+Select the app in the TV app list. Save the package ID from the install output. A successful check does not guarantee that the TV will accept the signing certificate or that the app will play protected media.
+
+### Remove an app
+
+Use `tizenforge uninstall org.smarttube.stable` for SmartTube Stable. For another app, substitute its package ID. Once all Android apps are gone, you can remove the shared runtime with `tizenforge uninstall io.github.tizenforge.atl`.
+
+### What runs on the TV
+
+This TizenForge fork of the [Android Translation Layer](https://gitlab.com/android_translation_layer/android_translation_layer) replaces the desktop GTK interface with TV integration. It uses the Android 12 Java framework and graphics code. [ART Standalone](https://github.com/TizenForge/art-standalone) runs the app code. [Bionic Translation](https://github.com/TizenForge/bionic-translation) loads native libraries. [APK Wrapper](https://github.com/TizenForge/apk-wrapper) builds each TV package.
 
 ## Status
 
-- The apps target Tizen 6.5 to 10. The test TV is a Samsung S90C with Tizen 7.
-- SmartTube, NewPipe, Jellyfin, VLC, Kodi, RetroArch, Moonlight and Wholphin start, play their media with the decoders of the TV, and take the keys of the remote.
-- Text fields use the Samsung keyboard of the TV.
+- The target range is Tizen 6.5 to 10. Only the Samsung S90C with Tizen 7.0 has been tested.
+- SmartTube and Jellyfin played media with the TV decoders and responded to the remote. Text fields use the Samsung keyboard. Most tests did not include account sign-in.
+- The runtime uses 32-bit ARM. Apps with only 64-bit code or a dependency on Google Play Services do not work. [Full setup](https://github.com/TizenForge/system) adds on-TV installation and Widevine support and needs root.
 - On the x86 desktop build, each of the 54 JUnit modules gives the result of the Android 12 emulator or a written reason. Of 9456 tests in six CTS modules of Android 12, 9242 pass and 196 have a written reason for a different result.
 
 ## Getting started
+
+These steps build the runtime itself. To use a packaged runtime, follow [Install an app](#install-an-app).
 
 You need a Linux PC (`x86_64`) with [Nix](https://nixos.org/download/) and flakes. The build runs some ARM programs, so the PC also needs QEMU user emulation for `arm` in `binfmt_misc`. On Debian and Ubuntu, the package `qemu-user-static` sets it up.
 
@@ -38,7 +55,7 @@ tests/desktop/run.sh app.apk /var/tmp/out 30
 
 ## Run an app on the TV
 
-For daily use, each Android app is a Tizen app of its own. Install each APK with `tizenforge install app.apk`. It makes the Tizen app on the PC and installs the Android runtime when the TV has none. Root and Nix are not necessary. The [setup guide](https://tizenforge.github.io/setup.html) shows the steps. A site flake can also make the package of each app with `lib.wrap` of this flake.
+For normal use, [install the APK](#install-an-app) from your PC. Each app has its own icon and package ID.
 
 For development, run an APK without a session with [tizenforge](https://github.com/TizenForge/tizenforge) alone: `tizenforge run --root app.apk --build --atl path:<checkout of ATL>`. To run an app with a session of `devtools/tv/sessions`, you need `tizenforge` on `PATH` and a folder with the APKs:
 
@@ -67,6 +84,8 @@ Pin the APK in `tests/apps/apks.nix` and run `tests/run app-api`. The check list
 - [Open work](docs/todo.md): the open items and the decisions of the owner.
 - [DRM](docs/drm.md): how `MediaDrm` plays Widevine streams, with the test results.
 - [Projectivy Launcher](docs/projectivy.md): the launcher as the Home app, with the result of each option.
+
+> Most of the TizenForge changes in this fork were written with AI tools.
 
 ## License
 
