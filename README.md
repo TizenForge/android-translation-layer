@@ -6,7 +6,7 @@ Run Android TV apps on Samsung TVs with Tizen. Install one APK from a Linux PC a
 
 ## Install an app
 
-Use the [development CLI](https://github.com/TizenForge/tizenforge#getting-started) with Developer Mode enabled. With a compatible CLI binary you do not need Nix, root or a Samsung partner account. Replace `app.apk` with the path to your APK.
+Use the [TizenForge CLI](https://github.com/TizenForge/tizenforge#getting-started) with Developer Mode enabled. You do not need Nix, root or a Samsung partner account. Replace `app.apk` with the path to your APK.
 
 ```sh
 tizenforge check
