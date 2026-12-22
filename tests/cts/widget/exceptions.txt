@@ -1,0 +1,12 @@
+fail android.widget.cts.NumberPickerTest#testAccessValue | Views send accessibility events only when an accessibility service runs, and the TV has none.
+fail android.widget.cts.NumberPickerTest#testInteractionWithSwipeUp | Views send accessibility events only when an accessibility service runs, and the TV has none.
+fail android.widget.cts.SearchView_CursorTest#testSuggestionSelection | UiDevice finds views through an accessibility service, and the TV has none.
+fail android.widget.cts.TextViewTest#testDynamicLayoutReflowCrash_b75652829 | The AOSP TV keyboard writes the text again when it opens and drops the selected text.
+fail android.widget.cts.TextViewTest#testSetImeHintLocalesChangesInputType | The ICU data of the runtime is older and has an era in the date pattern of Persian.
+fail android.widget.cts.ToastTest#testAccessDuration_when*ToastAndWithA11yTimeoutEnabled | The TV has no accessibility service that sets a longer time.
+fail android.widget.cts.ToastTest#testCustomToastBlocked_whenBehindTranslucentActivity | The test needs a second app, and ATL runs one app.
+fail android.widget.cts.ToastTest#testCustomToastBlocked_whenInTheBackground | The test starts another app to go to the background, and ATL runs one app.
+fail android.widget.cts.ToastTest#testCustomToastPostedWhileInForeground_notShownWhenAppGoesToBackground | The test starts another app to go to the background, and ATL runs one app.
+fail android.widget.cts.ToastTest#testHideTextToastAfterExpirationOfFirstShowCall_despiteRepeatedShowCalls | The toast of an earlier test without its accessibility event is still in the queue. The test passes alone.
+fail android.widget.cts.ToastTest#testRateLimitingToastsWhenInBackground | The test starts another app to go to the background, and ATL runs one app.
+fail android.widget.cts.ToastTest#testShow_when*Toast_sendsAccessibilityEvent | Views send accessibility events only when an accessibility service runs, and the TV has none.

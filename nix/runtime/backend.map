@@ -1,0 +1,2 @@
+/* An exported C++ symbol keeps its section, and only the C and JNI symbols have a user outside the library. */
+{ local: _Z*; };

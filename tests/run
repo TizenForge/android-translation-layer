@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Runs the tests of ATL on the PC without a screen: run [--list] [name]...
+
+A name is a check, for example junit-input, cts-view or app-fdroid, or its last part, for example input. A pattern such as "app-*" is possible.
+Without a name, all checks run. Nix runs them in parallel, and a check without a change does not run again.
+JOBS=<n> sets the number of checks at the same time (default 10).
+"""
+import fnmatch
+import json
+import os
+import subprocess
+import sys
+import time
+
+REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+
+
+def checks():
+    """The derivation and the output of each check. The one evaluation here serves the whole run."""
+    apply = "builtins.mapAttrs (_: check: [ check.drvPath check.outPath ])"
+    command = ["nix", "eval", "--json", REPO + "#checks.x86_64-linux", "--apply", apply]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode:
+        sys.exit(result.stderr)
+    return json.loads(result.stdout)
+
+
+def missing(every, chosen):
+    """The checks without a valid output. Nix leaves the output of a failed build in the store, so the path alone proves nothing."""
+    command = ["nix", "path-info", "--json", "--json-format", "1"] + [every[name][1] for name in chosen]
+    valid = json.loads(subprocess.run(command, capture_output=True, text=True).stdout)
+    return [name for name in chosen if not valid.get(every[name][1])]
+
+
+def select(every, wanted):
+    chosen = []
+    for word in wanted:
+        found = [name for name in every if fnmatch.fnmatchcase(name, word)] or [name for name in every if name.split("-", 1)[-1] == word]
+        if not found:
+            sys.exit("no check %s, see: tests/run --list" % word)
+        chosen += found
+    return list(dict.fromkeys(chosen))
+
+
+def main():
+    wanted = sys.argv[1:]
+    if "-h" in wanted or "--help" in wanted:
+        print(__doc__)
+        return 0
+    begin = time.monotonic()
+    every = checks()
+    if wanted == ["--list"]:
+        print("\n".join(every))
+        return 0
+    chosen = select(every, wanted) if wanted else list(every)
+    waiting = missing(every, chosen)
+    if waiting:
+        command = ["nix", "build", "--no-link", "--keep-going", "--max-jobs", os.environ.get("JOBS", "10"), "--cores", "4"]
+        build = subprocess.run(command + [every[name][0] + "^out" for name in waiting], capture_output=True, text=True)
+    failed = missing(every, chosen)
+    unbuilt = False
+    for name in failed:
+        log = subprocess.run(["nix", "log", every[name][0]], capture_output=True, text=True).stdout
+        if log:
+            print("== %s\n%s\n" % (name, "\n".join(log.splitlines()[-40:])))
+        else:
+            unbuilt = True
+    if unbuilt:
+        print("== a part of these checks does not build\n%s\n" % "\n".join(build.stderr.splitlines()[:60]))
+    if wanted:
+        for name in chosen:
+            if name not in failed and os.path.isfile(every[name][1]):
+                with open(every[name][1], errors="replace") as f:
+                    print("%s: %s" % (name, (f.read().splitlines() or ["pass"])[-1]))
+    for name in failed:
+        print("FAILED " + name)
+    unchanged = len(chosen) - len(waiting)
+    print("%d of %d checks pass, %d without a change, %.0f s" % (len(chosen) - len(failed), len(chosen), unchanged, time.monotonic() - begin))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,29 @@
+{
+  "apk": "jellyfin.apk",
+  "seconds": 60,
+  "options": [
+    "-Xusejit:true",
+    "-Xnoimage-dex2oat",
+    "-Xmx256m",
+    "-Xuse-stderr-logger"
+  ],
+  "reset": [
+    "files/authentication_store.json"
+  ],
+  "start_ms": 10000,
+  "steps": [
+    ["enter", 2000],
+    [{"text": "${jellyfin_server}"}, 2500],
+    ["return", 1500],
+    ["enter", 8000],
+    ["left", 1000],
+    ["enter", 4000],
+    ["down", 1000],
+    ["enter", 4000],
+    [{"secret": "jellyfin_user"}, 2000],
+    ["return", 2000],
+    [{"secret": "jellyfin_password"}, 5000],
+    ["return", 1000],
+    ["enter", 1000]
+  ]
+}

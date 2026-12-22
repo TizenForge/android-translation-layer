@@ -1,0 +1,6 @@
+<activity android:name="test.junit.HostActivity" android:exported="true" />
+<activity android:name="test.junit.LayoutFragmentTest$LayoutActivity" android:exported="true" />
+<activity android:name="test.junit.PreferenceActivityTest$HeaderActivity" android:exported="true" />
+<activity android:name="test.junit.PreferenceFragmentTest$SettingsActivity" android:exported="true" />
+<activity android:name="test.junit.StoppedFragmentManagerTest$CoverActivity" android:exported="true" />
+<activity android:name="test.junit.StoppedFragmentManagerTest$SingleTopActivity" android:exported="true" />

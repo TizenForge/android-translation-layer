@@ -1,0 +1,4 @@
+<activity android:name="test.junit.HostActivity" android:exported="false" />
+<activity android:name="test.junit.ActivityCrashTest$ConstructorActivity" android:exported="false" />
+<activity android:name="test.junit.ActivityCrashTest$CreateActivity" android:exported="false" />
+<provider android:name="test.junit.ProviderCrashTest$Provider" android:authorities="test.junit.crash" android:exported="false" android:process=":other" android:multiprocess="true" />

@@ -1,0 +1,1 @@
+<activity android:name="test.junit.WebTestCase$TestActivity" android:exported="true" />

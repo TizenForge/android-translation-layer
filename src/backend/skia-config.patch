@@ -1,0 +1,40 @@
+The backend builds Skia without RAW and HEIF decoders, PDF and Vulkan.
+
+--- a/SkUserConfig.h
++++ b/SkUserConfig.h
+@@ -11,9 +11,6 @@
+ #define SK_CODEC_DECODES_PNG
+ #endif
+ 
+-#ifndef SK_CODEC_DECODES_RAW
+-#define SK_CODEC_DECODES_RAW
+-#endif
+ 
+ #ifndef SK_CODEC_DECODES_WEBP
+ #define SK_CODEC_DECODES_WEBP
+@@ -55,25 +52,13 @@
+ #define SK_HAS_ANDROID_CODEC
+ #endif
+ 
+-#ifndef SK_HAS_HEIF_LIBRARY
+-#define SK_HAS_HEIF_LIBRARY
+-#endif
+ 
+-#ifndef SK_SUPPORT_PDF
+-#define SK_SUPPORT_PDF
+-#endif
+ 
+ #ifndef SK_USE_LIBGIFCODEC
+ #define SK_USE_LIBGIFCODEC
+ #endif
+ 
+-#ifndef SK_USE_VMA
+-#define SK_USE_VMA
+-#endif
+ 
+-#ifndef SK_VULKAN
+-#define SK_VULKAN
+-#endif
+ 
+ #ifndef SK_XML
+ #define SK_XML

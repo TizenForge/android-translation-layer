@@ -1,0 +1,1 @@
+test.junit.ActivityTest#testDataWithoutASchemeHasNoActivity | ATL does not know which addresses have a handler

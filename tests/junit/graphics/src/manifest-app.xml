@@ -1,0 +1,3 @@
+<activity android:name="test.junit.LayoutTransitionTest$TestActivity" android:exported="true" />
+<provider android:name="test.junit.ContentResolverQueryTest$SignalProvider" android:authorities="test.junit.query.signal" android:exported="false" />
+<provider android:name="test.junit.ContentResolverQueryTest$BundleProvider" android:authorities="test.junit.query.bundle" android:exported="false" />

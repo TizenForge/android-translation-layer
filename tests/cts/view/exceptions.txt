@@ -1,0 +1,16 @@
+fail android.view.cts.ASurfaceControlBackPressureTest#* | The TV has no SurfaceFlinger, and ASurfaceControl and ASurfaceTransaction give errors.
+fail android.view.cts.ASurfaceControlTest#* | The TV has no SurfaceFlinger, and ASurfaceControl and ASurfaceTransaction give errors.
+fail android.view.cts.InputDeviceKeyLayoutMapTest#* | The test makes its input devices with /dev/uinput, which an app cannot open.
+fail android.view.cts.InputDeviceMultiDeviceKeyEventTest#* | The test makes its input devices with /dev/uinput, which an app cannot open.
+fail android.view.cts.InputDeviceSensorManagerTest#* | The test makes its input devices with /dev/uinput, which an app cannot open.
+fail android.view.cts.InputDeviceVibratorManagerTest#* | The test makes its input devices with /dev/uinput, which an app cannot open.
+fail android.view.cts.InputDeviceVibratorTest#* | The test makes its input devices with /dev/uinput, which an app cannot open.
+fail android.view.cts.PixelCopyTest#testBufferQueueCrop | ATL has no ImageWriter.
+fail android.view.cts.PixelCopyTest#testVideoProducer | The video is in the video plane of the TV, which an app cannot read.
+fail android.view.cts.VerifyInputEventTest#testDeviceIdBecomesVirtualForInjected* | The input dispatcher does not sign events, so verifyInputEvent gives null.
+fail android.view.cts.VerifyInputEventTest#testKeyEvent | The input dispatcher does not sign events, so verifyInputEvent gives null.
+fail android.view.cts.VerifyInputEventTest#testMotionEvent | The input dispatcher does not sign events, so verifyInputEvent gives null.
+fail android.view.cts.ViewTest#testUpdateDragShadow | ATL has no drag and drop between windows.
+fail android.view.cts.ViewUnbufferedTest#testUnbufferedTouch_Reset | The test does not set its counter to 0 between its two parts. Here an event arrives in less than one frame, so the counter still has the 2 events of the first part.
+fail android.view.cts.View_InitialFocusTest#* | The test expects the touch mode of a device with a touch screen.
+fail android.view.inspector.cts.StaticInspectionCompanionProviderTest#testViewWorks | The build does not run the annotation processor that makes the inspection classes of the framework.

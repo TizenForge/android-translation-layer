@@ -1,0 +1,1 @@
+void dlsym(void) {}

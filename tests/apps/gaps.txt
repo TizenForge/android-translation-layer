@@ -1,0 +1,79 @@
+# The TV has no camera.
+android/hardware/Camera *
+android/hardware/Camera$Area *
+android/hardware/Camera$CameraInfo *
+android/hardware/Camera$Parameters *
+android/hardware/Camera$Size *
+android/hardware/camera2/CameraCharacteristics *
+android/hardware/camera2/CameraManager *
+# Tizen gives an app no Bluetooth sockets and no scan. ATL reports no Bluetooth adapter.
+android/bluetooth/BluetoothAdapter *
+android/bluetooth/BluetoothClass *
+android/bluetooth/BluetoothDevice *
+android/bluetooth/BluetoothServerSocket *
+android/bluetooth/BluetoothSocket *
+# Tizen gives an app no USB host access.
+android/hardware/usb/UsbDevice *
+android/hardware/usb/UsbDeviceConnection *
+android/hardware/usb/UsbEndpoint *
+android/hardware/usb/UsbInterface *
+android/hardware/usb/UsbManager *
+# The TV has no fingerprint sensor and no secure lock.
+android/hardware/biometrics/BiometricPrompt *
+android/hardware/biometrics/BiometricPrompt$AuthenticationCallback *
+android/hardware/biometrics/BiometricPrompt$AuthenticationResult *
+android/hardware/biometrics/BiometricPrompt$Builder *
+android/hardware/biometrics/BiometricPrompt$CryptoObject *
+android/hardware/fingerprint/FingerprintManager *
+android/hardware/fingerprint/FingerprintManager$AuthenticationCallback *
+android/hardware/fingerprint/FingerprintManager$AuthenticationResult *
+android/hardware/fingerprint/FingerprintManager$CryptoObject *
+# The TV has no print spooler.
+android/print/PageRange *
+android/print/PrintAttributes *
+android/print/PrintAttributes$Builder *
+android/print/PrintAttributes$Margins *
+android/print/PrintAttributes$MediaSize *
+android/print/PrintDocumentAdapter *
+android/print/PrintDocumentAdapter$LayoutResultCallback *
+android/print/PrintDocumentAdapter$WriteResultCallback *
+android/print/PrintDocumentInfo$Builder *
+android/print/PrintManager *
+android/print/pdf/PrintedPdfDocument *
+android/webkit/WebView createPrintDocumentAdapter(Ljava/lang/String;)Landroid/print/PrintDocumentAdapter;
+# The TV has no modem.
+android/telephony/PhoneNumberUtils *
+android/telephony/SignalStrength *
+android/telephony/TelephonyCallback *
+android/telephony/TelephonyDisplayInfo *
+android/telephony/TelephonyManager *
+android/telephony/TelephonyManager$CellInfoCallback *
+android/telephony/mbms/ServiceInfo *
+# The TV has no media metrics service, so getSystemService gives null.
+android/media/metrics/MediaMetricsManager *
+android/media/metrics/PlaybackSession *
+# The TV has no DRM framework of Android.
+android/drm/DrmManagerClient *
+# The TV has no quick settings.
+android/service/quicksettings/Tile *
+android/service/quicksettings/TileService *
+# ATL has one display and no screen capture.
+android/hardware/display/DisplayManager *
+android/hardware/display/VirtualDisplay *
+android/media/projection/MediaProjection *
+# ATL has no notification templates.
+android/app/Notification$Builder createBigContentView()Landroid/widget/RemoteViews;
+android/app/Notification$Builder createContentView()Landroid/widget/RemoteViews;
+android/app/Notification$Builder createHeadsUpContentView()Landroid/widget/RemoteViews;
+# The TV has no backup service, so nothing makes a BackupAgent.
+android/app/backup/BackupAgent *
+# Android 12 gives an app no access to these objects: ATL reports no exit and no size.
+android/app/ApplicationExitInfo *
+android/content/pm/PackageStats *
+# ExoPlayer has its own extractors and uses MediaParser only when an app selects it.
+android/media/MediaParser *
+android/media/MediaParser$SeekMap *
+android/media/MediaParser$SeekPoint *
+android/media/MediaParser$TrackData *
+# Tizen gives an app no samples of the sound output.
+android/media/audiofx/Visualizer *

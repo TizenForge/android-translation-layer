@@ -1,0 +1,5 @@
+<activity android:name="test.junit.KeyguardManagerTest$HostActivity" android:exported="true" />
+<property android:name="test.junit.FLAG" android:value="true" />
+<property android:name="test.junit.TEXT" android:value="text" />
+<property android:name="test.junit.NUMBER" android:value="7" />
+<service android:name="test.junit.JobServiceEngineTest$EngineService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />

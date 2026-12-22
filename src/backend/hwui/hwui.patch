@@ -1,0 +1,1693 @@
+--- a/hwui/hwui/AnimatedImageDrawable.cpp
++++ b/hwui/hwui/AnimatedImageDrawable.cpp
+@@ -15,7 +15,7 @@
+  */
+ 
+ #include "AnimatedImageDrawable.h"
+-#ifdef __ANDROID__ // Layoutlib does not support AnimatedImageThread
++#ifdef ATL_HWUI // Layoutlib does not support AnimatedImageThread
+ #include "AnimatedImageThread.h"
+ #endif
+ 
+@@ -185,7 +185,7 @@
+     } else if (starting) {
+         // The image has animated, and now is being reset. Queue up the first
+         // frame, but keep showing the current frame until the first is ready.
+-#ifdef __ANDROID__ // Layoutlib does not support AnimatedImageThread
++#ifdef ATL_HWUI // Layoutlib does not support AnimatedImageThread
+         auto& thread = uirenderer::AnimatedImageThread::getInstance();
+         mNextSnapshot = thread.reset(sk_ref_sp(this));
+ #endif
+@@ -214,7 +214,7 @@
+     }
+ 
+     if (mRunning && !mNextSnapshot.valid()) {
+-#ifdef __ANDROID__ // Layoutlib does not support AnimatedImageThread
++#ifdef ATL_HWUI // Layoutlib does not support AnimatedImageThread
+         auto& thread = uirenderer::AnimatedImageThread::getInstance();
+         mNextSnapshot = thread.decodeNextFrame(sk_ref_sp(this));
+ #endif
+--- a/hwui/hwui/Bitmap.cpp
++++ b/hwui/hwui/Bitmap.cpp
+@@ -17,7 +17,7 @@
+ 
+ #include "HardwareBitmapUploader.h"
+ #include "Properties.h"
+-#ifdef __ANDROID__  // Layoutlib does not support render thread
++#ifdef ATL_HWUI  // Layoutlib does not support render thread
+ #include "renderthread/RenderProxy.h"
+ #endif
+ #include "utils/Color.h"
+@@ -78,7 +78,7 @@
+ }
+ 
+ sk_sp<Bitmap> Bitmap::allocateAshmemBitmap(size_t size, const SkImageInfo& info, size_t rowBytes) {
+-#ifdef __ANDROID__
++#ifdef ATL_HWUI
+     // Create new ashmem region with read/write priv
+     int fd = ashmem_create_region("bitmap", size);
+     if (fd < 0) {
+@@ -103,7 +103,7 @@
+ }
+ 
+ sk_sp<Bitmap> Bitmap::allocateHardwareBitmap(const SkBitmap& bitmap) {
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+     return uirenderer::HardwareBitmapUploader::allocateHardwareBitmap(bitmap);
+ #else
+     return Bitmap::allocateHeapBitmap(bitmap.info());
+@@ -136,7 +136,7 @@
+ }
+ 
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+ sk_sp<Bitmap> Bitmap::createFrom(AHardwareBuffer* hardwareBuffer, sk_sp<SkColorSpace> colorSpace,
+                                  BitmapPalette palette) {
+     AHardwareBuffer_Desc bufferDesc;
+@@ -239,7 +239,7 @@
+     mPixelStorage.ashmem.size = mappedSize;
+ }
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+ Bitmap::Bitmap(AHardwareBuffer* buffer, const SkImageInfo& info, size_t rowBytes,
+                BitmapPalette palette)
+         : SkPixelRef(info.width(), info.height(), nullptr, rowBytes)
+@@ -272,7 +272,7 @@
+ #endif
+             break;
+         case PixelStorageType::Hardware:
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+             auto buffer = mPixelStorage.hardware.buffer;
+             AHardwareBuffer_release(buffer);
+             mPixelStorage.hardware.buffer = nullptr;
+@@ -322,7 +322,7 @@
+ }
+ 
+ void Bitmap::getSkBitmap(SkBitmap* outBitmap) {
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+     if (isHardware()) {
+         outBitmap->allocPixels(mInfo);
+         uirenderer::renderthread::RenderProxy::copyHWBitmapInto(this, outBitmap);
+@@ -338,7 +338,7 @@
+     bounds->setIWH(width(), height());
+ }
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+ AHardwareBuffer* Bitmap::hardwareBuffer() {
+     if (isHardware()) {
+         return mPixelStorage.hardware.buffer;
+--- a/hwui/hwui/Bitmap.h
++++ b/hwui/hwui/Bitmap.h
+@@ -23,7 +23,7 @@
+ #include <SkImageInfo.h>
+ #include <SkPixelRef.h>
+ #include <cutils/compiler.h>
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+ #include <android/hardware_buffer.h>
+ #endif
+ 
+@@ -76,7 +76,7 @@
+     /* The createFrom factories construct a new Bitmap object by wrapping the already allocated
+      * memory that is provided as an input param.
+      */
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+     static sk_sp<Bitmap> createFrom(AHardwareBuffer* hardwareBuffer,
+                                     sk_sp<SkColorSpace> colorSpace,
+                                     BitmapPalette palette = BitmapPalette::Unknown);
+@@ -122,7 +122,7 @@
+ 
+     PixelStorageType pixelStorageType() const { return mPixelStorageType; }
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+      AHardwareBuffer* hardwareBuffer();
+ #endif
+ 
+@@ -171,7 +171,7 @@
+     Bitmap(void* address, size_t allocSize, const SkImageInfo& info, size_t rowBytes);
+     Bitmap(SkPixelRef& pixelRef, const SkImageInfo& info);
+     Bitmap(void* address, int fd, size_t mappedSize, const SkImageInfo& info, size_t rowBytes);
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+     Bitmap(AHardwareBuffer* buffer, const SkImageInfo& info, size_t rowBytes,
+            BitmapPalette palette);
+ 
+@@ -206,7 +206,7 @@
+             void* address;
+             size_t size;
+         } heap;
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+         struct {
+             AHardwareBuffer* buffer;
+         } hardware;
+--- a/hwui/jni/android_graphics_DisplayListCanvas.cpp
++++ b/hwui/jni/android_graphics_DisplayListCanvas.cpp
+@@ -16,7 +16,7 @@
+ 
+ #include "GraphicsJNI.h"
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support Looper and device properties
++#ifdef ATL_HWUI // Layoutlib does not support Looper and device properties
+ #include <utils/Looper.h>
+ #endif
+ 
+@@ -29,7 +29,7 @@
+ #include <hwui/Canvas.h>
+ #include <hwui/Paint.h>
+ #include <minikin/Layout.h>
+-#ifdef __ANDROID__ // Layoutlib does not support RenderThread
++#ifdef ATL_HWUI // Layoutlib does not support RenderThread
+ #include <renderthread/RenderProxy.h>
+ #endif
+ 
+@@ -47,7 +47,7 @@
+     return env;
+ }
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support GL, Looper
++#ifdef ATL_HWUI // Layoutlib does not support GL, Looper
+ class InvokeRunnableMessage : public MessageHandler {
+ public:
+     InvokeRunnableMessage(JNIEnv* env, jobject runnable) {
+@@ -85,7 +85,7 @@
+ }
+ 
+ static jint android_view_DisplayListCanvas_getMaxTextureSize(CRITICAL_JNI_PARAMS) {
+-#ifdef __ANDROID__ // Layoutlib does not support RenderProxy (RenderThread)
++#ifdef ATL_HWUI // Layoutlib does not support RenderProxy (RenderThread)
+     return android::uirenderer::renderthread::RenderProxy::maxTextureSize();
+ #else
+     return 4096;
+--- a/hwui/jni/android_graphics_RenderNode.cpp
++++ b/hwui/jni/android_graphics_RenderNode.cpp
+@@ -21,7 +21,7 @@
+ #include <DamageAccumulator.h>
+ #include <Matrix.h>
+ #include <RenderNode.h>
+-#ifdef __ANDROID__ // Layoutlib does not support CanvasContext
++#ifdef ATL_HWUI // Layoutlib does not support CanvasContext
+ #include <renderthread/CanvasContext.h>
+ #endif
+ #include <TreeInfo.h>
+@@ -596,7 +596,7 @@
+             }
+             mPreviousPosition = bounds;
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support CanvasContext
++#ifdef ATL_HWUI // Layoutlib does not support CanvasContext
+             incStrong(0);
+             auto functor = std::bind(
+                 std::mem_fn(&PositionListenerTrampoline::doUpdatePositionAsync), this,
+@@ -624,7 +624,7 @@
+                 mWeakRef = nullptr;
+                 return;
+             }
+-#ifdef __ANDROID__ // Layoutlib does not support CanvasContext
++#ifdef ATL_HWUI // Layoutlib does not support CanvasContext
+             // TODO: Remember why this is synchronous and then make a comment
+             env->CallVoidMethod(localref, gPositionListener_PositionLostMethod,
+                     info ? info->canvasContext.getFrameNumber() : 0);
+@@ -690,7 +690,7 @@
+                     mWeakRef = nullptr;
+                     return;
+                 }
+-#ifdef __ANDROID__  // Layoutlib does not support CanvasContext
++#ifdef ATL_HWUI  // Layoutlib does not support CanvasContext
+                 SkVector stretchDirection = effect->getStretchDirection();
+                 env->CallVoidMethod(localref, gPositionListener_ApplyStretchMethod,
+                                     info.canvasContext.getFrameNumber(),
+--- a/hwui/jni/Bitmap.cpp
++++ b/hwui/jni/Bitmap.cpp
+@@ -1149,7 +1149,7 @@
+ }
+ 
+ static void Bitmap_prepareToDraw(JNIEnv* env, jobject, jlong bitmapPtr) {
+-#ifdef __ANDROID__ // Layoutlib does not support render thread
++#ifdef ATL_HWUI // Layoutlib does not support render thread
+     LocalScopedBitmap bitmapHandle(bitmapPtr);
+     if (!bitmapHandle.valid()) return;
+     android::uirenderer::renderthread::RenderProxy::prepareToDraw(bitmapHandle->bitmap());
+--- a/hwui/jni/BitmapFactory.cpp
++++ b/hwui/jni/BitmapFactory.cpp
+@@ -525,7 +525,7 @@
+ 
+ static jobject nativeDecodeFileDescriptor(JNIEnv* env, jobject clazz, jobject fileDescriptor,
+         jobject padding, jobject bitmapFactoryOptions, jlong inBitmapHandle, jlong colorSpaceHandle) {
+-#ifndef __ANDROID__ // LayoutLib for Windows does not support F_DUPFD_CLOEXEC
++#ifndef ATL_HWUI // LayoutLib for Windows does not support F_DUPFD_CLOEXEC
+       return nullObjectReturn("Not supported on Windows");
+ #else
+     NPE_CHECK_RETURN_ZERO(env, fileDescriptor);
+--- a/hwui/jni/ImageDecoder.cpp
++++ b/hwui/jni/ImageDecoder.cpp
+@@ -150,7 +150,7 @@
+ 
+ static jobject ImageDecoder_nCreateFd(JNIEnv* env, jobject /*clazz*/,
+         jobject fileDescriptor, jlong length, jboolean preferAnimation, jobject source) {
+-#ifndef __ANDROID__ // LayoutLib for Windows does not support F_DUPFD_CLOEXEC
++#ifndef ATL_HWUI // LayoutLib for Windows does not support F_DUPFD_CLOEXEC
+     return throw_exception(env, kSourceException, "Only supported on Android", nullptr, source);
+ #else
+     int descriptor = jniGetFDFromFileDescriptor(env, fileDescriptor);
+--- a/hwui/pipeline/skia/SkiaDisplayList.cpp
++++ b/hwui/pipeline/skia/SkiaDisplayList.cpp
+@@ -94,7 +94,7 @@
+     // If the prepare tree is triggered by the UI thread and no previous call to
+     // pinImages has failed then we must pin all mutable images in the GPU cache
+     // until the next UI thread draw.
+-#ifdef __ANDROID__ // Layoutlib does not support CanvasContext
++#ifdef ATL_HWUI // Layoutlib does not support CanvasContext
+     if (info.prepareTextures && !info.canvasContext.pinImages(mMutableImages)) {
+         // In the event that pinning failed we prevent future pinImage calls for the
+         // remainder of this tree traversal and also unpin any currently pinned images
+--- a/hwui/pipeline/skia/SkiaPipeline.cpp
++++ b/hwui/pipeline/skia/SkiaPipeline.cpp
+@@ -189,7 +189,7 @@
+             String8 cachesOutput;
+             mRenderThread.cacheManager().dumpMemoryUsage(cachesOutput,
+                                                          &mRenderThread.renderState());
+-            ALOGE("%s", cachesOutput.string());
++            ALOGE("%s", cachesOutput.c_str());
+             if (errorHandler) {
+                 std::ostringstream err;
+                 err << "Unable to create layer for " << node->getName();
+--- a/hwui/pipeline/skia/SkiaRecordingCanvas.cpp
++++ b/hwui/pipeline/skia/SkiaRecordingCanvas.cpp
+@@ -18,7 +18,7 @@
+ #include "hwui/Paint.h"
+ #include <SkImagePriv.h>
+ #include "CanvasTransform.h"
+-#ifdef __ANDROID__ // Layoutlib does not support Layers
++#ifdef ATL_HWUI // Layoutlib does not support Layers
+ #include "Layer.h"
+ #include "LayerDrawable.h"
+ #endif
+@@ -134,7 +134,7 @@
+ }
+ 
+ void SkiaRecordingCanvas::drawLayer(uirenderer::DeferredLayerUpdater* layerUpdater) {
+-#ifdef __ANDROID__ // Layoutlib does not support Layers
++#ifdef ATL_HWUI // Layoutlib does not support Layers
+     if (layerUpdater != nullptr) {
+         // Create a ref-counted drawable, which is kept alive by sk_sp in SkLiteDL.
+         sk_sp<SkDrawable> drawable(new LayerDrawable(layerUpdater));
+--- a/hwui/RenderNode.cpp
++++ b/hwui/RenderNode.cpp
+@@ -171,7 +171,7 @@
+ }
+ 
+ void RenderNode::pushLayerUpdate(TreeInfo& info) {
+-#ifdef __ANDROID__ // Layoutlib does not support CanvasContext and Layers
++#ifdef ATL_HWUI // Layoutlib does not support CanvasContext and Layers
+     LayerType layerType = properties().effectiveLayerType();
+     // If we are not a layer OR we cannot be rendered (eg, view was detached)
+     // we need to destroy any Layers we may have had previously
+--- a/hwui/RenderNode.h
++++ b/hwui/RenderNode.h
+@@ -115,7 +115,7 @@
+         return mDisplayList.containsProjectionReceiver();
+     }
+ 
+-    const char* getName() const { return mName.string(); }
++    const char* getName() const { return mName.c_str(); }
+ 
+     void setName(const char* name) {
+         if (name) {
+--- a/hwui/RenderProperties.h
++++ b/hwui/RenderProperties.h
+@@ -16,7 +16,7 @@
+ 
+ #pragma once
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support device info
++#ifdef ATL_HWUI // Layoutlib does not support device info
+ #include "DeviceInfo.h"
+ #endif // __ANDROID__
+ 
+@@ -541,7 +541,7 @@
+     }
+ 
+     bool fitsOnLayer() const {
+-#ifdef __ANDROID__ // Layoutlib does not support device info
++#ifdef ATL_HWUI // Layoutlib does not support device info
+         const DeviceInfo* deviceInfo = DeviceInfo::get();
+         return mPrimitiveFields.mWidth <= deviceInfo->maxTextureSize() &&
+                mPrimitiveFields.mHeight <= deviceInfo->maxTextureSize();
+--- a/hwui/renderthread/CacheManager.h
++++ b/hwui/renderthread/CacheManager.h
+@@ -17,7 +17,7 @@
+ #ifndef CACHEMANAGER_H
+ #define CACHEMANAGER_H
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+ #include <GrDirectContext.h>
+ #endif
+ #include <SkSurface.h>
+@@ -42,7 +42,7 @@
+ public:
+     enum class TrimMemoryMode { Complete, UiHidden };
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+     void configureContext(GrContextOptions* context, const void* identity, ssize_t size);
+ #endif
+     void trimMemory(TrimMemoryMode mode);
+@@ -61,13 +61,13 @@
+ 
+     explicit CacheManager();
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+     void reset(sk_sp<GrDirectContext> grContext);
+ #endif
+     void destroy();
+ 
+     const size_t mMaxSurfaceArea;
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+     sk_sp<GrDirectContext> mGrContext;
+ #endif
+ 
+--- a/hwui/renderthread/RenderThread.cpp
++++ b/hwui/renderthread/RenderThread.cpp
+@@ -328,7 +328,7 @@
+ 
+     String8 cachesOutput;
+     mCacheManager->dumpMemoryUsage(cachesOutput, mRenderState);
+-    dprintf(fd, "\nPipeline=%s\n%s\n", pipelineToString(), cachesOutput.string());
++    dprintf(fd, "\nPipeline=%s\n%s\n", pipelineToString(), cachesOutput.c_str());
+ }
+ 
+ void RenderThread::getMemoryUsage(size_t* cpuUsage, size_t* gpuUsage) {
+--- a/hwui/RootRenderNode.cpp
++++ b/hwui/RootRenderNode.cpp
+@@ -16,13 +16,13 @@
+ 
+ #include "RootRenderNode.h"
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support Looper (windows)
++#ifdef ATL_HWUI // Layoutlib does not support Looper (windows)
+ #include <utils/Looper.h>
+ #endif
+ 
+ namespace android::uirenderer {
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support Looper
++#ifdef ATL_HWUI // Layoutlib does not support Looper
+ class FinishAndInvokeListener : public MessageHandler {
+ public:
+     explicit FinishAndInvokeListener(PropertyValuesAnimatorSet* anim) : mAnimator(anim) {
+--- a/hwui/RootRenderNode.h
++++ b/hwui/RootRenderNode.h
+@@ -74,7 +74,7 @@
+     void detachVectorDrawableAnimator(PropertyValuesAnimatorSet* anim);
+ };
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support Animations
++#ifdef ATL_HWUI // Layoutlib does not support Animations
+ class ContextFactoryImpl : public IContextFactory {
+ public:
+     explicit ContextFactoryImpl(RootRenderNode* rootNode) : mRootNode(rootNode) {}
+--- a/hwui/SkiaCanvas.h
++++ b/hwui/SkiaCanvas.h
+@@ -16,7 +16,7 @@
+ #pragma once
+ 
+ #include "CanvasProperty.h"
+-#ifdef __ANDROID__ // Layoutlib does not support hardware acceleration
++#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+ #include "DeferredLayerUpdater.h"
+ #endif
+ #include "RenderNode.h"
+--- a/hwui/thread/CommonPool.cpp
++++ b/hwui/thread/CommonPool.cpp
+@@ -1,3 +1,4 @@
++#include <sys/syscall.h>
+ /*
+  * Copyright (C) 2019 The Android Open Source Project
+  *
+@@ -43,7 +44,7 @@
+                 pthread_setname_np(self, name.data());
+                 {
+                     std::unique_lock lock(mLock);
+-                    tids[i] = pthread_gettid_np(self);
++                    tids[i] = static_cast<pid_t>(syscall(SYS_gettid));
+                     tidConditionVars[i].notify_one();
+                 }
+                 setpriority(PRIO_PROCESS, 0, PRIORITY_FOREGROUND);
+--- a/hwui/utils/Color.cpp
++++ b/hwui/utils/Color.cpp
+@@ -19,7 +19,7 @@
+ #include <ui/ColorSpace.h>
+ #include <utils/Log.h>
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support hardware buffers or native windows
++#ifdef ATL_HWUI // Layoutlib does not support hardware buffers or native windows
+ #include <android/hardware_buffer.h>
+ #include <android/native_window.h>
+ #endif
+@@ -31,7 +31,7 @@
+ namespace android {
+ namespace uirenderer {
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support hardware buffers or native windows
++#ifdef ATL_HWUI // Layoutlib does not support hardware buffers or native windows
+ static inline SkImageInfo createImageInfo(int32_t width, int32_t height, int32_t format,
+                                           sk_sp<SkColorSpace> colorSpace) {
+     SkColorType colorType = kUnknown_SkColorType;
+--- a/hwui/utils/Color.h
++++ b/hwui/utils/Color.h
+@@ -90,7 +90,7 @@
+     return srgb <= 0.04045f ? srgb / 12.92f : powf((srgb + 0.055f) / 1.055f, 2.4f);
+ }
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support hardware buffers or native windows
++#ifdef ATL_HWUI // Layoutlib does not support hardware buffers or native windows
+ SkImageInfo ANativeWindowToImageInfo(const ANativeWindow_Buffer& buffer,
+                                                  sk_sp<SkColorSpace> colorSpace);
+ 
+--- a/hwui/WebViewFunctorManager.h
++++ b/hwui/WebViewFunctorManager.h
+@@ -17,7 +17,7 @@
+ #pragma once
+ 
+ #include <private/hwui/WebViewFunctor.h>
+-#ifdef __ANDROID__ // Layoutlib does not support render thread
++#ifdef ATL_HWUI // Layoutlib does not support render thread
+ #include <renderthread/RenderProxy.h>
+ #endif
+ 
+@@ -39,7 +39,7 @@
+     class Handle : public LightRefBase<Handle> {
+     public:
+         ~Handle() {
+-#ifdef __ANDROID__ // Layoutlib does not support render thread
++#ifdef ATL_HWUI // Layoutlib does not support render thread
+             renderthread::RenderProxy::destroyFunctor(id());
+ #endif
+         }
+--- orig/hwui/apex/android_bitmap.cpp
++++ src/hwui/apex/android_bitmap.cpp
+@@ -24,6 +24,7 @@
+ 
+ #include <GraphicsJNI.h>
+ #include <hwui/Bitmap.h>
++#include "host.h"
+ #include <utils/Color.h>
+ 
+ using namespace android;
+@@ -295,10 +296,10 @@
+ }
+ 
+ AHardwareBuffer* ABitmap_getHardwareBuffer(ABitmap* bitmapHandle) {
+     Bitmap* bitmap = TypeCast::toBitmap(bitmapHandle);
+-    AHardwareBuffer* buffer = bitmap->hardwareBuffer();
+-    if (buffer) {
+-        AHardwareBuffer_acquire(buffer);
+-    }
+-    return buffer;
++    if (!bitmap->isHardware()) return nullptr;
++    SkBitmap pixels;
++    bitmap->getSkBitmap(&pixels);
++    return reinterpret_cast<AHardwareBuffer*>(
++            atl::hardware_buffer(bitmap->hardwareOwner(), pixels).release());
+ }
+--- orig/hwui/apex/jni_runtime.cpp
++++ src/hwui/apex/jni_runtime.cpp
+@@ -23,7 +23,6 @@
+ #include <android/log.h>
+ #include <nativehelper/JNIHelp.h>
+ #include <sys/cdefs.h>
+-#include <vulkan/vulkan.h>
+ 
+ #undef LOG_TAG
+ #define LOG_TAG "AndroidGraphicsJNI"
+@@ -135,9 +134,6 @@
+     REG_JNI(register_android_graphics_drawable_VectorDrawable),
+     REG_JNI(register_android_graphics_fonts_Font),
+     REG_JNI(register_android_graphics_fonts_FontFamily),
+-    REG_JNI(register_android_graphics_pdf_PdfDocument),
+-    REG_JNI(register_android_graphics_pdf_PdfEditor),
+-    REG_JNI(register_android_graphics_pdf_PdfRenderer),
+     REG_JNI(register_android_graphics_text_MeasuredText),
+     REG_JNI(register_android_graphics_text_LineBreaker),
+     REG_JNI(register_android_graphics_text_TextShaper),
+@@ -178,9 +174,5 @@
+     if (Properties::peekRenderPipelineType() == RenderPipelineType::SkiaGL) {
+         // Preload GL driver if HWUI renders with GL backend.
+         eglGetDisplay(EGL_DEFAULT_DISPLAY);
+-    } else {
+-        // Preload Vulkan driver if HWUI renders with Vulkan backend.
+-        uint32_t apiVersion;
+-        vkEnumerateInstanceVersion(&apiVersion);
+     }
+ }
+--- orig/hwui/DeviceInfo.cpp
++++ src/hwui/DeviceInfo.cpp
+@@ -15,8 +15,6 @@
+  */
+ 
+ #include <DeviceInfo.h>
+-#include <android/hardware_buffer.h>
+-#include <apex/display.h>
+ #include <log/log.h>
+ #include <utils/Errors.h>
+ 
+@@ -39,40 +37,6 @@
+ }
+ 
+ void DeviceInfo::updateDisplayInfo() {
+-    if (Properties::isolatedProcess) {
+-        return;
+-    }
+-
+-    ADisplay** displays;
+-    int size = ADisplay_acquirePhysicalDisplays(&displays);
+-
+-    if (size <= 0) {
+-        LOG_ALWAYS_FATAL("Failed to acquire physical displays for WCG support!");
+-    }
+-
+-    for (int i = 0; i < size; ++i) {
+-        // Pick the first internal display for querying the display type
+-        // In practice this is controlled by a sysprop so it doesn't really
+-        // matter which display we use.
+-        if (ADisplay_getDisplayType(displays[i]) == DISPLAY_TYPE_INTERNAL) {
+-            // We get the dataspace from DisplayManager already. Allocate space
+-            // for the result here but we don't actually care about using it.
+-            ADataSpace dataspace;
+-            AHardwareBuffer_Format pixelFormat;
+-            ADisplay_getPreferredWideColorFormat(displays[i], &dataspace, &pixelFormat);
+-
+-            if (pixelFormat == AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM) {
+-                mWideColorType = SkColorType::kN32_SkColorType;
+-            } else if (pixelFormat == AHARDWAREBUFFER_FORMAT_R16G16B16A16_FLOAT) {
+-                mWideColorType = SkColorType::kRGBA_F16_SkColorType;
+-            } else {
+-                LOG_ALWAYS_FATAL("Unreachable: unsupported pixel format: %d", pixelFormat);
+-            }
+-            ADisplay_release(displays);
+-            return;
+-        }
+-    }
+-    LOG_ALWAYS_FATAL("Failed to find a valid physical display for WCG support!");
+ }
+ 
+ int DeviceInfo::maxTextureSize() const {
+--- orig/hwui/FrameInfo.cpp
++++ src/hwui/FrameInfo.cpp
+@@ -20,7 +20,7 @@
+ namespace android {
+ namespace uirenderer {
+ 
+-const std::array FrameInfoNames{
++const std::array<const char*, static_cast<int>(FrameInfoIndex::NumIndexes)> FrameInfoNames{
+         "Flags",               "FrameTimelineVsyncId",   "IntendedVsync",
+         "Vsync",               "InputEventId",           "HandleInputStart",
+         "AnimationStart",      "PerformTraversalsStart", "DrawStart",
+--- orig/hwui/hwui/Bitmap.cpp
++++ src/hwui/hwui/Bitmap.cpp
+@@ -15,11 +15,7 @@
+  */
+ #include "Bitmap.h"
+ 
+-#include "HardwareBitmapUploader.h"
+ #include "Properties.h"
+-#ifdef ATL_HWUI  // Layoutlib does not support render thread
+-#include "renderthread/RenderProxy.h"
+-#endif
+ #include "utils/Color.h"
+ #include <utils/Trace.h>
+ 
+@@ -103,11 +99,43 @@
+ }
+ 
+ sk_sp<Bitmap> Bitmap::allocateHardwareBitmap(const SkBitmap& bitmap) {
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-    return uirenderer::HardwareBitmapUploader::allocateHardwareBitmap(bitmap);
+-#else
+-    return Bitmap::allocateHeapBitmap(bitmap.info());
+-#endif
++    SkColorType type = bitmap.colorType();
++    switch (type) {
++        case kRGBA_8888_SkColorType:
++        case kRGBA_F16_SkColorType:
++        case kRGB_565_SkColorType:
++        case kGray_8_SkColorType:
++            break;
++        case kARGB_4444_SkColorType:
++            type = kN32_SkColorType;
++            break;
++        default:
++            ALOGW("unable to create hardware bitmap of colortype: %d", type);
++            return nullptr;
++    }
++    const SkImageInfo info = bitmap.info().makeColorType(type);
++    size_t size;
++    if (!computeAllocationSize(info.minRowBytes(), info.height(), &size)) return nullptr;
++    void* addr = calloc(size, 1);
++    if (!addr) return nullptr;
++    sk_sp<Bitmap> result(
++            new Bitmap(addr, size, info, info.minRowBytes(), PixelStorageType::Hardware));
++    if (!bitmap.readPixels(info, addr, info.minRowBytes(), 0, 0)) return nullptr;
++    result->mPalette = computePalette(info, addr, info.minRowBytes());
++    result->mPaletteGenerationId = result->getGenerationID();
++    result->setImmutable();
++    return result;
++}
++
++sk_sp<Bitmap> Bitmap::createHardware(const SkImageInfo& info, size_t rowBytes, void* addr,
++                                     sk_sp<SkRefCnt> owner) {
++    sk_sp<Bitmap> result(new Bitmap(addr, rowBytes * info.height(), info, rowBytes,
++                                    PixelStorageType::Hardware));
++    result->mHardwareOwner = std::move(owner);
++    result->mPalette = computePalette(info, addr, rowBytes);
++    result->mPaletteGenerationId = result->getGenerationID();
++    result->setImmutable();
++    return result;
+ }
+ 
+ sk_sp<Bitmap> Bitmap::allocateHeapBitmap(SkBitmap* bitmap) {
+@@ -136,34 +164,6 @@
+ }
+ 
+ 
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-sk_sp<Bitmap> Bitmap::createFrom(AHardwareBuffer* hardwareBuffer, sk_sp<SkColorSpace> colorSpace,
+-                                 BitmapPalette palette) {
+-    AHardwareBuffer_Desc bufferDesc;
+-    AHardwareBuffer_describe(hardwareBuffer, &bufferDesc);
+-    SkImageInfo info = uirenderer::BufferDescriptionToImageInfo(bufferDesc, colorSpace);
+-    return createFrom(hardwareBuffer, info, bufferDesc, palette);
+-}
+-
+-sk_sp<Bitmap> Bitmap::createFrom(AHardwareBuffer* hardwareBuffer, SkColorType colorType,
+-                                 sk_sp<SkColorSpace> colorSpace, SkAlphaType alphaType,
+-                                 BitmapPalette palette) {
+-    AHardwareBuffer_Desc bufferDesc;
+-    AHardwareBuffer_describe(hardwareBuffer, &bufferDesc);
+-    SkImageInfo info = SkImageInfo::Make(bufferDesc.width, bufferDesc.height,
+-                                         colorType, alphaType, colorSpace);
+-    return createFrom(hardwareBuffer, info, bufferDesc, palette);
+-}
+-
+-sk_sp<Bitmap> Bitmap::createFrom(AHardwareBuffer* hardwareBuffer, const SkImageInfo& info,
+-                                 const AHardwareBuffer_Desc& bufferDesc, BitmapPalette palette) {
+-    // If the stride is 0 we have to use the width as an approximation (eg, compressed buffer)
+-    const auto bufferStride = bufferDesc.stride > 0 ? bufferDesc.stride : bufferDesc.width;
+-    const size_t rowBytes = info.bytesPerPixel() * bufferStride;
+-    return sk_sp<Bitmap>(new Bitmap(hardwareBuffer, info, rowBytes, palette));
+-}
+-#endif
+-
+ sk_sp<Bitmap> Bitmap::createFrom(const SkImageInfo& info, size_t rowBytes, int fd, void* addr,
+                                  size_t size, bool readOnly) {
+ #ifdef _WIN32 // ashmem not implemented on Windows
+@@ -214,10 +214,11 @@
+     this->android_only_reset(mInfo.width(), mInfo.height(), rowBytes);
+ }
+ 
+-Bitmap::Bitmap(void* address, size_t size, const SkImageInfo& info, size_t rowBytes)
++Bitmap::Bitmap(void* address, size_t size, const SkImageInfo& info, size_t rowBytes,
++               PixelStorageType type)
+         : SkPixelRef(info.width(), info.height(), address, rowBytes)
+         , mInfo(validateAlpha(info))
+-        , mPixelStorageType(PixelStorageType::Heap) {
++        , mPixelStorageType(type) {
+     mPixelStorage.heap.address = address;
+     mPixelStorage.heap.size = size;
+ }
+@@ -239,21 +240,6 @@
+     mPixelStorage.ashmem.size = mappedSize;
+ }
+ 
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-Bitmap::Bitmap(AHardwareBuffer* buffer, const SkImageInfo& info, size_t rowBytes,
+-               BitmapPalette palette)
+-        : SkPixelRef(info.width(), info.height(), nullptr, rowBytes)
+-        , mInfo(validateAlpha(info))
+-        , mPixelStorageType(PixelStorageType::Hardware)
+-        , mPalette(palette)
+-        , mPaletteGenerationId(getGenerationID()) {
+-    mPixelStorage.hardware.buffer = buffer;
+-    AHardwareBuffer_acquire(buffer);
+-    setImmutable();  // HW bitmaps are always immutable
+-    mImage = SkImage::MakeFromAHardwareBuffer(buffer, mInfo.alphaType(), mInfo.refColorSpace());
+-}
+-#endif
+-
+ Bitmap::~Bitmap() {
+     switch (mPixelStorageType) {
+         case PixelStorageType::WrappedPixelRef:
+@@ -266,18 +252,13 @@
+             close(mPixelStorage.ashmem.fd);
+             break;
+         case PixelStorageType::Heap:
++        case PixelStorageType::Hardware:
++            if (mHardwareOwner) break;
+             free(mPixelStorage.heap.address);
+ #ifdef __ANDROID__
+             mallopt(M_PURGE, 0);
+ #endif
+             break;
+-        case PixelStorageType::Hardware:
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-            auto buffer = mPixelStorage.hardware.buffer;
+-            AHardwareBuffer_release(buffer);
+-            mPixelStorage.hardware.buffer = nullptr;
+-#endif
+-            break;
+     }
+ }
+ 
+@@ -322,13 +303,6 @@
+ }
+ 
+ void Bitmap::getSkBitmap(SkBitmap* outBitmap) {
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-    if (isHardware()) {
+-        outBitmap->allocPixels(mInfo);
+-        uirenderer::renderthread::RenderProxy::copyHWBitmapInto(this, outBitmap);
+-        return;
+-    }
+-#endif
+     outBitmap->setInfo(mInfo, rowBytes());
+     outBitmap->setPixelRef(sk_ref_sp(this), 0, 0);
+ }
+@@ -338,19 +312,9 @@
+     bounds->setIWH(width(), height());
+ }
+ 
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-AHardwareBuffer* Bitmap::hardwareBuffer() {
+-    if (isHardware()) {
+-        return mPixelStorage.hardware.buffer;
+-    }
+-    return nullptr;
+-}
+-#endif
+-
+ sk_sp<SkImage> Bitmap::makeImage() {
+     sk_sp<SkImage> image = mImage;
+     if (!image) {
+-        SkASSERT(!isHardware());
+         SkBitmap skiaBitmap;
+         skiaBitmap.setInfo(info(), rowBytes());
+         skiaBitmap.setPixelRef(sk_ref_sp(this), 0, 0);
+--- orig/hwui/hwui/Bitmap.h
++++ src/hwui/hwui/Bitmap.h
+@@ -23,9 +23,6 @@
+ #include <SkImageInfo.h>
+ #include <SkPixelRef.h>
+ #include <cutils/compiler.h>
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-#include <android/hardware_buffer.h>
+-#endif
+ 
+ class SkWStream;
+ 
+@@ -76,20 +73,13 @@
+     /* The createFrom factories construct a new Bitmap object by wrapping the already allocated
+      * memory that is provided as an input param.
+      */
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-    static sk_sp<Bitmap> createFrom(AHardwareBuffer* hardwareBuffer,
+-                                    sk_sp<SkColorSpace> colorSpace,
+-                                    BitmapPalette palette = BitmapPalette::Unknown);
+-
+-    static sk_sp<Bitmap> createFrom(AHardwareBuffer* hardwareBuffer,
+-                                    SkColorType colorType,
+-                                    sk_sp<SkColorSpace> colorSpace,
+-                                    SkAlphaType alphaType,
+-                                    BitmapPalette palette);
+-#endif
+     static sk_sp<Bitmap> createFrom(const SkImageInfo& info, size_t rowBytes, int fd, void* addr,
+                                     size_t size, bool readOnly);
+     static sk_sp<Bitmap> createFrom(const SkImageInfo&, SkPixelRef&);
++    static sk_sp<Bitmap> createHardware(const SkImageInfo& info, size_t rowBytes, void* addr,
++                                        sk_sp<SkRefCnt> owner);
++
++    const sk_sp<SkRefCnt>& hardwareOwner() const { return mHardwareOwner; }
+ 
+     int rowBytesAsPixels() const { return rowBytes() >> mInfo.shiftPerPixel(); }
+ 
+@@ -122,10 +112,6 @@
+ 
+     PixelStorageType pixelStorageType() const { return mPixelStorageType; }
+ 
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-     AHardwareBuffer* hardwareBuffer();
+-#endif
+-
+     /**
+      * Creates or returns a cached SkImage and is safe to be invoked from either
+      * the UI or RenderThread.
+@@ -168,19 +154,10 @@
+ private:
+     static sk_sp<Bitmap> allocateAshmemBitmap(size_t size, const SkImageInfo& i, size_t rowBytes);
+ 
+-    Bitmap(void* address, size_t allocSize, const SkImageInfo& info, size_t rowBytes);
++    Bitmap(void* address, size_t allocSize, const SkImageInfo& info, size_t rowBytes,
++           PixelStorageType type = PixelStorageType::Heap);
+     Bitmap(SkPixelRef& pixelRef, const SkImageInfo& info);
+     Bitmap(void* address, int fd, size_t mappedSize, const SkImageInfo& info, size_t rowBytes);
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-    Bitmap(AHardwareBuffer* buffer, const SkImageInfo& info, size_t rowBytes,
+-           BitmapPalette palette);
+-
+-    // Common code for the two public facing createFrom(AHardwareBuffer*, ...)
+-    // methods.
+-    // bufferDesc is only used to compute rowBytes.
+-    static sk_sp<Bitmap> createFrom(AHardwareBuffer* hardwareBuffer, const SkImageInfo& info,
+-                                    const AHardwareBuffer_Desc& bufferDesc, BitmapPalette palette);
+-#endif
+ 
+     virtual ~Bitmap();
+ 
+@@ -192,6 +169,7 @@
+     uint32_t mPaletteGenerationId = -1;
+ 
+     bool mHasHardwareMipMap = false;
++    sk_sp<SkRefCnt> mHardwareOwner;
+ 
+     union {
+         struct {
+@@ -206,11 +184,6 @@
+             void* address;
+             size_t size;
+         } heap;
+-#ifdef ATL_HWUI // Layoutlib does not support hardware acceleration
+-        struct {
+-            AHardwareBuffer* buffer;
+-        } hardware;
+-#endif
+     } mPixelStorage;
+ 
+     sk_sp<SkImage> mImage;  // Cache is used only for HW Bitmaps with Skia pipeline.
+--- orig/hwui/jni/android_graphics_DisplayListCanvas.cpp
++++ src/hwui/jni/android_graphics_DisplayListCanvas.cpp
+@@ -18,6 +18,7 @@
+ 
+ #ifdef ATL_HWUI // Layoutlib does not support Looper and device properties
+ #include <utils/Looper.h>
++#include <renderthread/RenderThread.h>
+ #endif
+ 
+ #include <SkRegion.h>
+--- orig/hwui/jni/android_graphics_HardwareRenderer.cpp
++++ src/hwui/jni/android_graphics_HardwareRenderer.cpp
+@@ -28,11 +28,7 @@
+ #include <dlfcn.h>
+ #include <gui/TraceUtils.h>
+ #include <inttypes.h>
+-#include <media/NdkImage.h>
+-#include <media/NdkImageReader.h>
+ #include <nativehelper/JNIPlatformHelp.h>
+-#include <pipeline/skia/ShaderCache.h>
+-#include <private/EGL/cache.h>
+ #include <renderthread/CanvasContext.h>
+ #include <renderthread/RenderProxy.h>
+ #include <renderthread/RenderTask.h>
+@@ -49,6 +45,8 @@
+ #include <vector>
+ 
+ #include "android_graphics_HardwareRendererObserver.h"
++#include <android/native_window.h>
++#include "host.h"
+ 
+ namespace android {
+ 
+@@ -84,9 +82,6 @@
+     return env;
+ }
+ 
+-typedef ANativeWindow* (*ANW_fromSurface)(JNIEnv* env, jobject surface);
+-ANW_fromSurface fromSurface;
+-
+ class JvmErrorReporter : public ErrorHandler {
+ public:
+     JvmErrorReporter(JNIEnv* env) {
+@@ -188,7 +183,7 @@
+     RenderProxy* proxy = reinterpret_cast<RenderProxy*>(proxyPtr);
+     ANativeWindow* window = nullptr;
+     if (jsurface) {
+-        window = fromSurface(env, jsurface);
++        window = atl::window_of_surface(env, jsurface);
+     }
+     bool enableTimeout = true;
+     if (discardBuffer) {
+@@ -655,7 +650,7 @@
+         jint right, jint bottom, jlong bitmapPtr) {
+     SkBitmap bitmap;
+     bitmap::toBitmap(bitmapPtr).getSkBitmap(&bitmap);
+-    ANativeWindow* window = fromSurface(env, jsurface);
++    ANativeWindow* window = atl::window_of_surface(env, jsurface);
+     jint result = RenderProxy::copySurfaceInto(window, left, top, right, bottom, &bitmap);
+     ANativeWindow_release(window);
+     return result;
+@@ -676,81 +671,13 @@
+         return nullptr;
+     }
+ 
+-    uint32_t width = jwidth;
+-    uint32_t height = jheight;
+-
+-    // Create an ImageReader wired up to a BufferItemConsumer
+-    AImageReader* rawReader;
+-    constexpr auto usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+-                           AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER |
+-                           AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY;
+-    media_status_t result =
+-            AImageReader_newWithUsage(width, height, AIMAGE_FORMAT_RGBA_8888, usage, 2, &rawReader);
+-    std::unique_ptr<AImageReader, decltype(&AImageReader_delete)> reader(rawReader,
+-                                                                         AImageReader_delete);
+-
+-    if (result != AMEDIA_OK) {
+-        ALOGW("Error creating image reader!");
+-        return nullptr;
+-    }
+-
+-    // Note that ownership of this window is maintained by AImageReader, so we
+-    // shouldn't need to wrap around a smart pointer.
+-    ANativeWindow* window;
+-    result = AImageReader_getWindow(rawReader, &window);
+-
+-    if (result != AMEDIA_OK) {
+-        ALOGW("Error retrieving the native window!");
++    ContextFactory factory;
++    SkBitmap pixels;
++    pixels.allocPixels(SkImageInfo::MakeN32Premul(jwidth, jheight, SkColorSpace::MakeSRGB()));
++    if (!RenderProxy::drawNodeInto(renderNode, &factory, &pixels)) {
+         return nullptr;
+     }
+-
+-    // Render into the surface
+-    {
+-        ContextFactory factory;
+-        RenderProxy proxy{true, renderNode, &factory};
+-        proxy.setSwapBehavior(SwapBehavior::kSwap_discardBuffer);
+-        proxy.setSurface(window);
+-        // Shadows can't be used via this interface, so just set the light source
+-        // to all 0s.
+-        proxy.setLightAlpha(0, 0);
+-        proxy.setLightGeometry((Vector3){0, 0, 0}, 0);
+-        nsecs_t vsync = systemTime(SYSTEM_TIME_MONOTONIC);
+-        UiFrameInfoBuilder(proxy.frameInfo())
+-                .setVsync(vsync, vsync, UiFrameInfoBuilder::INVALID_VSYNC_ID,
+-                    UiFrameInfoBuilder::UNKNOWN_DEADLINE,
+-                    UiFrameInfoBuilder::UNKNOWN_FRAME_INTERVAL)
+-                .addFlag(FrameInfoFlags::SurfaceCanvas);
+-        proxy.syncAndDrawFrame();
+-    }
+-
+-    AImage* rawImage;
+-    result = AImageReader_acquireNextImage(rawReader, &rawImage);
+-    std::unique_ptr<AImage, decltype(&AImage_delete)> image(rawImage, AImage_delete);
+-    if (result != AMEDIA_OK) {
+-        ALOGW("Error reading image: %d!", result);
+-        return nullptr;
+-    }
+-
+-    AHardwareBuffer* buffer;
+-    result = AImage_getHardwareBuffer(rawImage, &buffer);
+-
+-    AHardwareBuffer_Desc desc;
+-    AHardwareBuffer_describe(buffer, &desc);
+-
+-    if (desc.width != width || desc.height != height) {
+-        ALOGW("AHardwareBuffer size mismatch, got %dx%d expected %dx%d", desc.width, desc.height,
+-              width, height);
+-        // Continue I guess?
+-    }
+-
+-    sk_sp<SkColorSpace> cs = uirenderer::DataSpaceToColorSpace(
+-            static_cast<android_dataspace>(ANativeWindow_getBuffersDataSpace(window)));
+-    if (cs == nullptr) {
+-        // nullptr is treated as SRGB in Skia, thus explicitly use SRGB in order to make sure
+-        // the returned bitmap has a color space.
+-        cs = SkColorSpace::MakeSRGB();
+-    }
+-    sk_sp<Bitmap> bitmap = Bitmap::createFrom(buffer, cs);
++    sk_sp<Bitmap> bitmap = Bitmap::allocateHardwareBitmap(pixels);
+     return bitmap::createBitmap(env, bitmap.release(),
+             android::bitmap::kBitmapCreateFlag_Premultiplied);
+ }
+@@ -845,13 +772,6 @@
+ 
+ static void android_view_ThreadedRenderer_setupShadersDiskCache(JNIEnv* env, jobject clazz,
+         jstring diskCachePath, jstring skiaDiskCachePath) {
+-    const char* cacheArray = env->GetStringUTFChars(diskCachePath, NULL);
+-    android::egl_set_cache_filename(cacheArray);
+-    env->ReleaseStringUTFChars(diskCachePath, cacheArray);
+-
+-    const char* skiaCacheArray = env->GetStringUTFChars(skiaDiskCachePath, NULL);
+-    uirenderer::skiapipeline::ShaderCache::get().setFilename(skiaCacheArray);
+-    env->ReleaseStringUTFChars(skiaDiskCachePath, skiaCacheArray);
+ }
+ 
+ static jboolean android_view_ThreadedRenderer_isWebViewOverlaysEnabled(JNIEnv* env, jobject clazz) {
+@@ -999,11 +919,6 @@
+     gFrameCompleteCallback.onFrameComplete = GetMethodIDOrDie(env, frameCompleteClass,
+             "onFrameComplete", "(J)V");
+ 
+-    void* handle_ = dlopen("libandroid.so", RTLD_NOW | RTLD_NODELETE);
+-    fromSurface = (ANW_fromSurface)dlsym(handle_, "ANativeWindow_fromSurface");
+-    LOG_ALWAYS_FATAL_IF(fromSurface == nullptr,
+-                        "Failed to find required symbol ANativeWindow_fromSurface!");
+-
+     return RegisterMethodsOrDie(env, kClassPathName, gMethods, NELEM(gMethods));
+ }
+ 
+--- orig/hwui/jni/android_graphics_TextureLayer.cpp
++++ src/hwui/jni/android_graphics_TextureLayer.cpp
+@@ -14,12 +14,12 @@
+  * limitations under the License.
+  */
+ 
+-#include <android/surface_texture_jni.h>
+ #include "graphics_jni_helpers.h"
+ 
+ #include <hwui/Paint.h>
+ #include <SkMatrix.h>
+ #include <DeferredLayerUpdater.h>
++#include "host.h"
+ 
+ namespace android {
+ 
+@@ -53,8 +53,7 @@
+ static void TextureLayer_setSurfaceTexture(JNIEnv* env, jobject clazz,
+         jlong layerUpdaterPtr, jobject surface) {
+     DeferredLayerUpdater* layer = reinterpret_cast<DeferredLayerUpdater*>(layerUpdaterPtr);
+-    ASurfaceTexture* surfaceTexture = ASurfaceTexture_fromSurfaceTexture(env, surface);
+-    layer->setSurfaceTexture(AutoTextureRelease(surfaceTexture, &ASurfaceTexture_release));
++    layer->setTextureSource(atl::texture_source(env, surface));
+ }
+ 
+ static void TextureLayer_updateSurfaceTexture(JNIEnv* env, jobject clazz,
+--- orig/hwui/jni/Bitmap.cpp
++++ src/hwui/jni/Bitmap.cpp
+@@ -28,9 +28,13 @@
+ #include <private/android/AHardwareBufferHelpers.h>
+ #include <cutils/ashmem.h>
+ #include <dlfcn.h>
+-#include <renderthread/RenderProxy.h>
+ #include <sys/mman.h>
+ #endif
++#include <renderthread/RenderProxy.h>
++#ifdef ATL_HWUI
++#include "host.h"
++#include "parcel.h"
++#endif
+ 
+ #include <inttypes.h>
+ #include <string.h>
+@@ -576,293 +580,43 @@
+ ///////////////////////////////////////////////////////////////////////////////
+ 
+ // TODO: Move somewhere else
+-#ifdef __ANDROID__ // Layoutlib does not support parcel
+-
+-class ScopedParcel {
+-public:
+-    explicit ScopedParcel(JNIEnv* env, jobject parcel) {
+-        mParcel = AParcel_fromJavaParcel(env, parcel);
+-    }
+-
+-    ~ScopedParcel() { AParcel_delete(mParcel); }
+-
+-    int32_t readInt32() {
+-        int32_t temp = 0;
+-        // TODO: This behavior-matches what android::Parcel does
+-        // but this should probably be better
+-        if (AParcel_readInt32(mParcel, &temp) != STATUS_OK) {
+-            temp = 0;
+-        }
+-        return temp;
+-    }
+-
+-    uint32_t readUint32() {
+-        uint32_t temp = 0;
+-        // TODO: This behavior-matches what android::Parcel does
+-        // but this should probably be better
+-        if (AParcel_readUint32(mParcel, &temp) != STATUS_OK) {
+-            temp = 0;
+-        }
+-        return temp;
+-    }
+-
+-    void writeInt32(int32_t value) { AParcel_writeInt32(mParcel, value); }
+-
+-    void writeUint32(uint32_t value) { AParcel_writeUint32(mParcel, value); }
+-
+-    bool allowFds() const { return AParcel_getAllowFds(mParcel); }
+-
+-    std::optional<sk_sp<SkData>> readData() {
+-        struct Data {
+-            void* ptr = nullptr;
+-            size_t size = 0;
+-        } data;
+-        auto error = AParcel_readByteArray(mParcel, &data,
+-                                           [](void* arrayData, int32_t length,
+-                                              int8_t** outBuffer) -> bool {
+-                                               Data* data = reinterpret_cast<Data*>(arrayData);
+-                                               if (length > 0) {
+-                                                   data->ptr = sk_malloc_canfail(length);
+-                                                   if (!data->ptr) {
+-                                                       return false;
+-                                                   }
+-                                                   *outBuffer =
+-                                                           reinterpret_cast<int8_t*>(data->ptr);
+-                                                   data->size = length;
+-                                               }
+-                                               return true;
+-                                           });
+-        if (error != STATUS_OK || data.size <= 0) {
+-            sk_free(data.ptr);
+-            return std::nullopt;
+-        } else {
+-            return SkData::MakeFromMalloc(data.ptr, data.size);
+-        }
+-    }
++#ifdef ATL_HWUI
+ 
+-    void writeData(const std::optional<sk_sp<SkData>>& optData) {
+-        if (optData) {
+-            const auto& data = *optData;
+-            AParcel_writeByteArray(mParcel, reinterpret_cast<const int8_t*>(data->data()),
+-                                   data->size());
+-        } else {
+-            AParcel_writeByteArray(mParcel, nullptr, -1);
+-        }
+-    }
+-
+-    AParcel* get() { return mParcel; }
+-
+-private:
+-    AParcel* mParcel;
+-};
+-
+-enum class BlobType : int32_t {
+-    IN_PLACE,
+-    ASHMEM,
+-};
+-
+-#define ON_ERROR_RETURN(X) \
+-    if ((error = (X)) != STATUS_OK) return error
+-
+-template <typename T, typename U>
+-static binder_status_t readBlob(AParcel* parcel, T inPlaceCallback, U ashmemCallback) {
+-    binder_status_t error = STATUS_OK;
+-    BlobType type;
+-    static_assert(sizeof(BlobType) == sizeof(int32_t));
+-    ON_ERROR_RETURN(AParcel_readInt32(parcel, (int32_t*)&type));
+-    if (type == BlobType::IN_PLACE) {
+-        struct Data {
+-            std::unique_ptr<int8_t[]> ptr = nullptr;
+-            int32_t size = 0;
+-        } data;
+-        ON_ERROR_RETURN(
+-                AParcel_readByteArray(parcel, &data,
+-                                      [](void* arrayData, int32_t length, int8_t** outBuffer) {
+-                                          Data* data = reinterpret_cast<Data*>(arrayData);
+-                                          if (length > 0) {
+-                                              data->ptr = std::make_unique<int8_t[]>(length);
+-                                              data->size = length;
+-                                              *outBuffer = data->ptr.get();
+-                                          }
+-                                          return data->ptr != nullptr;
+-                                      }));
+-        inPlaceCallback(std::move(data.ptr), data.size);
+-        return STATUS_OK;
+-    } else if (type == BlobType::ASHMEM) {
+-        int rawFd = -1;
+-        int32_t size = 0;
+-        ON_ERROR_RETURN(AParcel_readInt32(parcel, &size));
+-        ON_ERROR_RETURN(AParcel_readParcelFileDescriptor(parcel, &rawFd));
+-        android::base::unique_fd fd(rawFd);
+-        ashmemCallback(std::move(fd), size);
+-        return STATUS_OK;
+-    } else {
+-        // Although the above if/else was "exhaustive" guard against unknown types
+-        return STATUS_UNKNOWN_ERROR;
++static sk_sp<Bitmap> copyBitmap(const Bitmap& bitmap) {
++    sk_sp<Bitmap> copy = Bitmap::allocateHeapBitmap(bitmap.rowBytes() * bitmap.height(), bitmap.info(), bitmap.rowBytes());
++    if (copy) {
++        memcpy(copy->pixels(), bitmap.pixels(), bitmap.rowBytes() * bitmap.height());
+     }
++    return copy;
+ }
+ 
+-static constexpr size_t BLOB_INPLACE_LIMIT = 12 * 1024;
+-// Fail fast if we can't use ashmem and the size exceeds this limit - the binder transaction
+-// wouldn't go through, anyway
+-// TODO: Can we get this from somewhere?
+-static constexpr size_t BLOB_MAX_INPLACE_LIMIT = 1 * 1024 * 1024;
+-static constexpr bool shouldUseAshmem(AParcel* parcel, int32_t size) {
+-    return size > BLOB_INPLACE_LIMIT && AParcel_getAllowFds(parcel);
+-}
+-
+-static binder_status_t writeBlobFromFd(AParcel* parcel, int32_t size, int fd) {
+-    binder_status_t error = STATUS_OK;
+-    ON_ERROR_RETURN(AParcel_writeInt32(parcel, static_cast<int32_t>(BlobType::ASHMEM)));
+-    ON_ERROR_RETURN(AParcel_writeInt32(parcel, size));
+-    ON_ERROR_RETURN(AParcel_writeParcelFileDescriptor(parcel, fd));
+-    return STATUS_OK;
+-}
+-
+-static binder_status_t writeBlob(AParcel* parcel, const int32_t size, const void* data, bool immutable) {
+-    if (size <= 0 || data == nullptr) {
+-        return STATUS_NOT_ENOUGH_DATA;
+-    }
+-    binder_status_t error = STATUS_OK;
+-    if (shouldUseAshmem(parcel, size)) {
+-        // Create new ashmem region with read/write priv
+-        base::unique_fd fd(ashmem_create_region("bitmap", size));
+-        if (fd.get() < 0) {
+-            return STATUS_NO_MEMORY;
+-        }
+-
+-        {
+-            void* dest = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd.get(), 0);
+-            if (dest == MAP_FAILED) {
+-                return STATUS_NO_MEMORY;
+-            }
+-            memcpy(dest, data, size);
+-            munmap(dest, size);
+-        }
+-
+-        if (immutable && ashmem_set_prot_region(fd.get(), PROT_READ) < 0) {
+-            return STATUS_UNKNOWN_ERROR;
+-        }
+-        // Workaround b/149851140 in AParcel_writeParcelFileDescriptor
+-        int rawFd = fd.release();
+-        error = writeBlobFromFd(parcel, size, rawFd);
+-        close(rawFd);
+-        return error;
+-    } else {
+-        if (size > BLOB_MAX_INPLACE_LIMIT) {
+-            return STATUS_FAILED_TRANSACTION;
+-        }
+-        ON_ERROR_RETURN(AParcel_writeInt32(parcel, static_cast<int32_t>(BlobType::IN_PLACE)));
+-        ON_ERROR_RETURN(AParcel_writeByteArray(parcel, static_cast<const int8_t*>(data), size));
+-        return STATUS_OK;
+-    }
+-}
+-
+-#undef ON_ERROR_RETURN
+-
+-#endif // __ANDROID__ // Layoutlib does not support parcel
+-
+-// This is the maximum possible size because the SkColorSpace must be
+-// representable (and therefore serializable) using a matrix and numerical
+-// transfer function.  If we allow more color space representations in the
+-// framework, we may need to update this maximum size.
+-static constexpr size_t kMaxColorSpaceSerializedBytes = 80;
+-
+-static constexpr auto RuntimeException = "java/lang/RuntimeException";
+-
+-static bool validateImageInfo(const SkImageInfo& info, int32_t rowBytes) {
+-    // TODO: Can we avoid making a SkBitmap for this?
+-    return SkBitmap().setInfo(info, rowBytes);
+-}
++#endif
+ 
+ static jobject Bitmap_createFromParcel(JNIEnv* env, jobject, jobject parcel) {
+-#ifdef __ANDROID__ // Layoutlib does not support parcel
++#ifdef ATL_HWUI
+     if (parcel == NULL) {
+         jniThrowNullPointerException(env, "parcel cannot be null");
+         return NULL;
+     }
+ 
+-    ScopedParcel p(env, parcel);
+-
+-    const bool isMutable = p.readInt32();
+-    const SkColorType colorType = static_cast<SkColorType>(p.readInt32());
+-    const SkAlphaType alphaType = static_cast<SkAlphaType>(p.readInt32());
+-    sk_sp<SkColorSpace> colorSpace;
+-    const auto optColorSpaceData = p.readData();
+-    if (optColorSpaceData) {
+-        const auto& colorSpaceData = *optColorSpaceData;
+-        if (colorSpaceData->size() > kMaxColorSpaceSerializedBytes) {
+-            ALOGD("Bitmap_createFromParcel: Serialized SkColorSpace is larger than expected: "
+-                  "%zu bytes (max: %zu)\n",
+-                  colorSpaceData->size(), kMaxColorSpaceSerializedBytes);
+-        }
+-
+-        colorSpace = SkColorSpace::Deserialize(colorSpaceData->data(), colorSpaceData->size());
+-    }
+-    const int32_t width = p.readInt32();
+-    const int32_t height = p.readInt32();
+-    const int32_t rowBytes = p.readInt32();
+-    const int32_t density = p.readInt32();
+-
+-    if (kN32_SkColorType != colorType &&
+-            kRGBA_F16_SkColorType != colorType &&
+-            kRGB_565_SkColorType != colorType &&
+-            kARGB_4444_SkColorType != colorType &&
+-            kAlpha_8_SkColorType != colorType) {
+-        jniThrowExceptionFmt(env, RuntimeException,
+-                             "Bitmap_createFromParcel unknown colortype: %d\n", colorType);
+-        return NULL;
+-    }
+-
+-    auto imageInfo = SkImageInfo::Make(width, height, colorType, alphaType, colorSpace);
+-    size_t allocationSize = 0;
+-    if (!validateImageInfo(imageInfo, rowBytes)) {
+-        jniThrowRuntimeException(env, "Received bad SkImageInfo");
+-        return NULL;
+-    }
+-    if (!Bitmap::computeAllocationSize(rowBytes, height, &allocationSize)) {
+-        jniThrowExceptionFmt(env, RuntimeException,
+-                             "Received bad bitmap size: width=%d, height=%d, rowBytes=%d", width,
+-                             height, rowBytes);
+-        return NULL;
+-    }
+-    sk_sp<Bitmap> nativeBitmap;
+-    binder_status_t error = readBlob(
+-            p.get(),
+-            // In place callback
+-            [&](std::unique_ptr<int8_t[]> buffer, int32_t size) {
+-                nativeBitmap = Bitmap::allocateHeapBitmap(allocationSize, imageInfo, rowBytes);
+-                if (nativeBitmap) {
+-                    memcpy(nativeBitmap->pixels(), buffer.get(), size);
+-                }
+-            },
+-            // Ashmem callback
+-            [&](android::base::unique_fd fd, int32_t size) {
+-                int flags = PROT_READ;
+-                if (isMutable) {
+-                    flags |= PROT_WRITE;
+-                }
+-                void* addr = mmap(nullptr, size, flags, MAP_SHARED, fd.get(), 0);
+-                if (addr == MAP_FAILED) {
+-                    const int err = errno;
+-                    ALOGW("mmap failed, error %d (%s)", err, strerror(err));
+-                    return;
+-                }
+-                nativeBitmap =
+-                        Bitmap::createFrom(imageInfo, rowBytes, fd.release(), addr, size, !isMutable);
+-            });
+-    if (error != STATUS_OK) {
+-        // TODO: Stringify the error, see signalExceptionForError in android_util_Binder.cpp
+-        jniThrowExceptionFmt(env, RuntimeException, "Failed to read from Parcel, error=%d", error);
++    std::vector<int32_t> values = parcel_read_ints(env, parcel);
++    sk_sp<SkRefCnt> ref = parcel_read_ref(env, parcel);
++    if (values.size() != 2 || !ref) {
++        jniThrowRuntimeException(env, "Could not read a bitmap from the parcel");
+         return nullptr;
+     }
++    const bool isMutable = values[0];
++    sk_sp<Bitmap> nativeBitmap(static_cast<Bitmap*>(ref.release()));
++    if (isMutable) {
++        nativeBitmap = copyBitmap(*nativeBitmap);
++    }
+     if (!nativeBitmap) {
+         jniThrowRuntimeException(env, "Could not allocate java pixel ref.");
+         return nullptr;
+     }
+ 
+     return createBitmap(env, nativeBitmap.release(), getPremulBitmapCreateFlags(isMutable), nullptr,
+-                        nullptr, density);
++                        nullptr, values[1]);
+ #else
+     jniThrowRuntimeException(env, "Cannot use parcels outside of Android");
+     return NULL;
+@@ -871,62 +625,21 @@
+ 
+ static jboolean Bitmap_writeToParcel(JNIEnv* env, jobject,
+                                      jlong bitmapHandle, jint density, jobject parcel) {
+-#ifdef __ANDROID__ // Layoutlib does not support parcel
++#ifdef ATL_HWUI
+     if (parcel == NULL) {
+         SkDebugf("------- writeToParcel null parcel\n");
+         return JNI_FALSE;
+     }
+ 
+-    ScopedParcel p(env, parcel);
+-    SkBitmap bitmap;
+-
+-    auto bitmapWrapper = reinterpret_cast<BitmapWrapper*>(bitmapHandle);
+-    bitmapWrapper->getSkBitmap(&bitmap);
+-
+-    p.writeInt32(!bitmap.isImmutable());
+-    p.writeInt32(bitmap.colorType());
+-    p.writeInt32(bitmap.alphaType());
+-    SkColorSpace* colorSpace = bitmap.colorSpace();
+-    if (colorSpace != nullptr) {
+-        p.writeData(colorSpace->serialize());
+-    } else {
+-        p.writeData(std::nullopt);
+-    }
+-    p.writeInt32(bitmap.width());
+-    p.writeInt32(bitmap.height());
+-    p.writeInt32(bitmap.rowBytes());
+-    p.writeInt32(density);
+-
+-    // Transfer the underlying ashmem region if we have one and it's immutable.
+-    binder_status_t status;
+-    int fd = bitmapWrapper->bitmap().getAshmemFd();
+-    if (fd >= 0 && p.allowFds() && bitmap.isImmutable()) {
+-#if DEBUG_PARCEL
+-        ALOGD("Bitmap.writeToParcel: transferring immutable bitmap's ashmem fd as "
+-              "immutable blob (fds %s)",
+-              p.allowFds() ? "allowed" : "forbidden");
+-#endif
+-
+-        status = writeBlobFromFd(p.get(), bitmapWrapper->bitmap().getAllocationByteCount(), fd);
+-        if (status != STATUS_OK) {
+-            doThrowRE(env, "Could not write bitmap blob file descriptor.");
+-            return JNI_FALSE;
+-        }
+-        return JNI_TRUE;
+-    }
+-
+-    // Copy the bitmap to a new blob.
+-#if DEBUG_PARCEL
+-    ALOGD("Bitmap.writeToParcel: copying bitmap into new blob (fds %s)",
+-          p.allowFds() ? "allowed" : "forbidden");
+-#endif
+-
+-    size_t size = bitmap.computeByteSize();
+-    status = writeBlob(p.get(), size, bitmap.getPixels(), bitmap.isImmutable());
+-    if (status) {
++    Bitmap& bitmap = reinterpret_cast<BitmapWrapper*>(bitmapHandle)->bitmap();
++    const bool isMutable = !bitmap.isImmutable();
++    sk_sp<Bitmap> sent = isMutable || bitmap.isHardware() ? copyBitmap(bitmap) : sk_ref_sp(&bitmap);
++    if (!sent) {
+         doThrowRE(env, "Could not copy bitmap to parcel blob.");
+         return JNI_FALSE;
+     }
++    parcel_write_ints(env, parcel, {isMutable, density});
++    parcel_write_ref(env, parcel, sent);
+     return JNI_TRUE;
+ #else
+     doThrowRE(env, "Cannot use parcels outside of Android");
+@@ -1198,12 +911,16 @@
+     }
+     return bitmap::createBitmap(env, bitmap.release(), getPremulBitmapCreateFlags(false));
+ #else
+-    return NULL;
++    atl::BufferPixels pixels;
++    if (!atl::buffer_pixels(env, hardwareBuffer, &pixels)) return NULL;
++    sk_sp<Bitmap> bitmap = Bitmap::createHardware(
++            pixels.info.makeColorSpace(GraphicsJNI::getNativeColorSpace(colorSpacePtr)),
++            pixels.row_bytes, pixels.address, pixels.owner);
++    return bitmap::createBitmap(env, bitmap.release(), getPremulBitmapCreateFlags(false));
+ #endif
+ }
+ 
+ static jobject Bitmap_getHardwareBuffer(JNIEnv* env, jobject, jlong bitmapPtr) {
+-#ifdef __ANDROID__ // Layoutlib does not support graphic buffer
+     LocalScopedBitmap bitmapHandle(bitmapPtr);
+     if (!bitmapHandle->isHardware()) {
+         jniThrowException(env, "java/lang/IllegalStateException",
+@@ -1212,9 +929,10 @@
+     }
+ 
+     Bitmap& bitmap = bitmapHandle->bitmap();
++#ifdef __ANDROID__ // Layoutlib does not support graphic buffer
+     return AHardwareBuffer_toHardwareBuffer(env, bitmap.hardwareBuffer());
+ #else
+-    return nullptr;
++    return atl::java_hardware_buffer(env, bitmap.hardwareOwner(), bitmap.getSkBitmap());
+ #endif
+ }
+ 
+--- orig/hwui/jni/graphics_jni_helpers.h
++++ src/hwui/jni/graphics_jni_helpers.h
+@@ -27,13 +27,8 @@
+ // and they need all the JNI methods to have JNIEnv* and jclass/jobject as their first two arguments.
+ // The following macro allows to have those arguments when compiling for host while omitting them when
+ // compiling for Android.
+-#ifdef __ANDROID__
+ #define CRITICAL_JNI_PARAMS
+ #define CRITICAL_JNI_PARAMS_COMMA
+-#else
+-#define CRITICAL_JNI_PARAMS JNIEnv*, jclass
+-#define CRITICAL_JNI_PARAMS_COMMA JNIEnv*, jclass,
+-#endif
+ 
+ namespace android {
+ 
+--- orig/hwui/jni/Movie.cpp
++++ src/hwui/jni/Movie.cpp
+@@ -1,7 +1,7 @@
+ #include "CreateJavaOutputStreamAdaptor.h"
+ #include "FrontBufferedStream.h"
+ #include "GraphicsJNI.h"
+-#include <nativehelper/ScopedLocalRef.h>
++#include "graphics_jni_helpers.h"
+ #include "Movie.h"
+ #include "SkStream.h"
+ #include "SkUtils.h"
+--- orig/hwui/jni/Region.cpp
++++ src/hwui/jni/Region.cpp
+@@ -18,10 +18,8 @@
+ #include "SkPath.h"
+ #include "GraphicsJNI.h"
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support parcel
+-#include <android/binder_parcel.h>
+-#include <android/binder_parcel_jni.h>
+-#include <android/binder_parcel_utils.h>
++#ifdef ATL_HWUI
++#include "parcel.h"
+ #endif
+ 
+ namespace android {
+@@ -202,16 +200,12 @@
+ 
+ static jlong Region_createFromParcel(JNIEnv* env, jobject clazz, jobject parcel)
+ {
+-#ifdef __ANDROID__ // Layoutlib does not support parcel
++#ifdef ATL_HWUI
+     if (parcel == nullptr) {
+         return 0;
+     }
+ 
+-    std::vector<int32_t> rects;
+-
+-    AParcel* p = AParcel_fromJavaParcel(env, parcel);
+-    ndk::AParcel_readVector(p, &rects);
+-    AParcel_delete(p);
++    std::vector<int32_t> rects = parcel_read_ints(env, parcel);
+ 
+     if ((rects.size() % 4) != 0) {
+         return 0;
+@@ -230,7 +224,7 @@
+ 
+ static jboolean Region_writeToParcel(JNIEnv* env, jobject clazz, jlong regionHandle, jobject parcel)
+ {
+-#ifdef __ANDROID__ // Layoutlib does not support parcel
++#ifdef ATL_HWUI
+     const SkRegion* region = reinterpret_cast<SkRegion*>(regionHandle);
+     if (parcel == nullptr) {
+         return JNI_FALSE;
+@@ -247,9 +241,7 @@
+         it.next();
+     }
+ 
+-    AParcel* p = AParcel_fromJavaParcel(env, parcel);
+-    ndk::AParcel_writeVector(p, rects);
+-    AParcel_delete(p);
++    parcel_write_ints(env, parcel, rects);
+ 
+     return JNI_TRUE;
+ #else
+--- orig/hwui/pipeline/skia/SkiaDisplayList.cpp
++++ src/hwui/pipeline/skia/SkiaDisplayList.cpp
+@@ -18,13 +18,9 @@
+ #include "FunctorDrawable.h"
+ 
+ #include "DumpOpsCanvas.h"
+-#ifdef __ANDROID__ // Layoutlib does not support SkiaPipeline
+-#include "SkiaPipeline.h"
+-#else
+ #include "DamageAccumulator.h"
+-#endif
+ #include "VectorDrawable.h"
+-#ifdef __ANDROID__
++#ifdef ATL_HWUI
+ #include "renderthread/CanvasContext.h"
+ #endif
+ 
+--- orig/hwui/RenderNode.cpp
++++ src/hwui/RenderNode.cpp
+@@ -22,12 +22,8 @@
+ #include "TreeInfo.h"
+ #include "VectorDrawable.h"
+ #include "private/hwui/WebViewFunctor.h"
+-#ifdef __ANDROID__
+-#include "renderthread/CanvasContext.h"
+-#else
+-#include "DamageAccumulator.h"
+ #include "pipeline/skia/SkiaDisplayList.h"
+-#endif
++#include "renderthread/CanvasContext.h"
+ #include <gui/TraceUtils.h>
+ #include "utils/MathUtils.h"
+ #include "utils/StringUtils.h"
+--- orig/hwui/renderthread/CacheManager.cpp
++++ src/hwui/renderthread/CacheManager.cpp
+@@ -21,7 +21,6 @@
+ #include "Properties.h"
+ #include "RenderThread.h"
+ #include "pipeline/skia/ATraceMemoryDump.h"
+-#include "pipeline/skia/ShaderCache.h"
+ #include "pipeline/skia/SkiaMemoryTracer.h"
+ #include "renderstate/RenderState.h"
+ #include "thread/CommonPool.h"
+@@ -90,9 +89,6 @@
+     contextOptions->fGlyphCacheTextureMaximumBytes = mMaxGpuFontAtlasBytes;
+     contextOptions->fExecutor = &sDefaultExecutor;
+ 
+-    auto& cache = skiapipeline::ShaderCache::get();
+-    cache.initShaderDiskCache(identity, size);
+-    contextOptions->fPersistentCache = &cache;
+     contextOptions->fGpuPathRenderers &= ~GpuPathRenderers::kCoverageCounting;
+ }
+ 
+--- orig/hwui/RootRenderNode.cpp
++++ src/hwui/RootRenderNode.cpp
+@@ -18,6 +18,8 @@
+ 
+ #ifdef ATL_HWUI // Layoutlib does not support Looper (windows)
+ #include <utils/Looper.h>
++
++#include "renderthread/RenderThread.h"
+ #endif
+ 
+ namespace android::uirenderer {
+@@ -237,9 +239,8 @@
+         // user events, in which case the already posted listener's id will become stale, and
+         // the onFinished callback will then be ignored.
+         sp<FinishAndInvokeListener> message = new FinishAndInvokeListener(anim);
+-        auto looper = Looper::getForThread();
+-        LOG_ALWAYS_FATAL_IF(looper == nullptr, "Not on a looper thread?");
+-        looper->sendMessageDelayed(ms2ns(remainingTimeInMs), message, 0);
++        renderthread::RenderThread::getInstance().queue().postDelayed(
++                ms2ns(remainingTimeInMs), [message]() { message->handleMessage(Message()); });
+         anim->clearOneShotListener();
+     }
+ }
+--- orig/hwui/VectorDrawable.cpp
++++ src/hwui/VectorDrawable.cpp
+@@ -26,7 +26,7 @@
+ #include "SkShader.h"
+ #include "hwui/Paint.h"
+ 
+-#ifdef __ANDROID__
++#ifdef ATL_HWUI
+ #include "renderthread/RenderThread.h"
+ #endif
+ 

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://example.com/app" android:text="t" app:k="v"><item>hello text</item><app:el>body</app:el></root>

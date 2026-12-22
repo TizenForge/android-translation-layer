@@ -1,0 +1,10 @@
+<activity android:name="test.junit.TaskActivity$Root" android:exported="false" />
+<activity android:name="test.junit.TaskActivity$Standard" android:exported="false" />
+<activity android:name="test.junit.TaskActivity$SingleTop" android:exported="false" android:launchMode="singleTop" />
+<activity android:name="test.junit.TaskActivity$SingleTask" android:exported="false" android:launchMode="singleTask" />
+<activity android:name="test.junit.TaskActivity$SingleInstance" android:exported="false" android:launchMode="singleInstance" />
+<activity android:name="test.junit.TaskActivity$TranslucentInstance" android:exported="false" android:launchMode="singleInstance" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+<activity android:name="test.junit.TaskActivity$PerTask" android:exported="false" android:launchMode="singleInstancePerTask" />
+<activity android:name="test.junit.TaskActivity$OtherAffinity" android:exported="false" android:taskAffinity="test.junit.other" />
+<activity android:name="test.junit.TaskActivity$NoHistory" android:exported="false" android:noHistory="true" />
+<activity android:name="test.junit.TaskActivity$Translucent" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />

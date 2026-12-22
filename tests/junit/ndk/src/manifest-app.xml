@@ -1,0 +1,11 @@
+<activity android:name="test.junit.NativeWindowTest$TestActivity" android:exported="true" />
+<activity android:name="test.junit.NativeActivityTest$TopActivity" android:exported="true" />
+<activity android:name="test.junit.NativeActivityTest$TestActivity" android:exported="true">
+  <meta-data android:name="android.app.lib_name" android:value="confnative" />
+</activity>
+<activity android:name="test.junit.NativeActivityTest$TranslucentActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+  <meta-data android:name="android.app.lib_name" android:value="confnative" />
+</activity>
+<activity android:name="test.junit.NativeActivityTest$ContentActivity" android:exported="true">
+  <meta-data android:name="android.app.lib_name" android:value="confnative" />
+</activity>

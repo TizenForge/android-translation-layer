@@ -1,0 +1,3 @@
+<activity android:name="test.junit.LeakTest$PlainActivity" android:exported="true" />
+<activity android:name="test.junit.LeakTest$SurfaceActivity" android:exported="true" />
+<activity android:name="test.junit.LeakTest$TextureActivity" android:exported="true" />

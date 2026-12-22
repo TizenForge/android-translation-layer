@@ -1,0 +1,20 @@
+{
+  "apk": "jellyfin.apk",
+  "seconds": 38,
+  "options": [
+    "-Xusejit:true",
+    "-Xnoimage-dex2oat",
+    "-Xmx256m",
+    "-Xuse-stderr-logger"
+  ],
+  "app_files": [
+    "shared_prefs/org.jellyfin.androidtv_preferences.xml"
+  ],
+  "start_ms": 9000,
+  "steps": [
+    ["right", 1000],
+    ["enter", 4000],
+    ["enter", 4000],
+    ["enter", 1000]
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "apk": "atlprobe.apk",
+  "seconds": 180,
+  "options": [
+    "-Xusejit:true",
+    "-Xnoimage-dex2oat",
+    "-Xmx256m",
+    "-Xuse-stderr-logger"
+  ]
+}

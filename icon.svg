@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <title>TizenForge · android-translation-layer</title>
+  <rect rx="12" width="64" height="64" fill="#16181C"/>
+  <g fill="#FF591A">
+    <path fill-rule="evenodd" d="M9 36Q10 25 19 19L15 12L19 10L23 17Q32 14 41 17L45 10L49 12L45 19Q54 25 55 36Z M19 26H25V32H19Z M39 26H45V32H39Z M9 40H34L26 50H15Q9 50 9 44Z M38 40H42L34 50H30Z M46 40H55V44Q55 50 49 50H38Z"/>
+  </g>
+</svg>

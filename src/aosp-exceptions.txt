@@ -1,0 +1,14 @@
+android/graphics/GraphicsStatsService.java absent: a service of the system process, and no service of ATL collects frame statistics
+android/graphics/fonts/SystemFonts.java changed: the fonts are in the folder of the runtime and on the TV, not in /system/fonts
+android/util/NtpTrustedTime.java absent: the system process gets the time of the network with it, and the TV sets its own clock
+android/util/StatsLog.java changed: the StatsD module of Android 12 sends the events to statsd, and the TV has no statsd, so ATL drops them
+android/util/apk/ApkSignatureSchemeV4Verifier.java absent: the System service verifies an APK before the installation, and the framework reads only the signers of v2 and v3
+android/util/apk/ApkSignatureVerifier.java absent: the System service verifies an APK before the installation, and the framework reads only the signers of v2 and v3
+android/util/apk/SourceStampVerificationResult.java absent: the System service verifies an APK before the installation, and the framework reads only the signers of v2 and v3
+android/util/apk/SourceStampVerifier.java absent: the System service verifies an APK before the installation, and the framework reads only the signers of v2 and v3
+android/util/jar/StrictJarFile.java absent: only the signature check of android.util.apk reads JAR files with it
+android/util/jar/StrictJarManifest.java absent: only the signature check of android.util.apk reads JAR files with it
+android/util/jar/StrictJarManifestReader.java absent: only the signature check of android.util.apk reads JAR files with it
+android/util/jar/StrictJarVerifier.java absent: only the signature check of android.util.apk reads JAR files with it
+android/view/EventLogTags.java changed: Android generates it from EventLogTags.logtags, and ATL keeps the tags that the framework writes
+android/view/ViewRootImpl.java changed: on a TV the D-pad moves the focus from a layout without a click action into its children

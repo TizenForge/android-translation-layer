@@ -1,0 +1,146 @@
+//! shouldInterceptRequest: the engine thread of a request waits for the answer of a Java thread.
+
+use std::ffi::{CString, c_char, c_int, c_void};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+
+use tizenforge_webview::{InterceptRequest, Response};
+
+use super::queue::Queue;
+use super::{CONFIG, Shared, WEBS, post, prefix, web, web_of};
+use crate::backend::{c_text, lock, log, text_of};
+
+/// A request of a page that waits for shouldInterceptRequest.
+pub struct Intercept {
+    shared: Arc<Shared>,
+    url: CString,
+    method: CString,
+    answer: Mutex<Option<Option<Reply>>>,
+    answered: Condvar,
+}
+
+struct Reply {
+    status: i32,
+    reason: String,
+    kind: String,
+    headers: Vec<String>,
+    body: Vec<u8>,
+}
+
+static INTERCEPTS: Queue<Arc<Intercept>> = Queue::new();
+
+/// Before Tizen 7 a request does not name its view, so the owner is known only with one open WebView.
+fn web_of_request(request: &InterceptRequest) -> Option<Arc<Shared>> {
+    let hide = CONFIG.get().is_some_and(|config| config.hide_view_get);
+    let view = if hide { None } else { request.view().ok() };
+    let webs = lock(&WEBS);
+    if let Some(view) = view {
+        return webs.iter().find(|shared| view.is_some() && *lock(&shared.view) == view).cloned();
+    }
+    let mut open = webs.iter().filter(|shared| lock(&shared.view).is_some());
+    let only = open.next()?;
+    if open.next().is_some() {
+        log!("webview: more than one WebView is open, so the request goes to the network: {}", prefix(&request.url(), 100));
+        return None;
+    }
+    Some(only.clone())
+}
+
+/// Runs on an engine thread, which waits for a Java thread to call the WebViewClient.
+fn on_intercept(request: InterceptRequest) {
+    let Some(shared) = web_of_request(&request).filter(|shared| shared.intercept.load(Ordering::Relaxed)) else {
+        request.ignore();
+        return;
+    };
+    let it = Arc::new(Intercept {
+        shared,
+        url: c_text(&request.url()),
+        method: c_text(&request.method()),
+        answer: Mutex::new(None),
+        answered: Condvar::new(),
+    });
+    INTERCEPTS.push(it.clone());
+    let answer = it.answered.wait_while(lock(&it.answer), |answer| answer.is_none()).unwrap_or_else(|poisoned| poisoned.into_inner());
+    let Some(Some(reply)) = answer.as_ref() else {
+        drop(answer);
+        request.ignore();
+        return;
+    };
+    log!("webview: intercept {} {}, {} bytes", reply.status, prefix(&it.url.to_string_lossy(), 100), reply.body.len());
+    let mut headers: Vec<(&str, &str)> = Vec::new();
+    if !reply.kind.is_empty() {
+        headers.push(("Content-Type", &reply.kind));
+    }
+    headers.extend(reply.headers.as_chunks::<2>().0.iter().map(|[name, value]| (name.as_str(), value.as_str())));
+    let response = Response { status: reply.status, reason: &reply.reason, headers: &headers, body: &reply.body };
+    if let Err(error) = request.respond(&response) {
+        log!("webview: intercept answer: {error}");
+    }
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn atltv_web_set_intercept(id: *const Shared, on: bool) {
+    static REGISTERED: AtomicBool = AtomicBool::new(false);
+    let Some(shared) = web_of(id as usize) else {
+        return;
+    };
+    shared.intercept.store(on, Ordering::Relaxed);
+    if on && !REGISTERED.swap(true, Ordering::Relaxed) {
+        post(|lp| {
+            if let Some(web) = web(lp)
+                && let Err(error) = web.set_intercept(on_intercept)
+            {
+                log!("webview: no intercept: {error}");
+            }
+        });
+    }
+}
+
+/// Waits for the next request for shouldInterceptRequest.
+#[unsafe(no_mangle)]
+extern "C" fn atltv_web_next_intercept() -> *const Intercept {
+    Arc::into_raw(INTERCEPTS.next())
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn atltv_web_intercept_view(it: *const Intercept) -> *mut c_void {
+    unsafe { &*it }.shared.java.0
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn atltv_web_intercept_url(it: *const Intercept) -> *const c_char {
+    unsafe { &*it }.url.as_ptr()
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn atltv_web_intercept_method(it: *const Intercept) -> *const c_char {
+    unsafe { &*it }.method.as_ptr()
+}
+
+/// Answers the request and frees it. Status 0 sends the request to the network. `headers` has `count` strings, names and
+/// values in turn.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn atltv_web_intercept_answer(
+    it: *const Intercept,
+    status: c_int,
+    reason: *const c_char,
+    kind: *const c_char,
+    headers: *const *const c_char,
+    count: usize,
+    body: *const u8,
+    size: usize,
+) {
+    let it = unsafe { Arc::from_raw(it) };
+    let reply = (status != 0).then(|| {
+        let headers = if headers.is_null() { &[][..] } else { unsafe { std::slice::from_raw_parts(headers, count) } };
+        Reply {
+            status,
+            reason: unsafe { text_of(reason) },
+            kind: unsafe { text_of(kind) },
+            headers: headers.iter().map(|&header| unsafe { text_of(header) }).collect(),
+            body: if body.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(body, size) }.to_vec() },
+        }
+    });
+    *lock(&it.answer) = Some(reply);
+    it.answered.notify_all();
+}

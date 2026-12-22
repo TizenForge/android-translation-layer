@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Details" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowActivityTransitions">true</item>
+        <item name="android:windowEnterTransition">@transition/second_enter</item>
+        <item name="android:windowReturnTransition">@android:transition/fade</item>
+        <item name="android:windowSharedElementEnterTransition">@transition/second_shared</item>
+        <item name="android:windowAllowEnterTransitionOverlap">false</item>
+        <item name="android:windowTransitionBackgroundFadeDuration">200</item>
+    </style>
+</resources>

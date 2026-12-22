@@ -1,0 +1,6 @@
+20000 memory 1
+22000 memory 1
+24000 memory 2
+40000 memory 0
+44000 memory 1
+48000 memory 2

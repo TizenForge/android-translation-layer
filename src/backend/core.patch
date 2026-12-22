@@ -1,0 +1,494 @@
+--- a/jni/android_net_NetworkUtils.cpp
++++ b/jni/android_net_NetworkUtils.cpp
+@@ -23,7 +23,6 @@
+ #include <netinet/in.h>
+ #include <string.h>
+ 
+-#include <DnsProxydProtocol.h> // NETID_USE_LOCAL_NAMESERVERS
+ #include <nativehelper/JNIPlatformHelp.h>
+ #include <utils/Log.h>
+ 
+--- a/ndk/imagedecoder.cpp
++++ b/ndk/imagedecoder.cpp
+@@ -121,7 +121,7 @@
+     }
+     *outDecoder = nullptr;
+ 
+-#ifdef __ANDROID__
++#ifdef ATL_HWUI
+     auto stream = std::make_unique<AAssetStreamAdaptor>(asset);
+     return createFromStream(std::move(stream), outDecoder);
+ #else
+--- a/ndk/system_fonts.cpp
++++ b/ndk/system_fonts.cpp
+@@ -67,8 +67,6 @@
+                 mItalic == o.mItalic && mCollectionIndex == o.mCollectionIndex && mAxes == o.mAxes;
+     }
+ 
+-    AFont() = default;
+-    AFont(const AFont&) = default;
+ };
+ 
+ struct FontHasher {
+--- a/androidfw/AssetManager2.cpp
++++ b/androidfw/AssetManager2.cpp
+@@ -792,11 +792,11 @@
+     .entry = *entry,
+     .config = *best_config,
+     .type_flags = type_flags,
++    .dynamic_ref_table = package_group.dynamic_ref_table.get(),
+     .package_name = &best_package->GetPackageName(),
+     .type_string_ref = StringPoolRef(best_package->GetTypeStringPool(), best_type->id - 1),
+     .entry_string_ref = StringPoolRef(best_package->GetKeyStringPool(),
+                                       best_entry->key.index),
+-    .dynamic_ref_table = package_group.dynamic_ref_table.get(),
+   };
+ }
+ 
+--- a/androidfw/AssetsProvider.cpp
++++ b/androidfw/AssetsProvider.cpp
+@@ -100,7 +100,8 @@
+     return {};
+   }
+ 
+-  struct stat sb{.st_mtime = -1};
++  struct stat sb{};
++  sb.st_mtime = -1;
+   if (stat(path.c_str(), &sb) < 0) {
+     // Stat requires execute permissions on all directories path to the file. If the process does
+     // not have execute permissions on this file, allow the zip to be opened but IsUpToDate() will
+@@ -132,7 +133,8 @@
+     return {};
+   }
+ 
+-  struct stat sb{.st_mtime = -1};
++  struct stat sb{};
++  sb.st_mtime = -1;
+   if (fstat(released_fd, &sb) < 0) {
+     // Stat requires execute permissions on all directories path to the file. If the process does
+     // not have execute permissions on this file, allow the zip to be opened but IsUpToDate() will
+--- a/androidfw/include/androidfw/LoadedArsc.h
++++ b/androidfw/include/androidfw/LoadedArsc.h
+@@ -295,7 +295,7 @@
+   std::unordered_map<uint8_t, TypeSpec> type_specs_;
+   ByteBucketArray<uint32_t> resource_ids_;
+   std::vector<DynamicPackageEntry> dynamic_package_map_;
+-  std::vector<const std::pair<OverlayableInfo, std::unordered_set<uint32_t>>> overlayable_infos_;
++  std::vector<std::pair<OverlayableInfo, std::unordered_set<uint32_t>>> overlayable_infos_;
+   std::map<uint32_t, uint32_t> alias_id_map_;
+ 
+   // A map of overlayable name to actor
+--- a/input/InputDevice.cpp
++++ b/input/InputDevice.cpp
+@@ -19,6 +19,7 @@
+ #include <stdlib.h>
+ #include <unistd.h>
+ #include <ctype.h>
++#include <sstream>
+ 
+ #include <android-base/stringprintf.h>
+ #include <input/InputDevice.h>
+@@ -89,14 +90,10 @@
+ 
+     // Treblized input device config files will be located /product/usr, /system_ext/usr,
+     // /odm/usr or /vendor/usr.
+-    const char* rootsForPartition[]{"/product", "/system_ext", "/odm", "/vendor",
+-                                    getenv("ANDROID_ROOT")};
+-    for (size_t i = 0; i < size(rootsForPartition); i++) {
+-        if (rootsForPartition[i] == nullptr) {
+-            continue;
+-        }
+-        path = rootsForPartition[i];
+-        path += "/usr/";
++    const char* dataDirs = getenv("XDG_DATA_DIRS");
++    std::istringstream roots(dataDirs && *dataDirs ? dataDirs : "/usr/local/share:/usr/share");
++    for (std::string root; std::getline(roots, root, ':');) {
++        path = root + "/atltv/usr/";
+         appendInputDeviceConfigurationFileRelativePath(path, name, type);
+ #if DEBUG_PROBE
+         ALOGD("Probing for system provided input device configuration file: path='%s'",
+--- a/input/KeyCharacterMap.cpp
++++ b/input/KeyCharacterMap.cpp
+@@ -150,7 +150,7 @@
+     Tokenizer* tokenizer;
+     status_t status = Tokenizer::open(String8(filename.c_str()), &tokenizer);
+     if (status) {
+-        return Errorf("Error {} opening key character map file {}.", status, filename.c_str());
++        return base::Error() << "Error " << status << " opening key character map file " << filename;
+     }
+     std::unique_ptr<Tokenizer> t(tokenizer);
+     auto ret = load(t.get(), format);
+@@ -166,7 +166,7 @@
+     status_t status = Tokenizer::fromContents(String8(filename.c_str()), contents, &tokenizer);
+     if (status) {
+         ALOGE("Error %d opening key character map.", status);
+-        return Errorf("Error {} opening key character map.", status);
++        return base::Error() << "Error " << status << " opening key character map";
+     }
+     std::unique_ptr<Tokenizer> t(tokenizer);
+     auto ret = load(t.get(), format);
+@@ -182,7 +182,7 @@
+     std::shared_ptr<KeyCharacterMap> map = std::shared_ptr<KeyCharacterMap>(new KeyCharacterMap());
+     if (!map.get()) {
+         ALOGE("Error allocating key character map.");
+-        return Errorf("Error allocating key character map.");
++        return base::Error() << "Error allocating key character map";
+     }
+ #if DEBUG_PARSER_PERFORMANCE
+     nsecs_t startTime = systemTime(SYSTEM_TIME_MONOTONIC);
+@@ -198,7 +198,7 @@
+         return map;
+     }
+ 
+-    return Errorf("Load KeyCharacterMap failed {}.", status);
++    return base::Error() << "Load KeyCharacterMap failed " << status;
+ }
+ 
+ void KeyCharacterMap::combine(const KeyCharacterMap& overlay) {
+--- a/input/KeyLayoutMap.cpp
++++ b/input/KeyLayoutMap.cpp
+@@ -76,7 +76,7 @@
+     status_t status = Tokenizer::fromContents(String8(filename.c_str()), contents, &tokenizer);
+     if (status) {
+         ALOGE("Error %d opening key layout map.", status);
+-        return Errorf("Error {} opening key layout map file {}.", status, filename.c_str());
++        return base::Error() << "Error " << status << " opening key layout map file " << filename;
+     }
+     std::unique_ptr<Tokenizer> t(tokenizer);
+     auto ret = load(t.get());
+@@ -91,7 +91,7 @@
+     status_t status = Tokenizer::open(String8(filename.c_str()), &tokenizer);
+     if (status) {
+         ALOGE("Error %d opening key layout map file %s.", status, filename.c_str());
+-        return Errorf("Error {} opening key layout map file {}.", status, filename.c_str());
++        return base::Error() << "Error " << status << " opening key layout map file " << filename;
+     }
+     std::unique_ptr<Tokenizer> t(tokenizer);
+     auto ret = load(t.get());
+@@ -106,7 +106,7 @@
+     status_t status = OK;
+     if (!map.get()) {
+         ALOGE("Error allocating key layout map.");
+-        return Errorf("Error allocating key layout map.");
++        return base::Error() << "Error allocating key layout map.";
+     } else {
+ #if DEBUG_PARSER_PERFORMANCE
+         nsecs_t startTime = systemTime(SYSTEM_TIME_MONOTONIC);
+@@ -123,7 +123,7 @@
+             return std::move(map);
+         }
+     }
+-    return Errorf("Load KeyLayoutMap failed {}.", status);
++    return base::Error() << "Load KeyLayoutMap failed " << status;
+ }
+ 
+ status_t KeyLayoutMap::mapKey(int32_t scanCode, int32_t usageCode,
+@@ -155,7 +155,7 @@
+ #if DEBUG_MAPPING
+         ALOGD("mapSensor: absCode=%d, ~ Failed.", absCode);
+ #endif
+-        return Errorf("Can't find abs code {}.", absCode);
++        return base::Error() << "No abs code " << absCode;
+     }
+     const Sensor& sensor = it->second;
+ 
+--- a/jni/android_content_res_ApkAssets.cpp
++++ b/jni/android_content_res_ApkAssets.cpp
+@@ -199,10 +199,13 @@
+   std::string debug_name_;
+ };
+ 
++std::string AtlFrameworkPath(const char* path);
++
+ static jlong NativeLoad(JNIEnv* env, jclass /*clazz*/, const format_type_t format,
+                         jstring java_path, const jint property_flags, jobject assets_provider) {
+-  ScopedUtfChars path(env, java_path);
+-  if (path.c_str() == nullptr) {
++  ScopedUtfChars java_path_chars(env, java_path);
++  const std::string path = AtlFrameworkPath(java_path_chars.c_str());
++  if (java_path_chars.c_str() == nullptr) {
+     return 0;
+   }
+ 
+--- a/jni/android_os_MessageQueue.cpp
++++ b/jni/android_os_MessageQueue.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include <utils/Looper.h>
+ #include <utils/Log.h>
++#include "host_loop.h"
+ #include "android_os_MessageQueue.h"
+ 
+ #include "core_jni_helpers.h"
+@@ -105,13 +106,18 @@
+ }
+ 
+ void NativeMessageQueue::pollOnce(JNIEnv* env, jobject pollObj, int timeoutMillis) {
++    // The host loop can nest a loop, and the app can quit the queue in it.
++    sp<NativeMessageQueue> keep(this);
++    JNIEnv* outerEnv = mPollEnv;
++    jobject outerObj = mPollObj;
+     mPollEnv = env;
+     mPollObj = pollObj;
+-    mLooper->pollOnce(timeoutMillis);
+-    mPollObj = NULL;
+-    mPollEnv = NULL;
++    if (!atl::poll_host(env, timeoutMillis)) mLooper->pollOnce(timeoutMillis);
++    mPollObj = outerObj;
++    mPollEnv = outerEnv;
+ 
+     if (mExceptionObj) {
++        env->ExceptionClear();
+         env->Throw(mExceptionObj);
+         env->DeleteLocalRef(mExceptionObj);
+         mExceptionObj = NULL;
+--- a/jni/android_os_Parcel.h
++++ b/jni/android_os_Parcel.h
+@@ -14,7 +14,7 @@
+  * limitations under the License.
+  */
+ 
+-#include <binder/IBinder.h>
++#include <binder/Parcel.h>
+ 
+ #include "jni.h"
+ 
+--- a/jni/android_util_AssetManager.cpp
++++ b/jni/android_util_AssetManager.cpp
+@@ -219,7 +219,6 @@
+   return env->NewStringUTF(result.c_str());
+ }
+ 
+-#ifdef __ANDROID__ // Layoutlib does not support parcel
+ static jobject ReturnParcelFileDescriptor(JNIEnv* env, std::unique_ptr<Asset> asset,
+                                           jlongArray out_offsets) {
+   off64_t start_offset, length;
+@@ -251,15 +250,6 @@
+   }
+   return newParcelFileDescriptor(env, file_desc);
+ }
+-#else
+-static jobject ReturnParcelFileDescriptor(JNIEnv* env, std::unique_ptr<Asset> asset,
+-                                          jlongArray out_offsets) {
+-  jniThrowException(env, "java/lang/UnsupportedOperationException",
+-                    "Implement me");
+-  // never reached
+-  return nullptr;
+-}
+-#endif
+ 
+ static jint NativeGetGlobalAssetCount(JNIEnv* /*env*/, jobject /*clazz*/) {
+   return Asset::getGlobalCount();
+--- a/jni/android_util_Process.cpp
++++ b/jni/android_util_Process.cpp
+@@ -51,6 +51,7 @@
+ #include <signal.h>
+ #include <string.h>
+ #include <sys/epoll.h>
++#include <sys/prctl.h>
+ #include <sys/errno.h>
+ #include <sys/pidfd.h>
+ #include <sys/resource.h>
+@@ -585,13 +586,9 @@
+     }
+ #endif
+ 
+-    int rc = androidSetThreadPriority(pid, pri);
+-    if (rc != 0) {
+-        if (rc == INVALID_OPERATION) {
+-            signalExceptionForPriorityError(env, errno, pid);
+-        } else {
+-            signalExceptionForGroupError(env, errno, pid);
+-        }
++    // ATL: a raise above RLIMIT_NICE fails here, and Android lets apps do it.
++    if (setpriority(PRIO_PROCESS, pid, pri) < 0 && errno != EACCES && errno != EPERM) {
++        signalExceptionForPriorityError(env, errno, pid);
+     }
+ 
+     //ALOGI("Setting priority of %" PRId32 ": %" PRId32 ", getpriority returns %d\n",
+@@ -658,7 +655,28 @@
+     }
+
+     if (!name8.isEmpty()) {
+-        AndroidRuntime::getRuntime()->setArgv0(name8.string(), true /* setProcName */);
++        // ATL: apps read their process name from /proc/self/cmdline, as on Android. amd reads it only at the start.
++        unsigned long start = 0, end = 0;
++        if (FILE *file = fopen("/proc/self/stat", "re")) {
++            char line[1024];
++            char *rest = fgets(line, sizeof line, file) ? strrchr(line, ')') : nullptr;
++            // The text after the command name starts at field 3; arg_start and arg_end are fields 48 and 49.
++            char *save = nullptr;
++            int field = 2;
++            for (char *token = rest ? strtok_r(rest + 1, " ", &save) : nullptr; token; token = strtok_r(nullptr, " ", &save)) {
++                if (++field == 48)
++                    start = strtoul(token, nullptr, 10);
++                else if (field == 49)
++                    end = strtoul(token, nullptr, 10);
++            }
++            fclose(file);
++        }
++        if (start != 0 && end > start) {
++            memset(reinterpret_cast<char *>(start), 0, end - start);
++            memcpy(reinterpret_cast<char *>(start), name8.string(), std::min<size_t>(end - start - 1, name8.length()));
++        }
++        prctl(PR_SET_NAME, name8.string() + (name8.length() < 15 ? 0 : name8.length() - 15));
++        program_invocation_short_name = strdup(name8.string());
+     }
+ }
+ 
+--- a/jni/core_jni_helpers.h
++++ b/jni/core_jni_helpers.h
+@@ -26,13 +26,8 @@
+ // and they need all the JNI methods to have JNIEnv* and jclass/jobject as their first two arguments.
+ // The following macro allows to have those arguments when compiling for host while omitting them when
+ // compiling for Android.
+-#ifdef __ANDROID__
+ #define CRITICAL_JNI_PARAMS
+ #define CRITICAL_JNI_PARAMS_COMMA
+-#else
+-#define CRITICAL_JNI_PARAMS JNIEnv*, jclass
+-#define CRITICAL_JNI_PARAMS_COMMA JNIEnv*, jclass,
+-#endif
+ 
+ namespace android {
+ 
+@@ -90,12 +85,6 @@
+     return res;
+ }
+ 
+-static inline jobject jniGetReferent(JNIEnv* env, jobject ref) {
+-    jclass cls = FindClassOrDie(env, "java/lang/ref/Reference");
+-    jmethodID get = GetMethodIDOrDie(env, cls, "get", "()Ljava/lang/Object;");
+-    return env->CallObjectMethod(ref, get);
+-}
+-
+ /**
+  * Read the specified field from jobject, and convert to std::string.
+  * If the field cannot be obtained, return defaultValue.
+--- a/math/include/math/TVecHelpers.h
++++ b/math/include/math/TVecHelpers.h
+@@ -622,6 +622,7 @@
+ 
+ namespace std {
+     template<template<typename T> class VECTOR, typename T>
++        requires std::is_base_of_v<android::details::TVecUnaryOperators<VECTOR, T>, VECTOR<T>>
+     struct hash<VECTOR<T>> {
+         static constexpr bool IS_VECTOR =
+             std::is_base_of<android::details::TVecUnaryOperators<VECTOR, T>, VECTOR<T>>::value;
+--- a/ui/Transform.cpp
++++ b/ui/Transform.cpp
+@@ -21,7 +21,6 @@
+ 
+ #include <android-base/stringprintf.h>
+ #include <cutils/compiler.h>
+-#include <ui/Region.h>
+ #include <ui/Transform.h>
+ #include <utils/String8.h>
+ 
+@@ -294,26 +293,6 @@
+     return r;
+ }
+ 
+-Region Transform::transform(const Region& reg) const {
+-    Region out;
+-    if (CC_UNLIKELY(type() > TRANSLATE)) {
+-        if (CC_LIKELY(preserveRects())) {
+-            Region::const_iterator it = reg.begin();
+-            Region::const_iterator const end = reg.end();
+-            while (it != end) {
+-                out.orSelf(transform(*it++));
+-            }
+-        } else {
+-            out.set(transform(reg.bounds()));
+-        }
+-    } else {
+-        int xpos = static_cast<int>(floorf(tx() + 0.5f));
+-        int ypos = static_cast<int>(floorf(ty() + 0.5f));
+-        out = reg.translate(xpos, ypos);
+-    }
+-    return out;
+-}
+-
+ uint32_t Transform::type() const {
+     if (mType & UNKNOWN_TYPE) {
+         // recompute what this transform is
+--- a/utils/include/utils/Looper.h
++++ b/utils/include/utils/Looper.h
+@@ -397,6 +397,9 @@
+      */
+     bool isPolling() const;
+ 
++    // Readable when a file descriptor, a message or a wake waits for pollOnce().
++    int getEpollFd() const { return mEpollFd.get(); }
++
+     /**
+      * Prepares a looper associated with the calling thread, and returns it.
+      * If the thread already has a looper, it is returned.  Otherwise, a new
+--- a/utils/Looper.cpp
++++ b/utils/Looper.cpp
+@@ -339,8 +339,13 @@
+     mLock.unlock();
+ 
+     // Invoke all response callbacks.
++    // A callback can run a nested loop, which fills mResponses again.
++    Vector<Response> responses(mResponses);
+     for (size_t i = 0; i < mResponses.size(); i++) {
+-        Response& response = mResponses.editItemAt(i);
++        mResponses.editItemAt(i).request.callback.clear();
++    }
++    for (size_t i = 0; i < responses.size(); i++) {
++        Response& response = responses.editItemAt(i);
+         if (response.request.ident == POLL_CALLBACK) {
+             int fd = response.request.fd;
+             int events = response.events;
+--- a/egl/android_opengl_EGL14.cpp
++++ b/egl/android_opengl_EGL14.cpp
+@@ -605,7 +605,6 @@
+     jint _remaining;
+     EGLint *attrib_list = (EGLint *) 0;
+     android::sp<ANativeWindow> window;
+-    android::sp<android::IGraphicBufferProducer> producer;
+ 
+     if (!attrib_list_ref) {
+         _exception = 1;
+@@ -626,12 +625,7 @@
+         _exceptionMessage = "Make sure the SurfaceView or associated SurfaceHolder has a valid Surface";
+         goto exit;
+     }
+-    producer = android::SurfaceTexture_getProducer(_env, win);
+-
+-    if (producer == NULL)
+-        goto not_valid_surface;
+-
+-    window = new android::Surface(producer, true);
++    window = android::SurfaceTexture_getNativeWindow(_env, win);
+ 
+     if (window == NULL)
+         goto not_valid_surface;
+--- a/egl/com_google_android_gles_jni_EGLImpl.cpp
++++ b/egl/com_google_android_gles_jni_EGLImpl.cpp
+@@ -276,7 +276,7 @@
+         goto not_valid_surface;
+ 
+     jint* base = beginNativeAttribList(_env, attrib_list);
+-    EGLSurface sur = eglCreateWindowSurface(dpy, cnf, window.get(), base);
++    EGLSurface sur = eglCreateWindowSurface(dpy, cnf, (EGLNativeWindowType)window.get(), base);
+     endNativeAttributeList(_env, attrib_list, base);
+     return reinterpret_cast<jlong>(sur);
+ }
+@@ -298,13 +298,12 @@
+         return 0;
+     }
+ 
+-    sp<IGraphicBufferProducer> producer(SurfaceTexture_getProducer(_env, native_window));
+-    window = new Surface(producer, true);
++    window = SurfaceTexture_getNativeWindow(_env, native_window);
+     if (window == NULL)
+         goto not_valid_surface;
+ 
+     jint* base = beginNativeAttribList(_env, attrib_list);
+-    EGLSurface sur = eglCreateWindowSurface(dpy, cnf, window.get(), base);
++    EGLSurface sur = eglCreateWindowSurface(dpy, cnf, (EGLNativeWindowType)window.get(), base);
+     endNativeAttributeList(_env, attrib_list, base);
+     return reinterpret_cast<jlong>(sur);
+ }

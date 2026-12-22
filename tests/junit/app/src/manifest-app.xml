@@ -1,0 +1,46 @@
+<activity android:name="test.junit.LogActivity" android:exported="true" />
+<activity android:name="test.junit.ActivityResultTest$RootActivity" android:exported="true" />
+<activity android:name="test.junit.ActivityResultTest$ResultActivity" android:exported="true" />
+<activity android:name="test.junit.ActivityResultTest$FinishedActivity" android:exported="true" />
+<activity android:name="test.junit.ActivityRecreateTest$RetainActivity" android:exported="true" />
+<activity android:name="test.junit.ActivityRecreateTest$FinishSecondActivity" android:exported="true" />
+<activity android:name="test.junit.ActivityLifecycleCallbacksTest$CallbacksActivity" android:exported="true" />
+<activity android:name="test.junit.ActivityLifecycleCallbacksTest$FragmentActivity" android:exported="true" />
+<activity android:name="test.junit.ActivityTest$InputActivity" android:exported="true" />
+<activity android:name="test.junit.ActivityTest$NotDefaultActivity" android:exported="false">
+  <intent-filter>
+    <action android:name="test.junit.PICK" />
+  </intent-filter>
+</activity>
+<activity android:name="test.junit.ActivityTest$PickActivity" android:exported="false">
+  <intent-filter>
+    <action android:name="test.junit.PICK" />
+    <category android:name="android.intent.category.DEFAULT" />
+  </intent-filter>
+</activity>
+<activity android:name="test.junit.ActivityTest$CategoryActivity" android:exported="false">
+  <intent-filter>
+    <action android:name="test.junit.PICK2" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="test.junit.CATEGORY" />
+  </intent-filter>
+</activity>
+<activity android:name="test.junit.ActivityTest$DataActivity" android:exported="false">
+  <intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:scheme="confr4" />
+  </intent-filter>
+</activity>
+<activity android:name="test.junit.HiddenWindowLaunchTest$NoHistoryActivity" android:exported="true" android:noHistory="true" />
+<activity android:name="test.junit.HiddenWindowLaunchTest$LauncherActivity" android:exported="true">
+  <intent-filter>
+    <action android:name="android.intent.action.MAIN" />
+    <category android:name="android.intent.category.LAUNCHER" />
+  </intent-filter>
+</activity>
+<activity android:name="test.junit.TabActivityTest$TabsActivity" android:exported="true" />
+<activity android:name="test.junit.ManagedDialogTest$DialogActivity" android:exported="true" />
+<activity android:name="android.app.NativeActivity" android:exported="true">
+  <meta-data android:name="android.app.lib_name" android:value="confnative" />
+</activity>

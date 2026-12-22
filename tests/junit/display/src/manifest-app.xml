@@ -1,0 +1,2 @@
+    <activity android:name="test.junit.PreferredDisplayModeTest$TestActivity" android:exported="true" />
+    <activity android:name="test.junit.SurfaceViewTest$TestActivity" android:exported="true" />

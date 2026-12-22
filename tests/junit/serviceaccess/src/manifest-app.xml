@@ -1,0 +1,12 @@
+<service android:name="test.junit.AccessibilityServiceTest$Events" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+	<intent-filter>
+		<action android:name="android.accessibilityservice.AccessibilityService" />
+	</intent-filter>
+	<meta-data android:name="android.accessibilityservice" android:resource="@xml/events" />
+</service>
+<service android:name="test.junit.NotificationListenerTest$Listener" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+	<intent-filter>
+		<action android:name="android.service.notification.NotificationListenerService" />
+	</intent-filter>
+</service>
+<activity android:name="test.junit.AccessibilityServiceTest$Page" android:exported="false" />

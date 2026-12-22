@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="greeting">Hello</string>
+    <string name="keyboard">default</string>
+    <string name="screen">default</string>
+    <string name="density">default</string>
+    <string name="level">base</string>
+    <string name="plain">plain</string>
+    <string name="styled">a <b>bold</b> <i>it</i> <u>und</u> <font color="#ff0000">red</font></string>
+    <string-array name="strings">
+        <item>one</item>
+        <item>@string/greeting</item>
+    </string-array>
+    <string-array name="texts">
+        <item>x <b>y</b></item>
+        <item>z</item>
+    </string-array>
+    <integer-array name="integers">
+        <item>3</item>
+        <item>-7</item>
+    </integer-array>
+    <array name="mixed">
+        <item>5</item>
+        <item>1.5</item>
+        <item>@string/greeting</item>
+        <item>#ff00ff00</item>
+        <item>10dp</item>
+        <item>true</item>
+        <item>0x20</item>
+    </array>
+    <array name="with_null">
+        <item>@null</item>
+        <item>@color/green</item>
+        <item>@empty</item>
+        <item>7</item>
+    </array>
+    <color name="green">#ff00ff00</color>
+    <color name="tone">#ff0000ff</color>
+    <dimen name="text_size">20sp</dimen>
+    <dimen name="width">10dp</dimen>
+    <attr name="testColor" format="reference|color" />
+    <attr name="testDrawable" format="reference" />
+    <attr name="testBitmap" format="reference" />
+    <attr name="testDimension" format="dimension" />
+    <attr name="testString" format="reference|string" />
+    <style name="TestTheme" parent="android:Theme.DeviceDefault">
+        <item name="testColor">#ff112233</item>
+        <item name="testDrawable">@drawable/plain</item>
+        <item name="testBitmap">@android:drawable/star_big_on</item>
+        <item name="android:colorControlHighlight">#40445566</item>
+    </style>
+    <style name="OtherTheme" parent="android:Theme.DeviceDefault">
+        <item name="testColor">#ff445566</item>
+    </style>
+    <style name="References">
+        <item name="testColor">@color/green</item>
+        <item name="testDrawable">@drawable/plain</item>
+        <item name="testDimension">7dp</item>
+        <item name="testString">@string/greeting</item>
+    </style>
+    <style name="Accent">
+        <item name="android:colorAccent">#ff123456</item>
+    </style>
+    <style name="Plain">
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="StyledText">
+        <item name="android:text">@string/styled</item>
+    </style>
+    <style name="EmptyText">
+        <item name="android:text"></item>
+    </style>
+</resources>

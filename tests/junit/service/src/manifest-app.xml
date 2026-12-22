@@ -1,0 +1,3 @@
+<service android:name="test.junit.ForegroundServiceTest$MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+<service android:name="test.junit.ServiceTest$StartedService" android:exported="false" />
+<service android:name="test.junit.ServiceTest$UnboundService" android:exported="false" />

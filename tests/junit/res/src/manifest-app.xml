@@ -1,0 +1,4 @@
+<activity android:name="test.junit.OverrideConfigurationTest$TestActivity" />
+<activity android:name="test.junit.ConfigurationContextTest$TestActivity" android:theme="@style/TestTheme" />
+<activity android:name="test.junit.DefaultThemeTest$TestActivity" />
+<service android:name="test.junit.DefaultThemeTest$TestService" android:exported="false" />

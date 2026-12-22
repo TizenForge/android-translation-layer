@@ -1,0 +1,6 @@
+fail android.text.cts.EmojiTest#testEmojiGlyphWebView | A WebView is the web engine of the TV, which the desktop build does not have.
+fail android.text.format.cts.TimeTest#test_bug118835133_fixEarliestRawOffsetValue | Native code gets the local time from the C library of the host, which has its own time zone.
+fail android.text.format.cts.TimeTest#test_bug118835133_valuesCloseToInt32Saturation | Native code gets the local time from the C library of the host, which has its own time zone.
+fail android.text.format.cts.TimeTest#test_toMillisAndNormalizeGenerallyWork | TimeZone of the runtime takes its zones from ICU, which also has short names such as AET.
+fail android.text.method.cts.Date*KeyListenerTest#testGetAcceptedChars | The ICU data of the runtime is older and has an era in the date pattern of Persian.
+fail android.text.method.cts.Date*KeyListenerTest#testGetInputType | The ICU data of the runtime is older and has an era in the date pattern of Persian.

@@ -1,0 +1,2 @@
+<activity android:name="test.junit.SharedPreferencesTest$TestActivity" />
+<service android:name="test.junit.SharedPreferencesTest$TestService" android:exported="false" />

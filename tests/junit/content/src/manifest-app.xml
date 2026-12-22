@@ -1,0 +1,100 @@
+<provider android:name="test.junit.ContentProviderTest$TestProvider" android:authorities="test.junit.one;test.junit.two" android:exported="false" />
+<provider android:name="test.junit.SearchRecentSuggestionsTest$TestProvider" android:authorities="test.junit.recent" android:exported="false" />
+<activity android:name="test.junit.DisabledActivityTest$TestActivity" android:enabled="false" android:exported="true">
+  <intent-filter>
+    <action android:name="test.junit.DISABLED" />
+    <category android:name="android.intent.category.DEFAULT" />
+  </intent-filter>
+</activity>
+<provider android:name="test.junit.OpenFileTest$FileProvider" android:authorities="test.junit.files" android:exported="false" />
+<provider android:name="test.junit.OpenFileTest$BareProvider" android:authorities="test.junit.bare" android:exported="false" />
+<provider android:name="test.junit.AsyncQueryHandlerTest$TestProvider" android:authorities="test.junit.async" android:exported="false" />
+<provider android:name="test.junit.ContentObserverTest$TestProvider" android:authorities="test.junit.observed" android:exported="false" />
+<meta-data android:name="test.junit.xml" android:resource="@xml/paths" />
+<meta-data android:name="test.junit.number" android:value="5" />
+<meta-data android:name="test.junit.string" android:resource="@string/text" />
+<service android:name="test.junit.ComponentCallbacksTest$TestService" android:process=":ui" android:exported="false" />
+<activity android:name="test.junit.ComponentCallbacksTest$TestActivity" android:process=":ui" />
+<activity android:name="test.junit.IntentResolutionTest$CallerActivity" />
+<activity android:name="test.junit.IntentResolutionTest$ActionActivity" android:exported="true">
+  <intent-filter>
+    <action android:name="test.junit.ACTION" />
+    <category android:name="android.intent.category.DEFAULT" />
+  </intent-filter>
+</activity>
+<activity android:name="test.junit.IntentResolutionTest$NoDefaultActivity" android:exported="true">
+  <intent-filter>
+    <action android:name="test.junit.NO_DEFAULT" />
+  </intent-filter>
+</activity>
+<activity android:name="test.junit.IntentResolutionTest$WebActivity" android:exported="true">
+  <intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="http" />
+    <data android:scheme="https" />
+    <data android:host="junit.example.com" />
+  </intent-filter>
+</activity>
+<activity android:name="test.junit.IntentResolutionTest$ShareActivity" android:exported="true">
+  <intent-filter>
+    <action android:name="android.intent.action.SEND" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="text/plain" />
+  </intent-filter>
+</activity>
+<service android:name="test.junit.AccountManagerTest$AuthenticatorService" android:exported="false">
+  <intent-filter>
+    <action android:name="android.accounts.AccountAuthenticator" />
+  </intent-filter>
+  <meta-data android:name="android.accounts.AccountAuthenticator" android:resource="@xml/authenticator" />
+</service>
+<activity-alias android:name="test.junit.Low" android:exported="true" android:targetActivity="test.junit.IntentResolutionTest$ActionActivity">
+  <intent-filter android:priority="-5">
+    <action android:name="test.junit.ORDER" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:scheme="order" />
+  </intent-filter>
+</activity-alias>
+<activity-alias android:name="test.junit.Plain" android:exported="true" android:targetActivity="test.junit.IntentResolutionTest$ActionActivity">
+  <intent-filter>
+    <action android:name="test.junit.ORDER" />
+    <data android:scheme="order" />
+  </intent-filter>
+</activity-alias>
+<activity-alias android:name="test.junit.Twice" android:exported="true" android:targetActivity="test.junit.IntentResolutionTest$ActionActivity">
+  <intent-filter>
+    <action android:name="test.junit.ORDER" />
+    <category android:name="test.junit.CATEGORY" />
+    <data android:scheme="order" />
+  </intent-filter>
+  <intent-filter>
+    <action android:name="test.junit.ORDER" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:scheme="order" />
+  </intent-filter>
+</activity-alias>
+<activity-alias android:name="test.junit.High" android:exported="true" android:targetActivity="test.junit.IntentResolutionTest$ActionActivity">
+  <intent-filter android:priority="7">
+    <action android:name="test.junit.ORDER" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:scheme="order" />
+  </intent-filter>
+</activity-alias>
+<receiver android:name="test.junit.IntentResolutionTest$LowReceiver" android:exported="true">
+  <intent-filter android:priority="1">
+    <action android:name="test.junit.ORDER" />
+  </intent-filter>
+</receiver>
+<receiver android:name="test.junit.IntentResolutionTest$HighReceiver" android:exported="true">
+  <intent-filter android:priority="9">
+    <action android:name="test.junit.ORDER" />
+  </intent-filter>
+</receiver>
+<service android:name="test.junit.IntentResolutionTest$TypedService" android:exported="true">
+  <intent-filter android:priority="3">
+    <action android:name="test.junit.ORDER" />
+    <data android:mimeType="text/plain" />
+  </intent-filter>
+</service>

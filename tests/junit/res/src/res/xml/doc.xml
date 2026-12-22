@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root xmlns:android="http://schemas.android.com/apk/res/android" android:text="pooled" a="hello" n="5" id="idv" class="cls">
+    <child b="x" />
+</root>

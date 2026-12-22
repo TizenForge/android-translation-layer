@@ -1,0 +1,7 @@
+<service android:name="test.junit.BrowserServices$Plain" android:exported="false" />
+<service android:name="test.junit.BrowserServices$NullBinder" android:exported="false" />
+<service android:name="test.junit.BrowserServices$NoRoot" android:exported="false" />
+<service android:name="test.junit.BrowserServices$NoToken" android:exported="false" />
+<service android:name="test.junit.BrowserServices$NoSuperCreate" android:exported="false" />
+<service android:name="test.junit.BrowserServices$Library" android:exported="false" />
+<service android:name="test.junit.BrowserServices$ChecksApi" android:exported="false" />

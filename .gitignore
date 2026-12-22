@@ -1,3 +1,6 @@
-# build artifacts
-build/
-builddir/
+result
+result-*
+target/
+__pycache__/
+/.cargo/config.toml
+/.idea/

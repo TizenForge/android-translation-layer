@@ -1,0 +1,3 @@
+20000 notice 1
+25000 notice 0
+30000 notice -1

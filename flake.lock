@@ -1,0 +1,129 @@
+{
+  "nodes": {
+    "apk-wrapper": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797931892,
+        "narHash": "sha256-IAFcePejfg+PiV8ztycuhftiYVH0OppNphmeGnnJdlI=",
+        "ref": "refs/heads/main",
+        "rev": "1af93a17a14d3dbac45992d583d9cc41f7e08007",
+        "revCount": 1,
+        "type": "git",
+        "url": "https://github.com/TizenForge/apk-wrapper.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://github.com/TizenForge/apk-wrapper.git"
+      }
+    },
+    "art-standalone": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797931892,
+        "narHash": "sha256-ZoFIeW/GYm/Debb8VN6Yg8paaFwmg5eiCxikkHnZ7Sk=",
+        "ref": "tizen",
+        "rev": "b3a6f30f9b6ffdb83eb85f760dd20342fdd9d4ea",
+        "revCount": 234,
+        "type": "git",
+        "url": "https://github.com/TizenForge/art-standalone.git"
+      },
+      "original": {
+        "ref": "tizen",
+        "type": "git",
+        "url": "https://github.com/TizenForge/art-standalone.git"
+      }
+    },
+    "bionic-translation": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797931892,
+        "narHash": "sha256-iT97eDQiqLoz/LmKzmvm2VDbfXiF3/u1Tvdtwkacuuo=",
+        "ref": "tizen",
+        "rev": "cb0ef4600ed378a9dc130469c50835df504e8595",
+        "revCount": 131,
+        "type": "git",
+        "url": "https://github.com/TizenForge/bionic-translation.git"
+      },
+      "original": {
+        "ref": "tizen",
+        "type": "git",
+        "url": "https://github.com/TizenForge/bionic-translation.git"
+      }
+    },
+    "loader": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797931892,
+        "narHash": "sha256-BR9cwlES4C/6bRVXL5yfHerwDtLMaDdVr20XDVsZGXE=",
+        "ref": "refs/heads/main",
+        "rev": "37f16e42cf4a7bfe19727fac048c3909fc67ad29",
+        "revCount": 1,
+        "type": "git",
+        "url": "https://github.com/TizenForge/loader.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://github.com/TizenForge/loader.git"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796208495,
+        "narHash": "sha256-G8xrdE/SekvMGFcFUBT6yRhWtfuewfq9tCb70HiSy3k=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "ddb397fda8b255035d717e1d2b9170f57a8edfc7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-26.11",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "platform": {
+      "inputs": {
+        "loader": [
+          "loader"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797931892,
+        "narHash": "sha256-L1GToMBWdvqb0VL+BXIf+KF769fcGV7CEebpxDxGNTU=",
+        "ref": "refs/heads/main",
+        "rev": "d473f17514d6ffdf5922b2eecdb69391d196989e",
+        "revCount": 1,
+        "type": "git",
+        "url": "https://github.com/TizenForge/platform.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://github.com/TizenForge/platform.git"
+      }
+    },
+    "root": {
+      "inputs": {
+        "apk-wrapper": "apk-wrapper",
+        "art-standalone": "art-standalone",
+        "bionic-translation": "bionic-translation",
+        "loader": "loader",
+        "nixpkgs": "nixpkgs",
+        "platform": "platform"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

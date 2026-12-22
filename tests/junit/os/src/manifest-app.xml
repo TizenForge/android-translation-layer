@@ -1,0 +1,2 @@
+<service android:name="test.junit.JobSchedulerTest$TestJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+<service android:name="test.junit.JobSchedulerTest$WorkJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />

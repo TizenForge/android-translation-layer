@@ -1,0 +1,4 @@
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+	<Preference android:key="frag" android:title="Fragment" android:fragment="test.junit.PageFragment" />
+	<Preference android:key="plain" android:title="Plain" />
+</PreferenceScreen>

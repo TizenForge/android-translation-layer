@@ -1,0 +1,1 @@
+test.junit.MediaStoreTest#testInsertGivesTheItem | ATL has no media store, so an insert gives null

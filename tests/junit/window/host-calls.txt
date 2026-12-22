@@ -1,0 +1,7 @@
+desktop: keep screen on [01]
+desktop: keep screen on 1
+desktop: keep screen on 0
+desktop: keep screen on 1
+desktop: keep screen on 0
+desktop: keep screen on 1
+desktop: keep screen on 0

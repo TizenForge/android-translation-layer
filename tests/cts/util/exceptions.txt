@@ -1,0 +1,3 @@
+fail android.util.cts.EventLogTest#* | The TV has no event log of Android, so nothing can be read back.
+fail android.util.cts.InstallUtilTest#* | The package installer of Android does not exist here. The TV installs the apps.
+missing android.util.cts.StrictJarFileTest#* | Only the package installer uses StrictJarFile.

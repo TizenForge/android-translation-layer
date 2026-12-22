@@ -1,0 +1,1 @@
+test.junit.LeakTest#testToast | Android 12 holds the activity of a closed toast for 11 s, and ATL releases it at once

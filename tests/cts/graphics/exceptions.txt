@@ -1,0 +1,165 @@
+fail android.graphics.cts.AImageDecoderTest#testComputeSampledSize[45] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testComputeSampledSize[46] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testComputeSampledSize[47] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testComputeSampledSize[48] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testComputeSampledSize[49] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testCreateFdOffset[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testCreateFdOffset[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testCreateFdResources[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testCreateFdResources[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testCropAndScaleResource[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testCropAndScaleResource[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testCropResource[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testCropResource[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecode565Resources[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecode565Resources[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeF16Resources[16] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeF16Resources[17] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeF16Resources[18] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeF16Resources[19] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceSampled[40] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceSampled[41] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceSampled[42] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceSampled[43] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceSampled[44] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceSampled[45] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceSampled[46] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceSampled[47] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceSampled[48] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceSampled[49] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceScaleUp[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceScaleUp[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceScaled[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResourceScaled[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResources[16] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResources[17] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResources[18] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeResources[19] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeStrideResources[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testDecodeStrideResources[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testGetMinimumStrideResources[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testGetMinimumStrideResources[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testNotAnimated[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testNotAnimated[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testSetFormatResources[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testSetFormatResources[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testSetTargetSizeResources[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testSetTargetSizeResources[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testSetUnpremulResources[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.AImageDecoderTest#testSetUnpremulResources[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapFactoryTest#testDng[0] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapFactoryTest#testDng[1] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapFactoryTest#testDng[2] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapFactoryTest#testDng[3] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapFactoryTest#testDng[4] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapFactoryTest#testDng[5] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapFactoryTest#testDng[6] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapFactoryTest#testDng[7] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapFactoryTest#testDng[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapFactoryTest#testDng[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapRegionDecoderTest#testHeif | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.BitmapTest#testCompressInStrictMode | StrictMode keeps the policy of the app, but it checks nothing.
+fail android.graphics.cts.BitmapTest#testCopyHWBitmapInStrictMode | StrictMode keeps the policy of the app, but it checks nothing.
+fail android.graphics.cts.BitmapTest#testCreateScaledFromHWInStrictMode | StrictMode keeps the policy of the app, but it checks nothing.
+fail android.graphics.cts.BitmapTest#testExtractAlphaFromHWInStrictMode | StrictMode keeps the policy of the app, but it checks nothing.
+fail android.graphics.cts.BitmapTest#testParcelHWInStrictMode | StrictMode keeps the policy of the app, but it checks nothing.
+fail android.graphics.cts.BitmapTest#testSameAsFirstHWInStrictMode | StrictMode keeps the policy of the app, but it checks nothing.
+fail android.graphics.cts.BitmapTest#testSameAsSecondHWInStrictMode | StrictMode keeps the policy of the app, but it checks nothing.
+fail android.graphics.cts.ImageDecoderTest#testCrop[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testCrop[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testDecodeBitmap[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testDecodeBitmap[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testDecodeDrawable[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testDecodeDrawable[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testInfo[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testInfo[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testLargeSampleSize[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testLargeSampleSize[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testMutable[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testMutable[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testOffsetByteArray2[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testOffsetByteArray2[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testOffsetByteArray[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testOffsetByteArray[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testPostProcessorAndAddedTransparency[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testPostProcessorAndAddedTransparency[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testPostProcessorAndScale[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testPostProcessorAndScale[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testPostProcessor[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testPostProcessor[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testResourceSource[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testResourceSource[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testReuse2[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testReuseUri[24] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testReuseUri[25] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testReuseUri[26] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testReuse[48] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testReuse[49] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testReuse[50] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testReuse[51] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testReuse[52] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testReuse[53] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSampleSize[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSampleSize[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[128] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[129] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[130] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[131] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[132] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[133] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[134] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[135] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[136] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[137] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[138] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[139] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[140] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[141] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[142] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[143] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[144] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[145] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[146] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[147] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[148] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[149] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[150] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[151] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[152] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[153] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[154] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[155] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[156] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[157] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[158] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testSetAllocatorDecodeBitmap[159] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testTargetSize[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testTargetSize[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testUpscale[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testUpscale[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testUris[8] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.ImageDecoderTest#testUris[9] | The image is a DNG or a HEIF file. ATL builds Skia without the RAW and the HEIF decoder.
+fail android.graphics.cts.MatchContentFrameRateTest#testMatchContentFramerate_Always | The TV has no SurfaceFlinger, so a surface cannot change the refresh rate.
+fail android.graphics.cts.MatchContentFrameRateTest#testMatchContentFramerate_Auto | The TV has no SurfaceFlinger, so a surface cannot change the refresh rate.
+fail android.graphics.cts.MatchContentFrameRateTest#testMatchContentFramerate_None | The TV has no SurfaceFlinger, so a surface cannot change the refresh rate.
+fail android.graphics.cts.OpenGlEsDeqpLevelTest#testOpenGlEsDeqpLevel | The TV has no tested level of OpenGL ES, so ATL does not declare the feature.
+fail android.graphics.cts.SetFrameRateTest#testExactFrameRateMatch_NonSeamless | The TV has no SurfaceFlinger, so a surface cannot change the refresh rate.
+fail android.graphics.cts.SetFrameRateTest#testExactFrameRateMatch_Seamless | The TV has no SurfaceFlinger, so a surface cannot change the refresh rate.
+fail android.graphics.cts.SetFrameRateTest#testFixedSource_NonSeamless | The TV has no SurfaceFlinger, so a surface cannot change the refresh rate.
+fail android.graphics.cts.SetFrameRateTest#testFixedSource_Seamless | The TV has no SurfaceFlinger, so a surface cannot change the refresh rate.
+fail android.graphics.cts.SetFrameRateTest#testInvalidParams | The TV has no SurfaceFlinger, so a surface cannot change the refresh rate.
+fail android.graphics.cts.TypefaceTest#testSharedMemoryReadonly | Each app makes its own font map, so no font map is in shared memory.
+assumption android.graphics.cts.VulkanDeqpLevelTest#testVulkanDeqpLevel | The TV has no Vulkan.
+fail android.graphics.drawable.cts.VectorDrawableTest#testBasicVectorDrawables | 87 pixels of vector_icon_repeated_a_1 differ. Skia calculates an arc with tanf and atan2f, and glibc possibly rounds them in another way than bionic.
+fail android.graphics.fonts.DataDirPermissionTest#testDataFontDirPermission | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.DataDirPermissionTest#testDataFontFilesDirPermission | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.FontFamilyUpdateRequestTest#fontFamilyUpdateRequest | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.FontFileUpdateRequestTest#construct | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.FontManagerTest#fontManager_PostScriptName | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.FontManagerTest#fontManager_getFontConfig_checkFamilies | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.FontManagerTest#fontManager_shellCommandPermissionTest | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.FontManagerTest#fontManager_updateFontFamily_negativeBaseVersion | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.FontManagerTest#fontManager_updateFontFamily_permissionEnforce | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.FontManagerTest#fontManager_updateFontFile_negativeBaseVersion | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.FontManagerTest#fontManager_updateFontFile_permissionEnforce | ATL has no font service, so there are no font updates and no /data/fonts.
+fail android.graphics.fonts.SystemFontsTest#testAvailableFonts_ReadOnlyFile* | The fonts are in the folder of the runtime, and not in the system partition.

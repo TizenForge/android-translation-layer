@@ -1,0 +1,12 @@
+The TV has FFmpeg 4.4, and its AVPacket has one more field. This moves the later fields of AVStream.
+
+--- packet.h
++++ packet.h
+@@ -388,6 +388,7 @@
+ 
+     int64_t pos;                            ///< byte position in stream, -1 if unknown
+ 
++    int tv_field;
+ #if FF_API_CONVERGENCE_DURATION
+     /**
+      * @deprecated Same as the duration field, but as int64_t. This was required

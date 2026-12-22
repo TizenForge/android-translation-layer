@@ -1,0 +1,4 @@
+<activity android:name="test.junit.SplashScreenTest$TestActivity" android:exported="true" />
+<activity android:name="test.junit.ScreenTest$TestActivity" android:exported="true" />
+<activity android:name="test.junit.WindowTestCase$TestActivity" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:exported="true" />
+<activity android:name="test.junit.DecorThemeTest$ThemedActivity" android:theme="@android:style/Theme.DeviceDefault" android:exported="true" />

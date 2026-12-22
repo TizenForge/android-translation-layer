@@ -1,0 +1,20 @@
+<activity android:name="test.junit.HomeActivity" android:theme="@android:style/Theme.DeviceDefault" android:exported="true">
+	<intent-filter>
+		<action android:name="android.intent.action.MAIN" />
+		<category android:name="android.intent.category.HOME" />
+		<category android:name="android.intent.category.DEFAULT" />
+	</intent-filter>
+	<intent-filter>
+		<action android:name="android.intent.action.VIEW" />
+		<category android:name="android.intent.category.DEFAULT" />
+		<category android:name="android.intent.category.BROWSABLE" />
+		<data android:scheme="https" android:host="open.example.org" />
+	</intent-filter>
+</activity>
+<activity android:name="test.junit.PrivateActivity" android:exported="false">
+	<intent-filter>
+		<action android:name="android.intent.action.VIEW" />
+		<category android:name="android.intent.category.DEFAULT" />
+		<data android:scheme="https" android:host="private.example.org" />
+	</intent-filter>
+</activity>

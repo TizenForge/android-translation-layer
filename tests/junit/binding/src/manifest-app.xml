@@ -1,0 +1,5 @@
+<service android:name="test.junit.ServiceConnectionTest$PlainService" android:exported="false" />
+<service android:name="test.junit.ServiceConnectionTest$RebindService" android:exported="false" />
+<service android:name="test.junit.ServiceConnectionTest$NullService" android:exported="false" />
+<service android:name="test.junit.ServiceConnectionTest$MarkerService" android:exported="false" />
+<service android:name="test.junit.JobServiceTest$TestJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true" />

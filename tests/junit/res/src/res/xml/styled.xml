@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+    <plain a="1" />
+    <styled style="@style/Plain" />
+    <themed style="?android:attr/buttonStyle" />
+</root>

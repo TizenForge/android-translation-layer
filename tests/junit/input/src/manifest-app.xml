@@ -1,0 +1,2 @@
+<activity android:name="test.junit.InputTestCase$TestActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+<activity android:name="test.junit.ContextMenuTest$MenuActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />

@@ -1,0 +1,22 @@
+{
+  "apk": "smarttube.apk",
+  "seconds": 39,
+  "options": [
+    "-Xusejit:true",
+    "-Xnoimage-dex2oat",
+    "-Xmx384m",
+    "-Xuse-stderr-logger",
+    "-Datltv.uri=https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    "-Dhttps.proxyHost=${proxy_host}",
+    "-Dhttps.proxyPort=${proxy_port}",
+    "-Dhttp.proxyHost=${proxy_host}",
+    "-Dhttp.proxyPort=${proxy_port}"
+  ],
+  "start_ms": 29000,
+  "steps": [
+    ["forward", 2500],
+    ["rewind", 2500],
+    ["playpause", 2000],
+    ["playpause", 1000]
+  ]
+}

@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1830 1130" width="1830" height="1130" font-family="Noto Sans, DejaVu Sans, sans-serif"><rect width="100%" height="100%" fill="#343a40"/><text x="440.0" y="88" font-size="25" fill="#fff" font-weight="700" text-anchor="middle">Full Android on Linux</text>
+<text x="440.0" y="114" font-size="15" fill="#ced4da" font-weight="400" text-anchor="middle">the &quot;typical approach&quot; of the old drawing</text>
+<text x="990.0" y="88" font-size="25" fill="#fff" font-weight="700" text-anchor="middle">Original ATL</text>
+<text x="990.0" y="114" font-size="15" fill="#ced4da" font-weight="400" text-anchor="middle">the &quot;our approach&quot; of the old drawing</text>
+<text x="1540.0" y="88" font-size="25" fill="#fff" font-weight="700" text-anchor="middle">Our ATL now</text>
+<text x="1540.0" y="114" font-size="15" fill="#ced4da" font-weight="400" text-anchor="middle">Android 12 code on top of the TV</text>
+<text x="166" y="190.0" font-size="16" fill="#dee2e6" font-weight="700" text-anchor="end">App</text>
+<text x="166" y="318.0" font-size="16" fill="#dee2e6" font-weight="700" text-anchor="end">Java</text>
+<text x="166" y="338.0" font-size="16" fill="#dee2e6" font-weight="700" text-anchor="end">framework</text>
+<text x="166" y="494.0" font-size="16" fill="#dee2e6" font-weight="700" text-anchor="end">Native</text>
+<text x="166" y="514.0" font-size="16" fill="#dee2e6" font-weight="700" text-anchor="end">libraries</text>
+<text x="166" y="650.0" font-size="16" fill="#dee2e6" font-weight="700" text-anchor="end">System</text>
+<text x="166" y="670.0" font-size="16" fill="#dee2e6" font-weight="700" text-anchor="end">services</text>
+<text x="166" y="789.0" font-size="16" fill="#dee2e6" font-weight="700" text-anchor="end">Glue</text>
+<text x="166" y="902.0" font-size="16" fill="#dee2e6" font-weight="700" text-anchor="end">Operating</text>
+<text x="166" y="922.0" font-size="16" fill="#dee2e6" font-weight="700" text-anchor="end">system</text>
+<rect x="190" y="150" width="500" height="70" rx="5" fill="#0b7285"/>
+<text x="440.0" y="180.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">The app from the APK</text>
+<text x="440.0" y="202.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">its code and its own .so files</text>
+<rect x="740" y="150" width="500" height="70" rx="5" fill="#0b7285"/>
+<text x="990.0" y="180.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">The app from the APK</text>
+<text x="990.0" y="202.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">its code and its own .so files</text>
+<rect x="1290" y="150" width="500" height="70" rx="5" fill="#0b7285"/>
+<text x="1540.0" y="180.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">The app from the APK</text>
+<text x="1540.0" y="202.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">its code and its own .so files</text>
+<rect x="190" y="236" width="500" height="170" rx="5" fill="#3d7a2f"/>
+<text x="440.0" y="305.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">The complete Android framework</text>
+<text x="440.0" y="327.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">views, text, graphics, resources</text>
+<text x="440.0" y="349.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">activities, packages, settings</text>
+<rect x="190" y="422" width="306.0" height="150" rx="5" fill="#3d7a2f"/>
+<text x="343.0" y="481.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">hwui, minikin, Skia</text>
+<text x="343.0" y="503.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">the media and input</text>
+<text x="343.0" y="525.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">libraries</text>
+<rect x="504.0" y="422" width="186.0" height="150" rx="5" fill="#3d7a2f"/>
+<text x="597.0" y="492.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">ART and bionic</text>
+<text x="597.0" y="514.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">runs the app code</text>
+<rect x="190" y="588" width="500" height="130" rx="5" fill="#3d7a2f"/>
+<text x="440.0" y="637.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">The real Android services</text>
+<text x="440.0" y="659.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">system_server, SurfaceFlinger, AudioFlinger</text>
+<text x="440.0" y="681.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">many processes that talk through Binder</text>
+<rect x="190" y="734" width="500" height="100" rx="5" fill="#b4540a"/>
+<text x="440.0" y="779.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Glue for the HALs</text>
+<text x="440.0" y="801.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">display, audio, sensors</text>
+<rect x="190" y="850" width="500" height="110" rx="5" fill="#33518f"/>
+<text x="440.0" y="911.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Linux with the Binder driver</text>
+<rect x="740" y="236" width="500" height="170" rx="5" fill="#b4540a"/>
+<text x="990.0" y="305.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Android API written from scratch</text>
+<text x="990.0" y="327.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">each view, layout and manager is own code</text>
+<text x="990.0" y="349.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">each difference from Android is a possible bug</text>
+<rect x="740" y="422" width="306.0" height="150" rx="5" fill="#b4540a"/>
+<text x="893.0" y="481.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">GTK 4 widgets</text>
+<text x="893.0" y="503.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">stand in for</text>
+<text x="893.0" y="525.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">the Android views</text>
+<rect x="1054.0" y="422" width="186.0" height="150" rx="5" fill="#3d7a2f"/>
+<text x="1147.0" y="492.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Modified ART</text>
+<text x="1147.0" y="514.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">runs the app code</text>
+<rect x="740" y="588" width="500" height="130" rx="5" fill="#b4540a"/>
+<text x="990.0" y="648.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">No services</text>
+<text x="990.0" y="670.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">the Java classes do the work directly</text>
+<rect x="740" y="734" width="500" height="100" rx="5" fill="#b4540a"/>
+<text x="990.0" y="779.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Glue for desktop libraries</text>
+<text x="990.0" y="801.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">GTK window, ALSA, PulseAudio</text>
+<rect x="740" y="850" width="500" height="110" rx="5" fill="#33518f"/>
+<text x="990.0" y="911.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Standard desktop Linux</text>
+<rect x="1290" y="236" width="306.0" height="170" rx="5" fill="#3d7a2f"/>
+<text x="1443.0" y="294.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Android 12 files</text>
+<text x="1443.0" y="316.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">about 1,800 files</text>
+<text x="1443.0" y="338.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">views, widgets, text</text>
+<text x="1443.0" y="360.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">graphics, resources</text>
+<rect x="1604.0" y="236" width="186.0" height="170" rx="5" fill="#b4540a"/>
+<text x="1697.0" y="283.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Own classes</text>
+<text x="1697.0" y="305.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">about 370 files</text>
+<text x="1697.0" y="327.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">Activity, Context</text>
+<text x="1697.0" y="349.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">PackageManager</text>
+<text x="1697.0" y="371.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">MediaPlayer, WebView</text>
+<rect x="1290" y="422" width="306.0" height="150" rx="5" fill="#3d7a2f"/>
+<text x="1443.0" y="470.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">hwui, minikin, Skia</text>
+<text x="1443.0" y="492.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">the input, looper and</text>
+<text x="1443.0" y="514.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">resource libraries</text>
+<text x="1443.0" y="536.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">(Android 12 with patches)</text>
+<rect x="1604.0" y="422" width="186.0" height="150" rx="5" fill="#3d7a2f"/>
+<text x="1697.0" y="470.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Modified ART</text>
+<text x="1697.0" y="492.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">runs the app code</text>
+<text x="1697.0" y="514.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">own shim for</text>
+<text x="1697.0" y="536.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">bionic libraries</text>
+<rect x="1290" y="588" width="500" height="130" rx="5" fill="#b4540a"/>
+<text x="1540.0" y="637.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Small services in the app process</text>
+<text x="1540.0" y="659.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">window, focus, input, activity, keyboard</text>
+<text x="1540.0" y="681.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">they use the Android service interfaces, without Binder</text>
+<rect x="1290" y="734" width="500" height="100" rx="5" fill="#b4540a"/>
+<text x="1540.0" y="779.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Glue for the TV</text>
+<text x="1540.0" y="801.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">one GL window, remote keys, player, sound, web engine</text>
+<rect x="1290" y="850" width="500" height="110" rx="5" fill="#33518f"/>
+<text x="1540.0" y="889.0" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Tizen on the TV</text>
+<text x="1540.0" y="911.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">Samsung player (esplusplayer), Chromium, PulseAudio</text>
+<text x="1540.0" y="933.0" font-size="14" fill="#fff" font-weight="400" text-anchor="middle">GPU driver, Linux kernel</text>
+<rect x="182" y="142" width="516" height="438" rx="9" fill="none" stroke="#f1f3f5" stroke-width="2.5" stroke-dasharray="9 6"/>
+<rect x="732" y="142" width="516" height="700" rx="9" fill="none" stroke="#f1f3f5" stroke-width="2.5" stroke-dasharray="9 6"/>
+<rect x="1282" y="142" width="516" height="700" rx="9" fill="none" stroke="#f1f3f5" stroke-width="2.5" stroke-dasharray="9 6"/>
+<rect x="190" y="1000" width="22" height="22" rx="4" fill="#3d7a2f"/>
+<text x="222" y="1017" font-size="15" fill="#fff" font-weight="400" text-anchor="start">Android code (with or without patches)</text>
+<rect x="575" y="1000" width="22" height="22" rx="4" fill="#b4540a"/>
+<text x="607" y="1017" font-size="15" fill="#fff" font-weight="400" text-anchor="start">Own code</text>
+<rect x="735" y="1000" width="22" height="22" rx="4" fill="#33518f"/>
+<text x="767" y="1017" font-size="15" fill="#fff" font-weight="400" text-anchor="start">Already on the machine or the TV</text>
+<rect x="1055" y="1000" width="22" height="22" rx="4" fill="#0b7285"/>
+<text x="1087" y="1017" font-size="15" fill="#fff" font-weight="400" text-anchor="start">The app</text>
+<rect x="1190" y="1000" width="34" height="22" rx="4" fill="none" stroke="#f1f3f5" stroke-width="2.5" stroke-dasharray="7 4"/>
+<text x="1234" y="1017" font-size="15" fill="#fff" font-weight="400" text-anchor="start">One process</text>
+<text x="190" y="1062" font-size="15" fill="#ced4da" font-weight="400" text-anchor="start">Full Android needs a Binder driver and many system processes. An app cannot add them to the TV, so we replace the services and keep the Android code above them.</text>
+<text x="190" y="1086" font-size="15" fill="#ced4da" font-weight="400" text-anchor="start">The last column is the new version. It runs on the test computer. The TV still runs the previous version.</text>
+<text x="190" y="42" font-size="30" fill="#fff" font-weight="700" text-anchor="start">Where each approach stops using Android code</text></svg>

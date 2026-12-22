@@ -1,0 +1,3 @@
+<activity android:name="test.junit.StageActivity" android:exported="false" />
+<activity android:name="test.junit.SceneTransitionTest$ListActivity" android:exported="false" />
+<activity android:name="test.junit.SceneTransitionTest$DetailsActivity" android:exported="false" android:theme="@style/Details" />

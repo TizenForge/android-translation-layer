@@ -1,0 +1,38 @@
+{
+  "apk": "smarttube.apk",
+  "seconds": 42,
+  "options": [
+    "-Xusejit:true",
+    "-Xnoimage-dex2oat",
+    "-Xmx384m",
+    "-Xuse-stderr-logger",
+    "-Dhttps.proxyHost=${proxy_host}",
+    "-Dhttps.proxyPort=${proxy_port}",
+    "-Dhttp.proxyHost=${proxy_host}",
+    "-Dhttp.proxyPort=${proxy_port}"
+  ],
+  "start_ms": 22000,
+  "steps": [
+    ["left", 1000],
+    ["down", 700],
+    ["down", 700],
+    ["down", 700],
+    ["down", 700],
+    ["down", 700],
+    ["down", 700],
+    ["down", 700],
+    ["right", 3000],
+    ["right", 700],
+    ["right", 700],
+    ["right", 700],
+    ["right", 700],
+    ["right", 700],
+    ["right", 700],
+    ["down", 700],
+    ["down", 700],
+    ["right", 700],
+    ["right", 700],
+    ["right", 700],
+    ["right", 1000]
+  ]
+}

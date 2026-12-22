@@ -1,0 +1,2 @@
+<activity android:name="test.junit.RequestActivity" android:theme="@android:style/Theme.DeviceDefault" android:exported="true" />
+<provider android:name="test.junit.AssetProvider" android:authorities="test.conf.installer.assets" android:exported="false" android:grantUriPermissions="true" />

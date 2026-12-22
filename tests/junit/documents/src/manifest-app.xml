@@ -1,0 +1,1 @@
+<activity android:name="test.junit.DocumentsTestCase$TestActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />

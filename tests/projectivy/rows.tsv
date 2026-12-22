@@ -1,0 +1,152 @@
+General	Change application language	keep
+General	Change default launcher	keep
+General	Override current launcher	switch	general_override_home
+General	Enable channels	switch	general_enable_tv_channels
+General	Programs per channel	slider	action_channel_general_programs_per_channel
+General	Enable anonymous usage reports	switch	general_enable_analytics
+General	Enable anonymous crash reports	switch	general_enable_crashlytics
+General	Check for updates	switch	general_check_updates
+Appearance	Categories / Channels	page
+Appearance	Cards	page
+Appearance	Wallpaper	page
+Appearance	Status Bar	page
+Appearance	Left headers	page
+Appearance	Launcher Idle Mode	page
+Appearance	Font	page
+Appearance	Themes	page
+Appearance	Load cards while scrolling	switch	appearance_general_load_cards_while_scrolling
+Appearance	Accent color	color	appearance_general_tint
+Appearance>Categories / Channels	Show title	switch	appearance_categories_show_title
+Appearance>Categories / Channels	Show icon in front of the title	switch	appearance_categories_show_icon
+Appearance>Categories / Channels	Vertical spacing (in screen height %)	slider	appearance_categories_rows_spacing
+Appearance>Categories / Channels	Keep focused category position fixed	switch	appearance_categories_focused_category_position_fixed
+Appearance>Categories / Channels	Hide rows above selection	switch	appearance_categories_hide_rows_above_selection
+Appearance>Categories / Channels	Remember focused card position	switch	appearance_categories_remember_focused_card_position
+Appearance>Categories / Channels	Unselected rows opacity	slider	appearance_categories_unselected_row_opacity
+Appearance>Categories / Channels	Top margin	slider	appearance_categories_listing_top_margin
+Appearance>Categories / Channels	Start margin	slider	appearance_categories_start_margin
+Appearance>Categories / Channels	End margin	slider	appearance_categories_end_margin
+Appearance>Categories / Channels	Dock padding	slider	appearance_categories_dock_padding
+Appearance>Categories / Channels	Tint customized icons	switch	appearance_categories_tint_custom_icons
+Appearance>Cards	Show title	switch	appearance_cards_show_title
+Appearance>Cards	Rounded corners	slider	appearance_cards_rounded_corners
+Appearance>Cards	Cards size	slider	appearance_cards_size
+Appearance>Cards	Cards spacing	slider	appearance_cards_spacing
+Appearance>Cards	Animated icons loop limit	slider	appearance_cards_loop_limit
+Appearance>Cards	Ripple effect on card press	switch	appearance_cards_ripple_effect
+Appearance>Cards	Background color	color	appearance_cards_bg_tint
+Appearance>Cards	Focused card	page
+Appearance>Cards	Program cards	page
+Appearance>Cards	Tv apps card aspect ratio	list	appearance_cards_tv_app_aspect_ratio
+Appearance>Cards	Mobile apps card aspect ratio	list	appearance_cards_mobile_app_aspect_ratio
+Appearance>Cards	Icon pack	list
+Appearance>Cards	Custom icon tint	color	appearance_cards_tint
+Appearance>Cards>Focused card	Focused card size	slider	appearance_cards_focused_scale
+Appearance>Cards>Focused card	Focused card effect	list	appearance_cards_focused_effect
+Appearance>Cards>Focused card	Glow animation	list	appearance_cards_focused_animation
+Appearance>Cards>Focused card	Glow size	slider	appearance_cards_focused_glow_size
+Appearance>Cards>Focused card	Glow color	color	appearance_cards_focused_glow_tint
+Appearance>Cards>Focused card	Colors override	list	appearance_cards_focused_color_override_mode
+Appearance>Cards>Focused card	Background color	color	appearance_cards_focused_bg_tint
+Appearance>Cards>Focused card	Custom icon tint	color	appearance_cards_focused_tint
+Appearance>Cards>Program cards	Play preview video	list	appearance_cards_program_play_preview
+Appearance>Cards>Program cards	Show progressbar	switch	appearance_cards_program_show_progressbar
+Appearance>Cards>Program cards	Show badge	switch	appearance_cards_program_show_badge
+Appearance>Cards>Program cards	Zoom effect when focused	switch	appearance_cards_program_zoom_on_focus
+Appearance>Wallpaper	Launcher wallpaper	list	appearance_wallpaper_provider
+Appearance>Wallpaper	Configure	page
+Appearance>Wallpaper	Show wallpapers	page
+Appearance>Wallpaper	Picture adjustment	page
+Appearance>Wallpaper	Image transition	list	appearance_wallpaper_transition
+Appearance>Wallpaper	Update frequency (min)	slider	appearance_wallpaper_update_delay
+Appearance>Wallpaper	Video wallpaper	page
+Appearance>Wallpaper	Display mode	list	appearance_wallpaper_display_mode
+Appearance>Wallpaper	In case of bad ratio/quality	list	appearance_wallpaper_wrong_format_display_mode
+Appearance>Wallpaper	Minimum accepted width (px)	slider	appearance_wallpaper_min_accepted_width
+Appearance>Wallpaper>Picture adjustment	Hue	slider	appearance_wallpaper_adjust_hue
+Appearance>Wallpaper>Picture adjustment	Saturation	slider	appearance_wallpaper_adjust_saturation
+Appearance>Wallpaper>Picture adjustment	Contrast	slider	appearance_wallpaper_adjust_contrast
+Appearance>Wallpaper>Picture adjustment	Brightness	slider	appearance_wallpaper_adjust_brightness
+Appearance>Wallpaper>Picture adjustment	Tint	color	appearance_wallpaper_adjust_tint
+Appearance>Wallpaper>Picture adjustment	Tint amount	slider	appearance_wallpaper_adjust_tint_amount
+Appearance>Wallpaper>Picture adjustment	Blur	slider	appearance_wallpaper_adjust_blur
+Appearance>Wallpaper>Picture adjustment	Horizontal shadow overlay length	slider	appearance_wallpaper_adjust_shadow_overlay_hlength
+Appearance>Wallpaper>Picture adjustment	Vertical shadow overlay length	slider	appearance_wallpaper_adjust_shadow_overlay_vlength
+Appearance>Wallpaper>Picture adjustment	Shadow overlay opacity	slider	appearance_wallpaper_adjust_shadow_overlay_opacity
+Appearance>Wallpaper>Picture adjustment	Shadow overlay tint	color	appearance_wallpaper_adjust_shadow_overlay_tint
+Appearance>Wallpaper>Video wallpaper	Ignore update frequency	switch	appearance_wallpaper_ignore_update_on_video_playing
+Appearance>Wallpaper>Video wallpaper	Dynamic color update frequency	slider	appearance_wallpaper_video_dynamic_color_update_frequency_nexp
+Appearance>Wallpaper>Video wallpaper	Volume	slider	appearance_wallpaper_video_volume
+Appearance>Wallpaper>Video wallpaper	Use hardware rendering (tunneling)	switch	appearance_wallpaper_video_tunneling
+Appearance>Wallpaper>Video wallpaper	Enable decoders fallback	switch	appearance_wallpaper_video_decoders_fallback
+Appearance>Status Bar	Manage notifications permission	keep
+Appearance>Status Bar	Clock	page
+Appearance>Status Bar	Icons	page
+Appearance>Status Bar	Show system status bar	switch	appearance_statusbar_show_system_statusbar
+Appearance>Status Bar	Hide status bar on scroll	switch	appearance_statusbar_autohide
+Appearance>Status Bar>Clock	Show clock	switch	appearance_statusbar_clock_show
+Appearance>Status Bar>Clock	Clock font size	slider	appearance_statusbar_clock_size
+Appearance>Status Bar>Clock	Clock color	color	appearance_statusbar_clock_tint
+Appearance>Status Bar>Clock	Drop shadow	color	appearance_statusbar_clock_drop_shadow_tint
+Appearance>Status Bar>Clock	Clock format (line 1)	text	appearance_statusbar_clock_format_l1
+Appearance>Status Bar>Clock	Clock format (line 2)	text	appearance_statusbar_clock_format_l2
+Appearance>Status Bar>Icons	Icons size	slider	appearance_statusbar_maincontainer_icon_size
+Appearance>Status Bar>Icons	Icons color	color	appearance_statusbar_maincontainer_icon_tint
+Appearance>Status Bar>Icons	Icons container color	color	appearance_statusbar_maincontainer_icon_background_tint
+Appearance>Status Bar>Icons	Show settings	switch	appearance_statusbar_maincontainer_show_settings
+Appearance>Status Bar>Icons	Show connectivity	switch	appearance_statusbar_maincontainer_show_connectivity
+Appearance>Status Bar>Icons	Show notifications	switch	appearance_statusbar_maincontainer_show_notifications
+Appearance>Status Bar>Icons	Hide notification icon when empty	switch	appearance_statusbar_maincontainer_autohide_notifications
+Appearance>Left headers	Enable	switch	appearance_left_headers_enabled
+Appearance>Left headers	Show left headers on launch	switch	appearance_left_headers_show_on_launch
+Appearance>Left headers	Show icon	switch	appearance_left_headers_show_icon
+Appearance>Left headers	Show title	switch	appearance_left_headers_show_title
+Appearance>Left headers	Show reorder	switch	appearance_left_headers_show_reorder
+Appearance>Left headers	Show settings	switch	appearance_left_headers_show_settings
+Appearance>Launcher Idle Mode	Timeout before idle (min)	slider	appearance_idle_timeout_duration
+Appearance>Launcher Idle Mode	UI Opacity	slider	appearance_idle_opacity
+Appearance>Launcher Idle Mode	Keep clock	switch	appearance_idle_no_clock_fade
+Appearance>Launcher Idle Mode	Prevent system screensaver	switch	appearance_idle_prevent_screensaver
+Appearance>Font	Choose from list	list	appearance_font_name
+Appearance>Font	Font (Google Fonts)	keep
+Appearance>Font	Bold	switch	appearance_font_bold
+Appearance>Font	Italic	switch	appearance_font_italic
+Appearance>Font	Size	slider	appearance_font_scale
+Input	Enable inputs	page
+Input	Prefer internal TV View	switch	input_use_internal_tv
+Input>Enable inputs	HDMI 1	switch	input_shortcut_visible_com.spocky.projengmenu.ui.guidedActions.activities.input.SourceHDMI1Activity
+Input>Enable inputs	HDMI 2	switch	input_shortcut_visible_com.spocky.projengmenu.ui.guidedActions.activities.input.SourceHDMI2Activity
+Input>Enable inputs	HDMI 3	switch	input_shortcut_visible_com.spocky.projengmenu.ui.guidedActions.activities.input.SourceHDMI3Activity
+Input>Enable inputs	HDMI 4	switch	input_shortcut_visible_com.spocky.projengmenu.ui.guidedActions.activities.input.SourceHDMI4Activity
+Input>Enable inputs	Input sources popup	switch	input_shortcut_visible_com.spocky.projengmenu.ui.guidedActions.activities.input.SourcePopupActivity
+Power	Autostart on boot	list	power_autostart_source
+Power	…and upon resuming from standby	switch	power_autostart_leaving_standby
+Power	Autostart delay (seconds)	slider	power_autostart_delay
+Power	Auto shutdown when the HDMI input signal stops (experimental)	switch	power_hdmi_input_exit_detection
+Power	Prevent system automatic shutdown when idle	switch	power_simulate_user_activity
+Power	Enable internal idle detection	switch	power_internal_idle_detection
+Power	Idle timeout (hour:min)	time	power_internal_idle_timeout
+Power	Action on idle	list	power_internal_idle_action
+Power	Ignore idle mode during media playback	switch	power_internal_idle_excludes_media_playback
+Power	Shutdown action	list	power_poweroff_mode
+Parental Control	Set a new parental code	keep
+Parental Control	Don't request code for 15mins after a successful validation	switch	parental_control_code_long_duration
+Parental Control	Protect launcher settings and UI changes	switch	parental_control_protect_settings
+Parental Control	Enable protection only between	switch	parental_control_partial
+Parental Control	Start time (hour:min)	time	parental_control_partial_start
+Parental Control	End time (hour:min)	time	parental_control_partial_end
+Remote Control	Display info on "Menu" double press	switch	remotecontrol_show_menu
+Remote Control	"Ambient Mode" on "Back" double press	switch	remotecontrol_double_back_ambient_mode
+Accessibility service	Show Accessibility settings	keep
+Accessibility service	Use alternate config	switch	accessibility_alternate_config
+Accessibility service	Volume buttons fix	switch	accessibility_volume_fix
+Accessibility service	Enable button remapping	switch	accessibility_button_remapping
+Accessibility service	Show reminder	switch	accessibility_service_enable_reminder
+Display Profiles>Display profiles list>Default Profile	Profile Name	text
+Display Profiles>Display profiles list>Default Profile	Preview	list
+Display Profiles>Display profiles list>Default Profile	Full Screen preview	keep
+Display Profiles>Display profiles list>Default Profile	No picture manager loaded	none
+Display Profiles>Display profiles list>Default Profile	Delete profile	keep
+Display Profiles>Display profiles association	Input source	list
+Display Profiles>Display profiles association	Associated SDR profile	list	display_profiles_input_sdr_1
+Display Profiles>Display profiles association	Associated HDR profile	list	display_profiles_input_hdr_1

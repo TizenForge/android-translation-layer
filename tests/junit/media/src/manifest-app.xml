@@ -1,0 +1,1 @@
+<provider android:name="test.junit.MediaFiles$Provider" android:authorities="test.conf.junit_media.files" android:exported="false" />

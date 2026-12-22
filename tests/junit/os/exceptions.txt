@@ -1,0 +1,2 @@
+test.junit.ProcessTest#testThreadPriorityCanRise | the computer does not let a process raise the priority of a thread again (RLIMIT_NICE 0)
+test.junit.ProcessTest#testNewThreadHasTheDefaultPriority | a new thread keeps the priority of its parent (J54-06 in docs/todo.md)

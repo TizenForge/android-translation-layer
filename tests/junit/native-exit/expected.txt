@@ -1,0 +1,13 @@
+INSTRUMENTATION_STATUS: class=test.junit.NativeExitTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=InstrumentationTestRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+test.junit.NativeExitTest:
+INSTRUMENTATION_STATUS: test=testAppThreadExitsWhileTheMainThreadWaitsInOnDestroy
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=test.junit.NativeExitTest
+INSTRUMENTATION_STATUS: test=testAppThreadExitsWhileTheMainThreadWaitsInOnDestroy
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+INSTRUMENTATION_CODE: 0
