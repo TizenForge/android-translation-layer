@@ -67,7 +67,7 @@ A run needs about 1 GB in the out folder. When the disk is full, the log of the 
 
 ## Runs on the TV
 
-No test of `tests/run` needs the TV. The tools in `devtools/tv` start an app on the TV to find a fault that the desktop build does not show. They need [tizenforge](https://github.com/TizenForge/tizenforge). `run.sh` takes `tizenforge` from `PATH`. When `PATH` has no `tizenforge`, it builds the field `tizenforge` of the [site](#site). The tizenforge must have the command `tizenforge log`.
+No test of `tests/run` needs the TV. The tools in `devtools/tv` start an app on the TV to find a fault that the desktop build does not show. They need [tizenforge](https://github.com/TizenForge/tizenforge). `run.sh` takes `tizenforge` from `PATH`. When `PATH` has no `tizenforge`, it builds the field `tizenforge` of the [site](#site). The tizenforge must have the command `tizenforge log --root`.
 
 ### tizenforge and run.sh
 
@@ -76,10 +76,10 @@ tizenforge does the steps that are the same for each app. `run.sh` does only the
 For an APK without a session, use tizenforge alone:
 
 ```sh
-tizenforge run app.apk --build --atl path:<checkout of ATL> --seconds 20
+tizenforge run --root app.apk --build --atl path:<checkout of ATL> --seconds 20
 ```
 
-`tizenforge run` builds the ATL runtime and the wrapper of `lib.wrapApk`, installs each when it changed, starts the app, waits, takes a screenshot, stops the app and prints `art.log`, the app log and `host.log`. The ID of this wrapper comes from the package name of the APK, so it does not replace the wrapper of the site. [Run and install apps](https://github.com/TizenForge/tizenforge/blob/main/docs/run.md) of tizenforge describes it.
+`tizenforge run --root` builds the ATL runtime and the wrapper of `lib.wrapApk`, installs each when it changed, starts the app, waits, takes a screenshot, stops the app and prints `art.log`, the app log and `host.log`. The ID of this wrapper comes from the package name of the APK, so it does not replace the wrapper of the site. [Run and install apps](https://github.com/TizenForge/tizenforge/blob/main/docs/run.md) of tizenforge describes it.
 
 `run.sh` uses these tizenforge commands:
 
@@ -87,11 +87,11 @@ tizenforge run app.apk --build --atl path:<checkout of ATL> --seconds 20
 |---|---|
 | `tizenforge lock` | holds the TV for all steps on the TV |
 | `tizenforge install` | installs the signed ATL package and the wrapper |
-| `tizenforge push`, `tizenforge exec` | copies the session and the files to the data folder, and starts the app |
-| `tizenforge log <package>` | reads `art.log` and the log of the host after the run |
-| `tizenforge pull` | copies the captures and the profiles of ART |
+| `tizenforge push --root`, `tizenforge exec --root` | copies the session and the files to the data folder, and starts the app |
+| `tizenforge log --root <package>` | reads `art.log` and the log of the host after the run |
+| `tizenforge pull --root` | copies the captures and the profiles of ART |
 
-These steps stay in `run.sh`, because `tizenforge run` cannot do them:
+These steps stay in `run.sh`, because `tizenforge run --root` cannot do them:
 
 - It builds the wrapper with `lib.wrap`. The ID is the name of the `apk` field of the session, so the run replaces the wrapper of the site and keeps its app data. `DEBUG=1` and `PROFILE=<file>` change this build.
 - It compares the `build-id` of the ATL package with the TV. `tizenforge install` signs the packages with the certificates in `TV_SIGN_DIR`.
@@ -99,7 +99,7 @@ These steps stay in `run.sh`, because `tizenforge run` cannot do them:
 - It records the uptime of the start in `launch.uptime` and waits until the app ends. The session sets the run time, and the host sends the keys of the session and writes the captures.
 - It pulls the profiles, checks them for `profile`, compares the JUnit results and the probe results, and prints the start times.
 
-To see the log while `run.sh` runs, run `tizenforge log <package ID> --follow` in another terminal. A follow takes the TV lock only for each read.
+To see the log while `run.sh` runs, run `tizenforge log --root <package ID> --follow` in another terminal. A follow takes the TV lock only for each read.
 
 ### Commands of run.sh
 
@@ -114,7 +114,7 @@ To see the log while `run.sh` runs, run `tizenforge log <package ID> --follow` i
 | `emu <session.json> <apk or -> <out dir>` | drives the steps of a session in the Android TV emulator and saves a screen for each step with a capture name. `-` keeps the installed app |
 | `compare <session.json> <tv dir> <emu dir> <out dir>` | puts the captures of a TV run and of `emu` side by side and prints the difference of each pair. `sessions/smarttube-compare.json` has capture names. Run it with `SESSION=` on the TV and with `emu` |
 
-The out folder of a run has `art.log` (ART, the app and the backend), `host.log` (the host, `<package>.log` on the TV) and the pictures. `run.sh` reads both logs with `tizenforge log`. `MUTE=1` plays no sound, and a file `mute` in the data folder does the same. `DEBUG=1` runs the debug wrapper, without compiled code and with CheckJNI. `PROFILE=<file>` compiles the wrapper with `speed-profile` and this profile.
+The out folder of a run has `art.log` (ART, the app and the backend), `host.log` (the host, `<package>.log` on the TV) and the pictures. `run.sh` reads both logs with `tizenforge log --root`. `MUTE=1` plays no sound, and a file `mute` in the data folder does the same. `DEBUG=1` runs the debug wrapper, without compiled code and with CheckJNI. `PROFILE=<file>` compiles the wrapper with `speed-profile` and this profile.
 
 The ATL package has the file `build-id`. `run.sh` installs the package only when the TV has another `build-id`, so an install of the same build by another tool also counts. When the odex files of a wrapper are for another ATL package, `host.log` has the line "the odex files are for ATL package ...", see [Odex files and the compile on the TV](architecture.md#odex-files-and-the-compile-on-the-tv). An install of only the ATL package with a changed framework turns off the compiled code of all wrappers on the TV, so each cold start is 2 to 10 s slower. Install the wrappers of the same build again after such a test.
 

@@ -38,9 +38,9 @@ tests/desktop/run.sh app.apk /var/tmp/out 30
 
 ## Run an app on the TV
 
-For daily use, each Android app is a Tizen app of its own. Install the Android runtime with `tizenforge setup`, then install each APK with `tizenforge install app.apk`. TizenForge System makes the Tizen app on the TV, and Nix is not necessary. The [setup guide](https://tizenforge.github.io/setup.html) shows the steps. A site flake can also make the package of each app with `lib.wrap` of this flake.
+For daily use, each Android app is a Tizen app of its own. Install each APK with `tizenforge install app.apk`. It makes the Tizen app on the PC and installs the Android runtime when the TV has none. Root and Nix are not necessary. The [setup guide](https://tizenforge.github.io/setup.html) shows the steps. A site flake can also make the package of each app with `lib.wrap` of this flake.
 
-For development, run an APK without a session with [tizenforge](https://github.com/TizenForge/tizenforge) alone: `tizenforge run app.apk --build --atl path:<checkout of ATL>`. To run an app with a session of `devtools/tv/sessions`, you need `tizenforge` on `PATH` and a folder with the APKs:
+For development, run an APK without a session with [tizenforge](https://github.com/TizenForge/tizenforge) alone: `tizenforge run --root app.apk --build --atl path:<checkout of ATL>`. To run an app with a session of `devtools/tv/sessions`, you need `tizenforge` on `PATH` and a folder with the APKs:
 
 ```sh
 export ATLTV_APKS=<folder with smarttube.apk>

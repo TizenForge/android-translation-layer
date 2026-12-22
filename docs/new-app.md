@@ -35,7 +35,7 @@ Each output line has the API level, the number of APKs and the member. Start wit
 
 ## 3. Run the app on the TV
 
-Install the APK with `tizenforge install app.apk`, or run it with `tizenforge run app.apk --build --atl path:<checkout>`. Hold `tizenforge lock` for each run. Read the log with `tizenforge log <Tizen package>`.
+Install the APK with `tizenforge install app.apk`, or run it with `tizenforge run --root app.apk --build --atl path:<checkout>`. Hold `tizenforge lock` for each run. Read the log with `tizenforge log --root <Tizen package>`.
 
 The full log of the ART runtime is in the data folder of the app on the TV: `/opt/usr/home/owner/apps_rw/<Tizen package>/data/art.log`, with older runs in `art.log.1` to `art.log.4`. The files have binary bytes, so use `grep -a`. Look for `FATAL EXCEPTION`, `NoSuchMethodError`, `NoClassDefFoundError` and `Sending signal`.
 
