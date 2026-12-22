@@ -68,6 +68,10 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: ${{ github.event_name == 'pull_request' }}
           pushFilter: '(-source$|\.apk$|-android-cts-12$|android-sdk|androidsdk|androidenv|build-tools)'
+      - name: Allow network namespaces
+        # Ubuntu blocks "unshare -rn" for normal users, and the JUnit checks use it.
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Check
         # The checks build the desktop runtime and run the JUnit, CTS and app checks on it.
-        run: nix flake check
+        # Some tests measure time, so only one check runs at a time.
+        run: nix flake check --max-jobs 1
