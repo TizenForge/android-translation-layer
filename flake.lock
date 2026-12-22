@@ -23,11 +23,11 @@
     "art-standalone": {
       "flake": false,
       "locked": {
-        "lastModified": 1797931892,
-        "narHash": "sha256-ZoFIeW/GYm/Debb8VN6Yg8paaFwmg5eiCxikkHnZ7Sk=",
+        "lastModified": 1797945178,
+        "narHash": "sha256-dffiIs8felbmeWmar9V6TIXJBQby7/qZKYUGrvPPlLQ=",
         "ref": "tizen",
-        "rev": "b3a6f30f9b6ffdb83eb85f760dd20342fdd9d4ea",
-        "revCount": 234,
+        "rev": "e0da0df4f15399f8021712361701d23983cf3754",
+        "revCount": 237,
         "type": "git",
         "url": "https://github.com/TizenForge/art-standalone.git"
       },
@@ -40,11 +40,11 @@
     "bionic-translation": {
       "flake": false,
       "locked": {
-        "lastModified": 1797931892,
-        "narHash": "sha256-iT97eDQiqLoz/LmKzmvm2VDbfXiF3/u1Tvdtwkacuuo=",
+        "lastModified": 1797945178,
+        "narHash": "sha256-khbhwG+vPECOKiRIoH4o1m9g5hqY6YgbE+U2a9wGYwI=",
         "ref": "tizen",
-        "rev": "cb0ef4600ed378a9dc130469c50835df504e8595",
-        "revCount": 131,
+        "rev": "fa284b1693a5c3d64c2ec67b9d6abf15fc7b4a67",
+        "revCount": 133,
         "type": "git",
         "url": "https://github.com/TizenForge/bionic-translation.git"
       },
