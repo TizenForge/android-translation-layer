@@ -17,7 +17,7 @@ Select the app in the TV app list. Save the package ID from the install output. 
 
 ### Remove an app
 
-Use `tizenforge uninstall org.smarttube.stable` for SmartTube Stable. For another app, substitute its package ID. Once all Android apps are gone, you can remove the shared runtime with `tizenforge uninstall io.github.tizenforge.atl`.
+Use `tizenforge uninstall org.smarttube.stable` for SmartTube Stable. For another app, substitute its package ID. Once all Android apps are gone, you can remove the shared runtime with `tizenforge uninstall atl`.
 
 ### What runs on the TV
 
