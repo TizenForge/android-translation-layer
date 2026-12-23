@@ -169,7 +169,7 @@ run_apk() {
     exec "$tizenforge" lock -- "$0" "${args[@]}"
   fi
   SECONDS=0
-  tv() { timeout 120 "$tizenforge" exec --root "$1" | tr -d '\r'; }
+  tv() { timeout 120 "$tizenforge" exec "$1" | tr -d '\r'; }
   install_tpk() { timeout 900 "$tizenforge" install "$1" | tail -3; }
   # AndroidRunner is an obsolete test host with a runtime of its own, so the run removes it.
   tv "[ ! -d /opt/usr/apps/AndroidRunner ] || pkgcmd -u -t tpk -n AndroidRunner 2>&1 | tail -1"
@@ -191,7 +191,7 @@ run_apk() {
     for folder in $dirs; do
       names=$(for file in $changed; do [ "$(dirname "$file")" != "$folder" ] || basename "$file"; done)
       echo "push to $folder: $(echo $names)"
-      (cd "$stage/$folder" && timeout 900 "$tizenforge" push --root $names "$data/$folder")
+      (cd "$stage/$folder" && timeout 900 "$tizenforge" push $names "$data/$folder")
     done
     tv "chown -R owner:users $data"
   fi
@@ -199,22 +199,22 @@ run_apk() {
   prepare=$(python3 -I "$tools/session.py" prepare "$session")
   tv "cd $data && mkdir -p app-data && $prepare"
   tv "cd $data && rm -f $package.log art.log && cut -d' ' -f1 /proc/uptime > launch.uptime && app_launcher -s $package" | tail -1
-  timeout 900 "$tizenforge" exec --root "sleep 2; for i in \$(seq 1600); do app_launcher -r $package | grep -q 'result: running' || break; sleep 0.5 || sleep 1; done"
+  timeout 900 "$tizenforge" exec "sleep 2; for i in \$(seq 1600); do app_launcher -r $package | grep -q 'result: running' || break; sleep 0.5 || sleep 1; done"
   tv "rm -f $data/session.json"
   tv "cat $data/launch.uptime" > "$out/launch.uptime" || echo "no launch.uptime" >&2
   rm -f "$out/art.log" "$out/host.log"
   # The log of the ATL host is <package>.log on the TV and host.log in the out folder.
-  timeout 300 "$tizenforge" log --root "$package" --lines 100000000 | awk -v art="$out/art.log" -v host="$out/host.log" -v app="$package.log" '
+  timeout 300 "$tizenforge" log "$package" --lines 100000000 | awk -v art="$out/art.log" -v host="$out/host.log" -v app="$package.log" '
     /^==> .* <==$/ { name = substr($0, 5, length($0) - 8); file = name == "art.log" ? art : name == app ? host : ""; next }
-    file != "" { print > file }' || echo "tizenforge log --root $package failed" >&2
+    file != "" { print > file }' || echo "tizenforge log $package failed" >&2
   for file in art.log host.log; do [ -f "$out/$file" ] || echo "no $file" >&2; done
   for file in $(tv "cd $data/app-data && ls capture-*.ppm 2>/dev/null; true"); do
-    timeout 200 "$tizenforge" pull --root "$data/app-data/$file" "$out/$file" > /dev/null && magick "$out/$file" "$out/${file%.ppm}.png" && rm "$out/$file"
+    timeout 200 "$tizenforge" pull "$data/app-data/$file" "$out/$file" > /dev/null && magick "$out/$file" "$out/${file%.ppm}.png" && rm "$out/$file"
   done
   tv "rm -f $data/app-data/capture-*.ppm"
   for key in profile framework_profile; do
     profile=$(field "$session" $key "")
-    [ -z "$profile" ] || timeout 200 "$tizenforge" pull --root "$data/app-data/$profile" "$out/$profile" > /dev/null || echo "no $profile" >&2
+    [ -z "$profile" ] || timeout 200 "$tizenforge" pull "$data/app-data/$profile" "$out/$profile" > /dev/null || echo "no $profile" >&2
   done
   grep -a -E "fps in|media: |exception|CRITICAL" "$out/art.log" || true
   start_times "$out" || true
