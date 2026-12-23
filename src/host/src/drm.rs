@@ -1,4 +1,4 @@
-//! The DRM sessions of android.media.MediaDrm. The service `io.github.tizenforge.system.drm` holds the decryption module of the TV and
+//! The DRM sessions of android.media.MediaDrm. The service `io.github.tizenforge.system.root.drm` holds the decryption module of the TV and
 //! decrypts into the TrustZone, so this process never gets a key or a decrypted packet.
 
 use std::collections::HashMap;
@@ -129,7 +129,7 @@ fn find(number: i32) -> Option<Arc<Session>> {
     lock(&SESSIONS).open.get(&number).map(|opened| opened.session.clone())
 }
 
-/// The DRM service is `<PREFIX>.system.drm`.
+/// The DRM service is `<PREFIX>.system.root.drm`, a part of the optional package with the root helpers of System.
 const PREFIX: &str = "io.github.tizenforge";
 
 fn system_of(uuid: &[u8]) -> Option<&'static str> {
@@ -196,7 +196,7 @@ fn with_service<T>(mut request: impl FnMut() -> Result<T, service::Error>) -> Re
         return result;
     }
     let begin = Instant::now();
-    if let Err(e) = AppControl::new(format!("{PREFIX}.system.drm")).send_launch_request() {
+    if let Err(e) = AppControl::new(format!("{PREFIX}.system.root.drm")).send_launch_request() {
         log!("drm: the service does not start: {e}");
     } else {
         while result.as_ref().is_err_and(absent) && begin.elapsed() < START {

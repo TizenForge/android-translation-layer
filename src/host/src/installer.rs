@@ -11,6 +11,9 @@ type Failure = (String, String);
 
 #[cfg(target_arch = "arm")]
 mod tv {
+    use std::fs::{self, Permissions};
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
@@ -45,8 +48,51 @@ mod tv {
         })
     }
 
+    /// Copies of the files of a request in the folder that each app can read. The drop removes them.
+    struct Shared(PathBuf);
+
+    impl Shared {
+        fn new(folder: &Path) -> std::io::Result<Shared> {
+            let shared = Shared(folder.join("install"));
+            // A killed app leaves its copies.
+            let _ = fs::remove_dir_all(&shared.0);
+            fs::create_dir_all(&shared.0)?;
+            fs::set_permissions(&shared.0, Permissions::from_mode(0o755))?;
+            Ok(shared)
+        }
+
+        fn copy(&self, path: &str, name: &str) -> std::io::Result<String> {
+            let target = self.0.join(name);
+            fs::copy(path, &target)?;
+            fs::set_permissions(&target, Permissions::from_mode(0o644))?;
+            Ok(target.to_string_lossy().into_owned())
+        }
+    }
+
+    impl Drop for Shared {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// Without root, the installer of System cannot read the private files of this app. It tells this before it asks the
+    /// user, so the job starts again with copies that it can read.
     pub fn run(op: &str, target: &str, sha256: &str, icon: &str, mut progress: impl FnMut(&str, i32)) -> Result<(), Failure> {
         CANCELLED.store(false, Ordering::Release);
+        let result = run_once(op, target, sha256, icon, &mut progress);
+        if op != "install" || !result.as_ref().is_err_and(|(code, _)| code == "unreadable") {
+            return result;
+        }
+        let failure = |e: std::io::Error| (String::from("unavailable"), format!("cannot share the APK with the installer: {e}"));
+        let app = crate::speech::application().ok_or_else(|| (String::from("unavailable"), String::from("there is no application")))?;
+        let shared = Shared::new(&app.directory_info().shared_data).map_err(failure)?;
+        let paths = target.lines().enumerate().map(|(number, path)| shared.copy(path, &format!("{number}.apk")));
+        let paths = paths.collect::<Result<Vec<_>, _>>().map_err(failure)?;
+        let icon = if icon.is_empty() { String::new() } else { shared.copy(icon, "icon.png").map_err(failure)? };
+        run_once(op, &paths.join("\n"), sha256, &icon, &mut progress)
+    }
+
+    fn run_once(op: &str, target: &str, sha256: &str, icon: &str, progress: &mut impl FnMut(&str, i32)) -> Result<(), Failure> {
         let request = request(op, target, sha256, icon)?;
         let started = Instant::now();
         let mut state = loop {

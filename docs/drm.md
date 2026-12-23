@@ -77,7 +77,7 @@ The libraries have no public headers.
 
 ## Design
 
-1. The service `io.github.tizenforge.system.drm` of `tizenforge-system` holds the module. One connection to its socket is one DRM session, and the end of the connection closes the session. [DRM](https://github.com/TizenForge/system/blob/main/docs/services.md#drm) of `tizenforge/system` describes the service.
+1. The service `io.github.tizenforge.system.root.drm` of the package TizenForge System (Root) holds the module. One connection to its socket is one DRM session, and the end of the connection closes the session. [DRM](https://github.com/TizenForge/system/blob/main/docs/services.md#drm) of `tizenforge/system` describes the service.
 2. The app talks to the license server itself, as on Android. The license messages and the encrypted packets go through the socket.
 3. `MediaDrm` and `MediaCrypto` are the Android files. Their natives are in `android_media_MediaDrm.cpp`, and `src/host/src/drm.rs` calls the service.
 4. `queueSecureInputBuffer` sends the packet with its `CryptoInfo` to the service. The player gets the handle of the decrypted packet.

@@ -236,7 +236,7 @@ void atltv_codec_set_speed(atltv_codec *codec, float speed);
 int64_t atltv_codec_take_seek(atltv_codec *codec);
 int64_t atltv_codec_position(atltv_codec *codec);
 
-/* The DRM sessions of the service <prefix>.system.drm. A function gives 0, a negative ATLTV_DRM_ code or a positive code of
+/* The DRM sessions of the service <prefix>.system.root.drm. A function gives 0, a negative ATLTV_DRM_ code or a positive code of
    the decryption module of the TV. Any thread can call them. */
 enum {
 	ATLTV_DRM_NO_KEY = -2,
