@@ -4,8 +4,8 @@ This is the one list of open work. Remove an item when it is done. [limits.md](l
 
 ## Framework
 
-- A gamepad reports no light. The light bar and the player lights of a DualShock 4 or DualSense are in `/sys/class/leds`, which only root can write. The tizenforge-system services will give that access. Then `InputManager.getInputDeviceLightsManager` can write them.
-- `UsbManager.getDeviceList` is empty. The nodes in `/dev/bus/usb` belong to the group `system_share`, and an app is not in that group. The same services can open a device and give the app its file descriptor.
+- A gamepad reports no light. The light bar and the player lights of a DualShock 4 or DualSense are in `/sys/class/leds`, which only root can write. The root helpers of TizenForge System can give that access. Then `InputManager.getInputDeviceLightsManager` can write them.
+- `UsbManager.getDeviceList` is empty. The nodes in `/dev/bus/usb` belong to the group `system_share`, and an app is not in that group. The same helpers can open a device and give the app its file descriptor.
 - A gamepad has no vibration. The gamepad service can rumble a pad (`ServicePad::rumble` of the platform), but the host gives Android no force feedback bits.
 - TV check of the gamepads after a pause. The host closes the connections of the gamepad service at a pause and connects again at the resume. Press Home during a game, start the app again, and check that the pad still gives input.
 - TV check of the gamepad battery. `InputDevice.getBatteryState` reads `power_supply` of the HID device of the input device that has the name of the pad in sysfs. Pair a DualSense over Bluetooth and check that `getCapacity` gives its level. The Smack rules of the TV can refuse the read.

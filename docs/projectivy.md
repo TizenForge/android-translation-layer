@@ -73,7 +73,7 @@ These screens work: Edit categories, Edit channels, Watch Next, About → Projec
 
 ## Hidden screens
 
-The launcher shows these entries only on devices that have the named part. They are all not possible on Tizen. The root commands are for partitions and packages of Android, so a root operation of the System service cannot replace them.
+The launcher shows these entries only on devices that have the named part. They are all not possible on Tizen. The root commands are for partitions and packages of Android, so a root operation of the System root helpers cannot replace them.
 
 | entry | missing part |
 |---|---|

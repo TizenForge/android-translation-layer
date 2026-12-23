@@ -4,13 +4,13 @@
 
 ## Playback through ATL
 
-An app with Media3 1.8 played the Widevine test stream "Tears of Steel" (H.264 and AAC, HD keys) with the service of `tizenforge-system`.
+An app with Media3 1.8 played the Widevine test stream "Tears of Steel" (H.264 and AAC, HD keys) with the DRM service, which is now in TizenForge System (Root).
 
 - The license request, the license and the playback of video and audio work.
 - A person watched the test on the TV, and the picture was good.
 - Seek, pause, and a second player after the release of the first one work.
 - When the service crashes, the app gets `ERROR_CODE_DECODING_FAILED`. The next player starts the service again after 5.5 s and plays.
-- The service starts at the boot of the TV. It was ready 34 s after the start of the kernel. ATL starts it for an app that asks earlier.
+- The service does not start at boot. ATL starts it when an app needs it.
 - A 1080p stream with 20 Mbit/s works, so the TV accepts HD keys.
 
 No test covers two players at the same time or other TVs.

@@ -27,7 +27,7 @@ This TizenForge fork of the [Android Translation Layer](https://gitlab.com/andro
 
 - The target range is Tizen 6.5 to 10. Only the Samsung S90C with Tizen 7.0 has been tested.
 - SmartTube and Jellyfin played media with the TV decoders and responded to the remote. Text fields use the Samsung keyboard. Most tests did not include account sign-in.
-- The runtime uses 32-bit ARM. Apps with only 64-bit code or a dependency on Google Play Services do not work. [Full setup](https://github.com/TizenForge/system) adds on-TV installation and Widevine support and needs root.
+- The runtime uses 32-bit ARM. Apps with only 64-bit code or a dependency on Google Play Services do not work. [Full setup](https://github.com/TizenForge/system) adds on-TV installation and Widevine support. Only Widevine needs the root helpers of System, but the setup itself needs root.
 - On the x86 desktop build, each of the 54 JUnit modules gives the result of the Android 12 emulator or a written reason. Of 9456 tests in six CTS modules of Android 12, 9242 pass and 196 have a written reason for a different result.
 
 ## Getting started

@@ -92,7 +92,7 @@ Each class of `android.util`, `android.text`, `android.graphics`, `android.view`
 | `Binder`, `ServiceManager` | all binder calls stay in the process |
 | `DisplayManager`, `InputManager`, `AudioManager` | small services in the process give the state of the TV |
 | `MediaPlayer`, `MediaCodec`, `MediaExtractor`, `AudioTrack` | the player and the audio output of the TV |
-| the natives of `MediaDrm` and `MediaCrypto` | the DRM service of `tizenforge-system`, see [drm.md](drm.md) |
+| the natives of `MediaDrm` and `MediaCrypto` | the DRM service of TizenForge System (Root), see [drm.md](drm.md) |
 | `WebView`, `WebViewFactory`, `AtlWebSettings`, `AtlCookieManager`, `AtlWebHistory` | the Chromium engine of the TV |
 | `GLSurfaceView`, `ImageReader`, `ImageWriter` | the app draws into the one window of the TV |
 | `Process`, `SystemClock`, `SystemProperties` | the TV process has no Android runtime services |
@@ -201,7 +201,7 @@ An Android launcher can be the Home app. A Tizen app without an icon gets a bann
 
 ### Installs from an app
 
-An Android app can install APKs on the TV, also an app with split APKs. `AtlPackageInstallerService` holds the sessions of `PackageInstaller` in the data folder of the app. `src/host/src/installer.rs` gives the base APK, the splits and their hashes to the System service. The service asks the user, applies the install rules of Android, makes the wrapper with `apk-wrapper`, signs it and installs it. Only the service can read the signing keys. It accepts only the callers that the site names in `installers`, and an app that updates itself. The app gets the result through the status intent of `PackageInstaller`. The wrapper has each split as `split_<name>.apk` next to the base APK. The host puts the splits behind the base APK in `atl.app.class.path`, and `AtlLoadedApp` adds their resources and components.
+An Android app can install APKs on the TV, also an app with split APKs. `AtlPackageInstallerService` holds the sessions of `PackageInstaller` in the data folder of the app. `src/host/src/installer.rs` gives the base APK, the splits and their hashes to the System service. The service asks the user, applies the install rules of Android, makes the wrapper with `apk-wrapper`, signs it and installs it. With the root helpers, only root can read your own signing keys. Without them, System signs with the public development keys. It accepts only the callers that the site names in `installers`, and an app that updates itself. The app gets the result through the status intent of `PackageInstaller`. The wrapper has each split as `split_<name>.apk` next to the base APK. The host puts the splits behind the base APK in `atl.app.class.path`, and `AtlLoadedApp` adds their resources and components.
 
 ### TV database
 
