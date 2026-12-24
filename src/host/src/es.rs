@@ -182,9 +182,10 @@ pub fn tv_player() -> bool {
     matches!(driver(), Driver::Elementary | Driver::Packets)
 }
 
-/// False on a TV without a player that ATL can use. The apps then get no codec that needs it.
+/// False on a TV without a player that ATL can use. The apps then get no codec that needs it. The variable
+/// `ATLTV_NO_PLAYER` simulates such a TV in the desktop build.
 pub fn has_codecs() -> bool {
-    driver() != Driver::Missing
+    driver() != Driver::Missing && (cfg!(target_arch = "arm") || std::env::var_os("ATLTV_NO_PLAYER").is_none())
 }
 
 struct Tv(EsPlayer);

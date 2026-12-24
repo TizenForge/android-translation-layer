@@ -33,4 +33,20 @@ public class CodecListTest extends TestCase {
 			Os.unsetenv("ATLTV_NO_AV1");
 		}
 	}
+
+	/** The variable simulates a TV without a player in the desktop build. */
+	public void testATvWithoutAPlayerHasNoCodecs() throws Exception {
+		try {
+			Class.forName("android.atl.AtlPaths");
+		} catch (ClassNotFoundException e) {
+			return;
+		}
+		Os.setenv("ATLTV_NO_PLAYER", "1", true);
+		try {
+			assertEquals(0, MediaCodecList.getCodecCount());
+			assertNull(MediaCodecList.getCodecInfoAt(0));
+		} finally {
+			Os.unsetenv("ATLTV_NO_PLAYER");
+		}
+	}
 }
