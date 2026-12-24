@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "media/ffmpeg.h"
 #include <dlfcn.h>
 #include <jni.h>
 #include <cstddef>
@@ -82,17 +83,10 @@ template <typename F> void bind(void *lib, const char *name, F &out)
 
 const Av *load()
 {
-#ifdef ATLTV_FFMPEG_DIR
-	void *avutil = dlopen(ATLTV_FFMPEG_DIR "/libavutil.so", RTLD_NOW);
-	void *avcodec = dlopen(ATLTV_FFMPEG_DIR "/libavcodec.so", RTLD_NOW);
-#else
-	void *avutil = dlopen("libavutil.so.56", RTLD_NOW);
-	void *avcodec = dlopen("libavcodec.so.58", RTLD_NOW);
-#endif
-	if (!avutil || !avcodec) {
-		LOG("media: no software audio decoder, %s", dlerror());
+	const Ffmpeg *libraries = ffmpeg();
+	if (!libraries)
 		return nullptr;
-	}
+	auto [avutil, avcodec, avformat] = *libraries;
 	static Av av;
 	bind(avcodec, "avcodec_find_decoder_by_name", av.find_decoder_by_name);
 	bind(avcodec, "avcodec_alloc_context3", av.alloc_context3);

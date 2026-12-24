@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "media/ffmpeg.h"
 
 #include <dlfcn.h>
 #include <jni.h>
@@ -19,7 +20,7 @@ extern "C" {
 }
 
 #ifndef ATLTV_FFMPEG_DIR
-// The values come from av_packet_alloc and avformat_new_stream in the libraries of the S90C.
+// The values come from av_packet_alloc and avformat_new_stream in the libraries of the S90C. The private FFmpeg has the same.
 static_assert(sizeof(AVPacket) == 0x50 && offsetof(AVStream, side_data) == 0xa0 && offsetof(AVStream, codecpar) == 0xb8);
 static_assert(sizeof(AVCodecParameters) == 0x88);
 #endif
@@ -27,7 +28,6 @@ static_assert(sizeof(AVCodecParameters) == 0x88);
 namespace {
 
 #define DEMUX_FUNCTIONS(X)                 \
-	X(avformat, avformat_version)            \
 	X(avformat, avformat_alloc_context)      \
 	X(avformat, avformat_open_input)         \
 	X(avformat, avformat_find_stream_info)   \
@@ -52,35 +52,19 @@ struct Api {
 #undef X
 };
 
-#define TEXT_(x) #x
-#define TEXT(x) TEXT_(x)
-
-// The structures of FFmpeg change with the major version, so only the version of the headers is usable.
 bool load(Api &av)
 {
-#ifdef ATLTV_FFMPEG_DIR
-	void *avutil = dlopen(ATLTV_FFMPEG_DIR "/libavutil.so", RTLD_NOW);
-	void *avcodec = dlopen(ATLTV_FFMPEG_DIR "/libavcodec.so", RTLD_NOW);
-	void *avformat = dlopen(ATLTV_FFMPEG_DIR "/libavformat.so", RTLD_NOW);
-#else
-	void *avutil = dlopen("libavutil.so." TEXT(LIBAVUTIL_VERSION_MAJOR), RTLD_NOW);
-	void *avcodec = dlopen("libavcodec.so." TEXT(LIBAVCODEC_VERSION_MAJOR), RTLD_NOW);
-	void *avformat = dlopen("libavformat.so." TEXT(LIBAVFORMAT_VERSION_MAJOR), RTLD_NOW);
-#endif
-	if (!avutil || !avcodec || !avformat) {
-		LOG("media: no FFmpeg demuxer, %s", dlerror());
+	const Ffmpeg *libraries = ffmpeg();
+	if (!libraries)
 		return false;
-	}
-#define X(lib, name)                                                    \
-	av.name = reinterpret_cast<decltype(av.name)>(dlsym(lib, #name));     \
-	if (!av.name) {                                                       \
-		LOG("media: no FFmpeg demuxer, " #name " is absent");               \
-		return false;                                                       \
+#define X(lib, name)                                                           \
+	av.name = reinterpret_cast<decltype(av.name)>(dlsym(libraries->lib, #name)); \
+	if (!av.name) {                                                              \
+		LOG("media: no FFmpeg demuxer, " #name " is absent");                      \
+		return false;                                                              \
 	}
 	DEMUX_FUNCTIONS(X)
 #undef X
-	if (av.avformat_version() >> 16 != LIBAVFORMAT_VERSION_MAJOR)
-		return false;
 	av.av_log_set_level(AV_LOG_ERROR);
 	return true;
 }

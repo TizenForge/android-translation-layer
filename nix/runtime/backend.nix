@@ -10,6 +10,7 @@
   skia,
   hwui,
   atlHost,
+  ffmpeg,
   ...
 }:
 let
@@ -21,11 +22,6 @@ let
     allRefs = true;
   };
   art = pkgs.art-standalone;
-  tvFfmpeg = host.runCommand "tv-ffmpeg-headers" { } ''
-    mkdir $out
-    cp -r --no-preserve=mode ${host.ffmpeg_4-headless.dev}/include $out/
-    patch -s $out/include/libavcodec/packet.h < ${./tv-ffmpeg-packet.patch}
-  '';
   rpath = lib.concatMapStringsSep " " (p: "-Wl,-rpath,${lib.getLib p}/lib") (
     deps.libraries ++ [ pkgs.sqlite ]
   );
@@ -46,7 +42,7 @@ pkgs.stdenv.mkDerivation {
     NIX_CFLAGS_COMPILE = deps.includeFlags;
     BACKEND_FLAGS = if desktop then "-I${pkgs.ffmpeg-headless.dev}/include -DATLTV_FFMPEG_DIR='\"${pkgs.ffmpeg-headless.lib}/lib\"'"
       # The backend opens the libraries of the TV with dlopen.
-      else "-idirafter ${tvFfmpeg}/include";
+      else "-idirafter ${ffmpeg.headers}/include";
   };
   dontConfigure = true;
   buildPhase = ''
