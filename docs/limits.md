@@ -165,7 +165,7 @@ The second player is the largest part. The host uses `libesplusplayer.so` throug
 These points are also unknown for 4.0 to 6.0:
 
 - The functions of `libGLESv1_CM`. The public packages can answer this.
-- The private `libtv-resource-information.so.1` of the codec list.
+- The private `libtv-resource-information.so.1` of the codec list on 4.0, 5.5 and 6.0. The firmware of a TV with 5.0 has it without the decoder list.
 - The system FFmpeg `libavcodec.so.58` and `libavutil.so.56` of the software audio decoder. The S90C has them, but they are not a public API.
 - The kernel and its features for ART. [Code from files](architecture.md#code-from-files) describes the rules for executable memory.
 - The CPU. The runtime needs ARMv7 with NEON and VFPv4.

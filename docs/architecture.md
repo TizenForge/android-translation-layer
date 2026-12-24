@@ -302,7 +302,7 @@ These libraries and functions are absent from the public packages of 4.0, 5.0 an
 | `libesplusplayer.so` | no video through the hardware decoder |
 | `libavcodec.so.58`, `libavformat.so.58`, `libavutil.so.56` | no software audio decoder and no FFmpeg demuxer |
 | `libavcodec_common.so.55`, `libavutil_common.so.52` | no audio decoder of Samsung |
-| `libtv-resource-information.so.1` | no codec list of the TV |
+| `libtv-resource-information.so.1` | no codec list of the TV. If only its decoder list is absent, the codecs come from `ri_get_video_category_id` |
 | `libdrmdecrypt.so.0` | no protected video |
 | `libsec-video-capture.so.0` | no picture of the video |
 | `libdns_sd.so` | no service discovery with `NsdManager` |

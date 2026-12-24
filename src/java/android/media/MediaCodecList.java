@@ -11,6 +11,7 @@ public class MediaCodecList {
 	static native String[] native_getCodecLimits(String name);
 	static native int native_getHdrSupport();
 	private static native boolean native_hasSoftwareCodecs();
+	private static native boolean native_hasAv1();
 
 	// The formats that the player of the TV does not have, and that ATL decodes on the CPU.
 	private static final String[][] SOFTWARE = {
@@ -42,6 +43,7 @@ public class MediaCodecList {
 
 	private static final UUID WIDEVINE = new UUID(0xedef8ba979d64aceL, 0xa3c827dcd51d21edL);
 	private static final int CLEAR_CODECS = 9;
+	private static final int AV1 = 6;
 
 	private static boolean sSecure;
 
@@ -53,10 +55,13 @@ public class MediaCodecList {
 	}
 
 	public static int getCodecCount() {
-		return CLEAR_CODECS + software().length + (hasSecureDecoders() ? 2 : 0);
+		return CLEAR_CODECS + software().length + (hasSecureDecoders() ? 2 : 0) - (native_hasAv1() ? 0 : 1);
 	}
 
 	public static MediaCodecInfo getCodecInfoAt(int index) {
+		// Without an AV1 decoder, the codecs after it move up by one number.
+		if (index >= AV1 && !native_hasAv1())
+			index++;
 		String[][] software = software();
 		if (index >= CLEAR_CODECS && index < CLEAR_CODECS + software.length)
 			return new MediaCodecInfo(software[index - CLEAR_CODECS][0], software[index - CLEAR_CODECS][1]);
@@ -74,7 +79,7 @@ public class MediaCodecList {
 				return new MediaCodecInfo("eac3", "audio/eac3");
 			case 5:
 				return new MediaCodecInfo("vp9", "video/x-vnd.on2.vp9");
-			case 6:
+			case AV1:
 				return new MediaCodecInfo("av1", "video/av01");
 			case 7:
 				return new MediaCodecInfo("opus", "audio/opus");

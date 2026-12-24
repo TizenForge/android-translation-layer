@@ -510,8 +510,10 @@ typedef struct {
 	int height;
 	int fps;
 } atltv_video_decoder;
-/* Writes up to capacity codecs into out and gives the number of codecs of the TV, 0 without the decoder list. */
+/* Writes up to capacity codecs into out and gives the number of codecs of the TV. A TV that does not list its
+   decoders gives careful limits without AV1. */
 size_t atltv_video_decoders(atltv_video_decoder *out, size_t capacity);
+bool atltv_av1_decoder(void);
 
 /* The metadata extractor of the TV for MediaMetadataRetriever. open gives NULL when the file has no audio and no video
    stream. open_fd maps up to 128 MiB of a descriptor without a path. */

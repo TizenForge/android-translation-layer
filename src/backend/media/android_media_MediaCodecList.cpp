@@ -49,7 +49,6 @@ EXPORT jobjectArray Java_android_media_MediaCodecList_native_1getCodecLimits(JNI
 		{"h264", {"performance-point-3840x2160-range", "30", "performance-point-1920x1080-range", "60"}},
 		{"hevc", {"performance-point-3840x2160-range", "60"}},
 		{"vp9", {"performance-point-3840x2160-range", "60"}},
-		{"av1", {"performance-point-3840x2160-range", "60"}},
 	};
 	static const auto &audio = *new std::map<std::string, std::vector<const char *>>{
 		{"aac", {"sample-rate-ranges", "8000,11025,12000,16000,22050,24000,32000,44100,48000", "max-channel-count", "6"}},
@@ -84,6 +83,8 @@ EXPORT jobjectArray Java_android_media_MediaCodecList_native_1getCodecLimits(JNI
 }
 
 EXPORT jboolean Java_android_media_MediaCodecList_native_1hasSoftwareCodecs(JNIEnv *, jclass) { return atltv_software_codec("dts"); }
+
+EXPORT jboolean Java_android_media_MediaCodecList_native_1hasAv1(JNIEnv *, jclass) { return atltv_av1_decoder(); }
 
 // The HDR profiles of the decoders follow the panel: 1 for HDR10 and 2 for HDR10+.
 EXPORT jint Java_android_media_MediaCodecList_native_1getHdrSupport(JNIEnv *, jclass)

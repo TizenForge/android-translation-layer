@@ -1,10 +1,10 @@
 //! The panel, the language and the video decoders of the TV for the display, the locale and the codec list of ATL.
 
 use std::ffi::{c_char, c_int};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Mutex, OnceLock};
 
-use tizenforge_media::video_decoder_codecs;
+use tizenforge_media::{VideoDecoderCodec, video_decoder_codecs};
 use tizenforge_system::{
     AddressFamily, ConnectionManager, Information, StorageManager, StorageState, StorageType, StorageWatch, SystemSettings,
     SystemSettingsKey, SystemSettingsWatch, Vconf,
@@ -286,24 +286,61 @@ pub fn storages_changed() {
     unsafe { (crate::backend::backend().storages_changed)() };
 }
 
+/// The codecs for a TV that does not list its decoders. AV1 is not in it, because a TV with an old Tizen can lack its
+/// decoder, and an app then takes another format.
+fn careful_decoders(panel: Option<(u32, u32)>) -> Vec<VideoDecoderCodec> {
+    let codec = |name: &str, (max_width, max_height), max_framerate| VideoDecoderCodec {
+        decoder: -1,
+        name: name.to_owned(),
+        max_width,
+        max_height,
+        max_framerate,
+    };
+    let (hd, uhd) = ((1920, 1080), (3840, 2160));
+    if panel.is_some_and(|(width, _)| width >= uhd.0) {
+        vec![codec("H264", uhd, 30), codec("H264", hd, 60), codec("HEVC", uhd, 60), codec("VP9", uhd, 60)]
+    } else {
+        vec![codec("H264", hd, 60), codec("HEVC", hd, 60), codec("VP9", hd, 60)]
+    }
+}
+
+fn decoders() -> &'static [VideoDecoderCodec] {
+    static DECODERS: OnceLock<Vec<VideoDecoderCodec>> = OnceLock::new();
+    DECODERS.get_or_init(|| {
+        let codecs = video_decoder_codecs().unwrap_or_else(|e| {
+            log!("media: no TV decoder list: {e}");
+            careful_decoders(Information::panel().ok().and_then(|panel| panel.size))
+        });
+        for codec in &codecs {
+            log!("media: TV decoder {}, {}x{} at {} fps", codec.name, codec.max_width, codec.max_height, codec.max_framerate);
+        }
+        codecs
+    })
+}
+
+/// Gives false when no video decoder of the TV has AV1.
+#[cfg(target_arch = "arm")]
+#[unsafe(no_mangle)]
+extern "C" fn atltv_av1_decoder() -> bool {
+    decoders().iter().any(|codec| codec.name.eq_ignore_ascii_case("AV1"))
+}
+
+/// The desktop build has AV1. The variable `ATLTV_NO_AV1` simulates a TV without it.
+#[cfg(not(target_arch = "arm"))]
+#[unsafe(no_mangle)]
+extern "C" fn atltv_av1_decoder() -> bool {
+    std::env::var_os("ATLTV_NO_AV1").is_none()
+}
+
 /// Writes up to `capacity` codecs of the video decoders of the TV into `out` and gives their total number.
 ///
 /// # Safety
 /// `out` is NULL or has room for `capacity` entries.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_video_decoders(out: *mut DecoderCodec, capacity: usize) -> usize {
-    let codecs = match video_decoder_codecs() {
-        Ok(codecs) => codecs,
-        Err(e) => {
-            log!("media: no TV decoder list: {e}");
-            return 0;
-        }
-    };
-    for (index, codec) in codecs.iter().enumerate() {
-        log!("media: TV decoder {}, {}x{} at {} fps", codec.name, codec.max_width, codec.max_height, codec.max_framerate);
-        if out.is_null() || index >= capacity {
-            continue;
-        }
+    let codecs = decoders();
+    let room = if out.is_null() { 0 } else { capacity };
+    for (index, codec) in codecs.iter().enumerate().take(room) {
         // SAFETY: the caller gives room for `capacity` entries.
         let entry = unsafe { &mut *out.add(index) };
         // SAFETY: the name array is writable.
@@ -345,6 +382,20 @@ mod tests {
         assert_eq!(gles_version_of("OpenGL ES 3.2 v1.r20p0-01rel0"), Some(0x30002));
         assert_eq!(gles_version_of("OpenGL ES 2.0"), Some(0x20000));
         assert_eq!(gles_version_of("4.6.0 NVIDIA"), None);
+    }
+
+    #[test]
+    fn a_tv_without_a_decoder_list_has_no_av1() {
+        let limits = |panel| {
+            let codecs = careful_decoders(panel);
+            assert!(codecs.iter().all(|codec| codec.name != "AV1"));
+            codecs.iter().map(|codec| (codec.name.clone(), codec.max_width, codec.max_framerate)).collect::<Vec<_>>()
+        };
+        let uhd = limits(Some((3840, 2160)));
+        assert!(uhd.contains(&("HEVC".into(), 3840, 60)) && uhd.contains(&("H264".into(), 3840, 30)));
+        assert_eq!(limits(Some((7680, 4320))), uhd);
+        assert!(limits(Some((1920, 1080))).iter().all(|limit| limit.1 == 1920));
+        assert_eq!(limits(None), limits(Some((1366, 768))));
     }
 
     #[test]

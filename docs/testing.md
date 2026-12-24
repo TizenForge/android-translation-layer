@@ -31,7 +31,7 @@ The emulator with Android 12 is the reference. It ran each test APK once, and th
 
 Each folder of `tests/` has the files of one kind of check, and `tests/default.nix` makes the checks. Only `tests/projectivy` is a separate tool, see [Projectivy Launcher](#projectivy-launcher).
 
-To look at one app or APK, run the desktop build alone with `tests/desktop/run.sh <apk> <out dir> [seconds]`. The comment at its top lists the variables. `KEYBOARD=1` gives it a fake host keyboard that only logs. `DESKTOP=<dir>` sets the desktop build, and the default is `nix build .#desktop`.
+To look at one app or APK, run the desktop build alone with `tests/desktop/run.sh <apk> <out dir> [seconds]`. The comment at its top lists the variables. `KEYBOARD=1` gives it a fake host keyboard that only logs. `ATLTV_NO_AV1=1` simulates a TV without an AV1 decoder. `DESKTOP=<dir>` sets the desktop build, and the default is `nix build .#desktop`.
 
 ## Real apps
 
