@@ -249,7 +249,7 @@ fn lower_priority(pid: u32) {
     }
 }
 
-fn free_space(folder: &Path) -> io::Result<u64> {
+pub fn free_space(folder: &Path) -> io::Result<u64> {
     let path = std::ffi::CString::new(folder.as_os_str().as_bytes())?;
     unsafe {
         let mut stat: libc::statvfs = std::mem::zeroed();

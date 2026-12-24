@@ -18,6 +18,7 @@ use std::error::Error;
 use std::ffi::{CString, c_int, c_void};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tizenforge_app::Application;
+use tizenforge_system::Information;
 use tizenforge_window::{HEIGHT, WIDTH};
 
 pub type Ptr = *mut c_void;
@@ -64,7 +65,27 @@ fn start(app: &Application, data_dir: &str, resource_dir: &str) -> Result<(), St
     // The launch time of atltv-tv-run.sh comes from /proc/uptime, which counts on a clock other than the log.
     let uptime = std::fs::read_to_string("/proc/uptime").unwrap_or_default();
     log!("app_main: uptime {}", uptime.split(' ').next().unwrap_or("?"));
+    log!("app_main: {}", start_facts(data_dir));
     atl::run(app, data_dir, resource_dir, &session, WIDTH, HEIGHT)
+}
+
+/// A tester sends only the log, so it names the TV and what the app has at its start.
+fn start_facts(data_dir: &str) -> String {
+    let system = |key: &str| Information::get::<String>(key).unwrap_or_else(|_| "?".to_owned());
+    let memory = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
+    let disk = crate::odex::free_space(data_dir.as_ref()).map_or_else(|e| e.to_string(), |bytes| format!("{} MB", bytes >> 20));
+    format!(
+        "Tizen {}, model {}, {} MB of {} MB memory available, {disk} of the data disk free",
+        system("http://tizen.org/feature/platform.version"),
+        system("http://tizen.org/system/model_name"),
+        memory_mb(&memory, "MemAvailable"),
+        memory_mb(&memory, "MemTotal"),
+    )
+}
+
+fn memory_mb(meminfo: &str, name: &str) -> u64 {
+    let line = meminfo.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(':'));
+    line.and_then(|text| text.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0) >> 10
 }
 
 fn rebase(session: &mut Value, dir: &str) {
@@ -117,7 +138,13 @@ pub fn errno() -> c_int {
 
 #[cfg(test)]
 mod tests {
-    use super::join;
+    use super::{join, memory_mb};
+
+    #[test]
+    fn the_memory_comes_from_meminfo() {
+        let text = "MemTotal:        2584060 kB\nMemFree:          101476 kB\nMemAvailable:     905216 kB\n";
+        assert_eq!((memory_mb(text, "MemTotal"), memory_mb(text, "MemAvailable"), memory_mb(text, "Swap")), (2523, 884, 0));
+    }
 
     #[test]
     fn a_relative_path_leaves_the_folder() {
