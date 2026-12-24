@@ -1,5 +1,5 @@
-//! The players under a [`Player`](crate::player::Player): the elementary stream player of the TV, and a stand-in for
-//! the desktop build, which has no `libesplusplayer.so`.
+//! The players under a [`Player`](crate::player::Player): the elementary stream player of the TV, the public media player
+//! for a TV whose elementary stream player has other functions, and a stand-in for the desktop build.
 
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -7,7 +7,8 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
 use tizenforge_media::{
-    AudioStreamInfo, EsPlayer, EsPlayerEvent, EsStream, PlayerDisplayMode, SecurePacket, Submit, SubmitSecure, VideoColor, VideoStreamInfo,
+    AudioStreamInfo, EsPlayer, EsPlayerEvent, EsStream, PacketPlayer, PlayerDisplayMode, SecurePacket, Submit, SubmitSecure, VideoColor,
+    VideoStreamInfo,
 };
 
 use crate::backend::log;
@@ -55,7 +56,7 @@ impl Signals {
         Signals::default()
     }
 
-    fn event(&self, event: EsPlayerEvent) {
+    pub fn event(&self, event: EsPlayerEvent) {
         match event {
             EsPlayerEvent::Error(code) => {
                 log!("media: player error {code}");
@@ -121,28 +122,74 @@ pub trait Es: Send {
     fn volume(&mut self) -> Result<u32>;
 }
 
-/// Opens the TV player, or the fake player where `libesplusplayer.so` does not load.
-pub fn open(signals: &Arc<Signals>) -> Result<Box<dyn Es>> {
-    if !tv_player() {
-        return Ok(Box::new(Fake::new(signals.clone())));
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Driver {
+    /// `libesplusplayer.so` with the functions of Tizen 6.5 and later.
+    Elementary,
+    /// The public media player, which takes packets on each TV since Tizen 3.0.
+    Packets,
+    /// A TV without a player that ATL can use.
+    Missing,
+    /// The desktop build.
+    Fake,
+}
+
+/// `force_packets` selects the public media player on a TV that has both, for a test of it.
+fn choose(tv: bool, elementary: bool, packets: bool, force_packets: bool) -> Driver {
+    match () {
+        _ if packets && force_packets => Driver::Packets,
+        _ if elementary => Driver::Elementary,
+        _ if packets => Driver::Packets,
+        _ if tv => Driver::Missing,
+        _ => Driver::Fake,
     }
-    let listener = signals.clone();
-    let player = EsPlayer::with_listener(crate::backend::app_id(), move |event| listener.event(event)).map_err(|e| e.to_string())?;
-    Ok(Box::new(Tv(player)))
+}
+
+fn driver() -> Driver {
+    static DRIVER: std::sync::OnceLock<Driver> = std::sync::OnceLock::new();
+    *DRIVER.get_or_init(|| {
+        // The library of Tizen 5.0 has other names and structures, for example esplusplayer_set_display.
+        let elementary = tizenforge_app::ffi::esplusplayer::LIBRARY.has("esplusplayer_set_surface_display");
+        let force = crate::backend::has_data_file("packet-player");
+        let driver = choose(cfg!(target_arch = "arm"), elementary, PacketPlayer::is_available(), force);
+        log!(
+            "media: the player is {}",
+            match driver {
+                Driver::Elementary => "libesplusplayer.so",
+                Driver::Packets => "the public media player",
+                Driver::Missing => "missing: this TV has no player that ATL can use, so apps get no hardware codecs",
+                Driver::Fake => "the fake player",
+            }
+        );
+        driver
+    })
+}
+
+/// Opens the player of the TV, or the fake player of the desktop build.
+pub fn open(signals: &Arc<Signals>) -> Result<Box<dyn Es>> {
+    Ok(match driver() {
+        Driver::Elementary => {
+            let signals = signals.clone();
+            Box::new(Tv(text(EsPlayer::with_listener(crate::backend::app_id(), move |event| signals.event(event)))?))
+        }
+        Driver::Packets => Box::new(crate::packets::Packets::open(signals)?),
+        Driver::Missing => return Err("the TV has no player that ATL can use".to_owned()),
+        Driver::Fake => Box::new(Fake::new(signals.clone())),
+    })
 }
 
 pub fn tv_player() -> bool {
-    static REAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *REAL.get_or_init(|| {
-        let real = tizenforge_app::ffi::esplusplayer::LIBRARY.open().is_ok();
-        log!("media: {}", if real { "libesplusplayer.so" } else { "no libesplusplayer.so, the fake player runs" });
-        real
-    })
+    matches!(driver(), Driver::Elementary | Driver::Packets)
+}
+
+/// False on a TV without a player that ATL can use. The apps then get no codec that needs it.
+pub fn has_codecs() -> bool {
+    driver() != Driver::Missing
 }
 
 struct Tv(EsPlayer);
 
-fn text<T>(result: tizenforge_app::Result<T>) -> Result<T> {
+pub fn text<T>(result: tizenforge_app::Result<T>) -> Result<T> {
     result.map_err(|e| e.to_string())
 }
 
@@ -460,5 +507,22 @@ impl Es for Fake {
     }
     fn volume(&mut self) -> Result<u32> {
         Ok(100)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_functions_of_the_tv_select_the_player() {
+        // Tizen 6.5 and later have both players.
+        assert_eq!(choose(true, true, true, false), Driver::Elementary);
+        assert_eq!(choose(true, true, true, true), Driver::Packets);
+        assert_eq!(choose(true, true, false, true), Driver::Elementary);
+        assert_eq!(choose(true, false, true, false), Driver::Packets);
+        // The fake player would show an empty picture on a TV.
+        assert_eq!(choose(true, false, false, false), Driver::Missing);
+        assert_eq!(choose(false, false, false, false), Driver::Fake);
     }
 }

@@ -27,6 +27,7 @@ mod nsd;
 #[cfg(any(target_arch = "arm", test))]
 mod odex;
 mod pace;
+mod packets;
 mod player;
 mod power;
 mod restart;
@@ -43,6 +44,11 @@ use tizenforge_media::{VideoSource, capture_video};
 #[unsafe(no_mangle)]
 extern "C" fn atltv_media_tv_player() -> bool {
     es::tv_player()
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn atltv_media_codecs() -> bool {
+    es::has_codecs()
 }
 
 #[unsafe(no_mangle)]

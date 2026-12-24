@@ -121,11 +121,16 @@ pub fn muted() -> bool {
     unsafe { (backend().media_muted)() }
 }
 
+/// True if the app data folder has the file `name`, which turns on a test mode.
+pub fn has_data_file(name: &str) -> bool {
+    let folder = unsafe { text_of((backend().media_data_dir)()) };
+    std::path::Path::new(&(folder + name)).exists()
+}
+
 /// The TV drops platform logs (plog=0 in dlog.conf). A player-log file in the app data folder sends the player messages to
 /// the log of the backend.
 pub fn hook_player_log() {
-    let folder = unsafe { text_of((backend().media_data_dir)()) };
-    if std::path::Path::new(&(folder + "player-log")).exists() {
+    if has_data_file("player-log") {
         unsafe { (backend().media_hook_player_log)() }
     }
 }
