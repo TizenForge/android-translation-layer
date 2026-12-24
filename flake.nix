@@ -64,44 +64,53 @@
       };
       atlRoot = "/opt/usr/apps/io.github.tizenforge.atl/shared/res";
       hostLibrary = "libatl_host.so";
-      runtime = nix.runtime { data = atlRoot; };
-      # run.sh compares it with the build-id on the TV and skips the install of the same build. The loader and platform
-      # inputs make the .NET host and the package files, so a change of them also gives a new build-id.
-      buildId = builtins.substring 0 16 (
-        builtins.hashString "sha256" (
-          builtins.unsafeDiscardStringContext "${runtime}:${atl.native}:${loader}:${platform}"
-        )
-      );
-      atl = loader.lib.nativeApp {
-        crate = ./src/host;
-        inherit platform;
-        id = "atl";
-        name = "Android Translation Layer";
-        packageId = "io.github.tizenforge.atl";
-        service = true;
-        license = ./LICENSE.txt;
-        repository = "https://github.com/TizenForge/android-translation-layer";
-        licenses.runtime = nix.licenses;
-        extraFiles = [
-          {
-            source = runtime;
-            target = "shared/res";
-          }
-          {
-            source = "${atl.native}/${hostLibrary}";
-            target = "shared/res/${hostLibrary}";
-          }
-          # An app loads the host with the loader next to it, so the two always come from one build.
-          {
-            source = "${loader.packages.${system}.loader}/libtfloader.so";
-            target = "shared/res/libtfloader.so";
-          }
-          {
-            source = pkgs.writeText "build-id" buildId;
-            target = "shared/res/build-id";
-          }
-        ];
-      };
+      atlPackage =
+        { symbols }:
+        let
+          runtime = nix.runtime {
+            data = atlRoot;
+            inherit symbols;
+          };
+          # run.sh compares it with the build-id on the TV and skips the install of the same build. The loader and platform
+          # inputs make the .NET host and the package files, so a change of them also gives a new build-id.
+          buildId = builtins.substring 0 16 (
+            builtins.hashString "sha256" (
+              builtins.unsafeDiscardStringContext "${runtime}:${atl.native}:${loader}:${platform}"
+            )
+          );
+        in
+        loader.lib.nativeApp {
+          crate = ./src/host;
+          inherit platform;
+          id = "atl";
+          name = "Android Translation Layer";
+          packageId = "io.github.tizenforge.atl";
+          service = true;
+          license = ./LICENSE.txt;
+          repository = "https://github.com/TizenForge/android-translation-layer";
+          licenses.runtime = nix.licenses;
+          extraFiles = [
+            {
+              source = runtime;
+              target = "shared/res";
+            }
+            {
+              source = "${atl.native}/${hostLibrary}";
+              target = "shared/res/${hostLibrary}";
+            }
+            # An app loads the host with the loader next to it, so the two always come from one build.
+            {
+              source = "${loader.packages.${system}.loader}/libtfloader.so";
+              target = "shared/res/libtfloader.so";
+            }
+            {
+              source = pkgs.writeText "build-id" buildId;
+              target = "shared/res/build-id";
+            }
+          ];
+        }
+        // { inherit buildId; };
+      atl = atlPackage { symbols = false; };
       wrap =
         app:
         import ./nix/tv/wrap.nix (
@@ -128,10 +137,9 @@
       };
       packages.${system} = {
         # The TPK is io.github.tizenforge.atl.tpk in the output, and buildId is the content of shared/res/build-id.
-        default = atl // {
-          inherit buildId;
-        };
-        inherit (atl) debug;
+        default = atl;
+        # It has the symbols of the release at the same commit, because the strip does not move the code.
+        inherit (atlPackage { symbols = true; }) debug;
         inherit (nix)
           framework
           profman

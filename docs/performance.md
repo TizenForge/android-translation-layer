@@ -125,6 +125,22 @@ On 2026-12-15 `shared/res` of the ATL package was 257.0 MB, with a TPK of 122.7 
 | no wolfSSL and no `libcrypto.so.3` | 2.5 MB and 5.5 MB less | 200.2 MB | 90.2 MB |
 | unused backend code removed | 14.6 MB to 12.8 MB | | |
 
+On 2026-12-24 the release package lost its symbols, its debug data and two copies of Roboto. One install of each build on the TV gave these values:
+
+| value | before | after |
+|---|---:|---:|
+| installed package | 218.1 MB | 176.0 MB |
+| size that `pkgcmd -g` reports | 430.3 MB | 346.1 MB |
+| TPK | 93.3 MB | 80.6 MB |
+| boot image | 50.3 MB | 25.3 MB |
+| odex file of Jellyfin from the TV | 7.6 MB | 5.5 MB |
+| odex file of SmartTube from the TV | 7.7 MB | 4.1 MB |
+
+- The start times and the memory of Jellyfin and SmartTube did not change.
+- Tizen counts `shared/res` twice, because `apps_rw/<package>/shared/res` is a link to it. The reported size of ATL is thus about two times the real size.
+- An update keeps the old package as `<package>.bck` until it ends. It needed about 640 to 665 MB of free space before the change, with the uploaded TPK.
+- A boot image with the filter `verify` has 2.4 MB, but the first app frame came 0.7 to 0.8 s later.
+
 - The stored dex files also took `boot.vdex` from 5.2 MB to 7 KB, and `boot-core-libart-hostdex.vdex` from 3.0 MB to 3 KB.
 - With the backend without unused code, SmartTube used 8056 KB instead of 9636 KB of file pages on 2026-12-20, and Jellyfin 8060 KB instead of 9648 KB. The apps share these pages, so the TV saves them once. One SmartTube session with each library showed 54 fps and 59 fps in its first two intervals.
 - The framework profile came before these changes. It took `framework.odex` from 35.6 MB to 5.0 MB, `shared/res` from 287.2 MB to 257.0 MB, and the TPK from 133 MB to 123 MB.

@@ -132,7 +132,7 @@ The screen saver is the screen saver of the TV. The TV has no setting that selec
 | package | content |
 |---|---|
 | `default` | the Tizen package `io.github.tizenforge.atl`: the host library, ART, the framework, the backend, the fonts and the compiled boot image in `shared/res`. The unsigned TPK is `io.github.tizenforge.atl.tpk` in the output, and the attribute `buildId` is the content of `shared/res/build-id` |
-| `debug` | the ATL package with a debug build of the host |
+| `debug` | the ATL package with a debug build of the host, and with the symbols of the native libraries and of the compiled Java code |
 | `art`, `framework`, `backend` | one part of the runtime |
 | `desktop` | the runtime for x86 and the parts of the desktop build |
 | `cts` | the APKs of the Android 12 CTS |
@@ -180,6 +180,8 @@ These parts of the build keep the ATL package small. [Package size and install t
 - `nix/tools/repack-apk.py` stores the dex files of `framework.jar` and the boot JARs aligned to 4 bytes, as the wrappers do. dex2oat then maps them and writes no copy into the vdex files.
 - TLS goes through the Conscrypt of Android 12 (`conscrypt` in the boot class path and `libjavacrypto.so`). `NativeAesCbc` of BouncyCastle also uses its BoringSSL for AES-CBC runs of four blocks or more. `libopenjdk.so` links `libcrypto.so.3` but uses none of its symbols, so the build removes that dependency. `dex2oat` takes its SHA1 from the static BoringSSL of Conscrypt, because the `libcrypto.so.3` of OpenSSL takes 5.5 MB. BouncyCastle stays, because it is the provider of the Java security algorithms.
 - The backend has each function and each constant in its own section, and `nix/runtime/backend.map` hides its C++ symbols, so the linker removes the code without a user. A function that another library finds by its name must be `extern "C"`.
+- The release package has no symbols and no debug data. `dex2oat` writes DWARF data by default, which takes about half of each oat file, so the build and the TV use `--no-generate-debug-info --strip`. `llvm-strip` removes the symbols of the native libraries and does not move the code. To decode a native crash of a release, use the libraries of `.#debug` at the same commit. `libatl_host.so` is different there, because it is a debug build.
+- The fonts have no `DroidSans.ttf` and no `DroidSans-Bold.ttf`. Android has links to Roboto with these names, but a TPK stores each link as a full copy. The backend maps the two paths in `/system/fonts` to `Roboto-Regular.ttf`.
 - The desktop puts `framework.jar` in the boot class path with `-Xbootclasspath/a`, as Android does. The TV has it only in `java.class.path`, because ART uses no odex file for a JAR behind the boot image.
 - The build compiles `framework.odex` with `speed-profile` and `nix/runtime/framework-profile.txt`, as Android does for its boot image. The profile merges the framework profiles of SmartTube and Jellyfin from `run.sh profile` and `devtools/framework-profile.sh`. It has 2536 classes and 10740 lines.
 

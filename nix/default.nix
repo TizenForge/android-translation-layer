@@ -62,8 +62,8 @@ let
     licenses = call ./runtime/licenses.nix { };
     desktop = call ./desktop/desktop.nix { };
     profman = call ./runtime/profman.nix { };
-    aot = { artRoot }: call ./runtime/aot.nix { inherit artRoot; };
-    runtime = { data }: call ./runtime/runtime.nix { inherit data; };
+    aot = { artRoot, symbols ? false }: call ./runtime/aot.nix { inherit artRoot symbols; };
+    runtime = { data, symbols ? false }: call ./runtime/runtime.nix { inherit data symbols; };
     emulator = call ./tv/tv-emulator.nix { };
     emulatorFor = api: call ./tv/tv-emulator.nix { inherit api; };
   };

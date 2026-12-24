@@ -48,8 +48,6 @@ host.runCommand "android-fonts" { nativeBuildInputs = [ host.python3 ]; } ''
   cp ${aosp.noto-fonts}/emoji-compat/font/NotoColorEmojiFlags.ttf $out/
   for repo in ${aosp.carrois-gothic-sc} ${aosp.coming-soon} ${aosp.cutive-mono} ${aosp.dancing-script}; do cp $repo/*.ttf $out/; done
   cp ${aosp.base}/data/fonts/{AndroidClock.ttf,DroidSansMono.ttf,fonts.xml} $out/
-  ln -s Roboto-Regular.ttf $out/DroidSans.ttf
-  ln -s Roboto-Regular.ttf $out/DroidSans-Bold.ttf
   ${
     if tvFonts then
       "chmod u+w $out/fonts.xml && python3 -I ${../tools/tv-fonts.py} $out/fonts.xml ${host.writeText "device-fonts.json" (builtins.toJSON deviceFonts)} | (cd $out && xargs rm -f)"

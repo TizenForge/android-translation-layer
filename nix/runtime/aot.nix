@@ -7,10 +7,12 @@
 # "deviceOptions" are the options of dex2oat for an APK on the TV, where the host compiles with the profile of the user.
 # "stamp" names the boot image and the framework JAR that the odex files of an app need. The ATL package and the
 # session of a wrapper carry it, and the host ignores the odex files of a wrapper with another stamp.
+# "symbols" keeps the ELF symbols and the debug data, which take about half of each oat file. ART does not read them.
 {
   host,
   tv,
   artRoot,
+  symbols,
   ...
 }:
 let
@@ -44,7 +46,11 @@ let
     "--instruction-set=arm"
     "--instruction-set-features=${features}"
   ];
-  dex2oat = "${host.qemu-user}/bin/qemu-arm ${art}/bin/dex2oat ${toString target} -j$NIX_BUILD_CORES";
+  debugOptions = lib.optionals (!symbols) [
+    "--no-generate-debug-info"
+    "--strip"
+  ];
+  dex2oat = "${host.qemu-user}/bin/qemu-arm ${art}/bin/dex2oat ${toString (target ++ debugOptions)} -j$NIX_BUILD_CORES";
   boot = host.runCommand "atltv-boot-image" { } ''
     mkdir -p $out/arm
     ${dex2oat} --runtime-arg -Xms64m --runtime-arg -Xmx1g \
@@ -65,6 +71,7 @@ in
   deviceOptions =
     parent:
     target
+    ++ debugOptions
     ++ [
       "-j4"
       "--runtime-arg"

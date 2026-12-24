@@ -91,7 +91,10 @@ static bool override_system_path(char **path)
 {
 	static const char fonts[] = "/system/fonts/";
 	std::string real;
-	if (!strncmp(*path, fonts, sizeof(fonts) - 1))
+	// Android has links to Roboto with these names, but a TPK stores each link as a full copy.
+	if (!strcmp(*path, "/system/fonts/DroidSans.ttf") || !strcmp(*path, "/system/fonts/DroidSans-Bold.ttf"))
+		real = font_dir + "Roboto-Regular.ttf";
+	else if (!strncmp(*path, fonts, sizeof(fonts) - 1))
 		real = font_dir + (*path + sizeof(fonts) - 1);
 	else if (!strcmp(*path, "/system/etc/fonts.xml"))
 		real = font_dir + "fonts.xml";

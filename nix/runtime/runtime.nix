@@ -1,4 +1,5 @@
 # ART, ATL and the backend for the folder "data" on the TV, with the files of dex2oat.
+# "symbols" keeps the symbols of the native libraries and of the compiled Java code.
 {
   host,
   tv,
@@ -9,6 +10,7 @@
   profman,
   certs,
   data,
+  symbols,
   flake,
   aosp,
   ...
@@ -17,7 +19,10 @@ let
   art = tv.art-standalone;
   atl = "${framework}/lib/java/dex/android_translation_layer";
   fonts = tvFonts;
-  aot' = aot { artRoot = "${data}/art"; };
+  aot' = aot {
+    artRoot = "${data}/art";
+    inherit symbols;
+  };
   frameworkLocation = "${data}/atl/framework.jar";
   # framework-profile.txt comes from devtools/framework-profile.sh. A text profile, unlike a binary one, stays valid
   # after a change of framework.jar.
@@ -130,5 +135,8 @@ host.runCommand "android-runtime"
     fi
   done
   install -Dm644 ${./bionic-tv.cfg} $out_atl/share/bionic_translation/cfg.d/atltv-tv.cfg
+  ${host.lib.optionalString (!symbols) ''
+    find $out -type f \( -name "*.so" -o -name "*.so.*" -o -name dex2oat \) -exec ${host.llvm}/bin/llvm-strip --strip-unneeded {} +
+  ''}
   ${flake.inputs.loader.lib.glibcCheck}/bin/tv-glibc-check ${tv.glibc.version} $out
 ''
