@@ -1,4 +1,6 @@
-"""Writes an APK or JAR without native libraries, with the dex files and resources.arsc stored and aligned to 4 bytes.
+"""Writes an APK or JAR without native libraries, with the dex files and resources.arsc stored.
+
+All stored files are aligned to 4 bytes, as zipalign does.
 
 Usage: repack-apk.py <input apk> <output apk>
 
@@ -24,10 +26,11 @@ def main(source, target):
             entry.create_system = info.create_system
             if STORED.fullmatch(info.filename):
                 entry.compress_type = zipfile.ZIP_STORED
-                start = out.fp.tell() + 30 + len(info.filename.encode())
-                entry.extra = b"\0" * (-start % ALIGN)
             else:
                 entry.compress_type = info.compress_type
+            if entry.compress_type == zipfile.ZIP_STORED:
+                start = out.fp.tell() + 30 + len(info.filename.encode())
+                entry.extra = b"\0" * (-start % ALIGN)
             out.writestr(entry, src.read(info))
 
 

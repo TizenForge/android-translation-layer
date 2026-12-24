@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797996241,
-        "narHash": "sha256-51TvivhzumBR4mCpgtCNH4jEG2b6NSmFhwy4yEocG1I=",
+        "lastModified": 1798095664,
+        "narHash": "sha256-/pZ+1DrW1cQ+vtp2aV9HH2TjpwaPfPTeMG6eTmXn8B0=",
         "ref": "refs/heads/main",
-        "rev": "13d4c8fe3f8892f9dbd7fb4d14b74e703c02147c",
-        "revCount": 5,
+        "rev": "7b759ddbc5af0f5d776b41bf137b2533c3fe7ffd",
+        "revCount": 6,
         "type": "git",
         "url": "https://github.com/TizenForge/apk-wrapper.git"
       },
