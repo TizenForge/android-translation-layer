@@ -309,6 +309,8 @@ These libraries and functions are absent from the public packages of 4.0, 5.0 an
 | `aul_set_auto_restart`, `aul_unset_auto_restart` | the host cannot use the automatic restart of the TV |
 | `aul_get_default_app` | the host cannot read the Home app |
 
+The firmware of a TV with Tizen 5.0 has `libdns_sd.so` and `libtv-resource-information.so.1`. The mDNS daemon does not run there until net-config starts it, so the host asks net-config for it when the first request fails.
+
 ### Code from files
 
 UEP of Tizen 4 and 5 refuses an executable mapping of an unsigned file and permits executable anonymous memory. The loader, the bionic linker and ART first map the code from the file. If the TV refuses this, they copy the code into anonymous memory. The JIT then uses one anonymous view of its code cache instead of a shared `memfd`. A copy is private to each app. The code of the boot image alone takes about 18 MB in each app.

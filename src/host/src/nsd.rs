@@ -5,6 +5,9 @@ use std::collections::VecDeque;
 use std::ffi::{CStr, c_char, c_int, c_uchar, c_void};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::OnceLock;
+use std::time::{Duration, Instant};
+
+use tizenforge_system::bus::{Argument, Bus, Service};
 
 use crate::backend::log;
 
@@ -65,6 +68,49 @@ fn dns_sd() -> Option<&'static DnsSd> {
         .as_ref()
 }
 
+// kDNSServiceErr_ServiceNotRunning. libdns_sd gives it after three seconds of its own attempts.
+const NOT_RUNNING: Error = -65563;
+const DAEMON_WAIT: Duration = Duration::from_secs(3);
+const DAEMON_RETRY: Duration = Duration::from_millis(200);
+
+/// Tizen 5.0 starts the mDNS daemon only on this request, as `dnssd_initialize` sends it.
+fn launch_daemon() -> bool {
+    // netconfig stops the daemon when this connection leaves the bus, so the process keeps it.
+    static BUS: OnceLock<Bus> = OnceLock::new();
+    const NETCONFIG: Service = Service { name: c"net.netconfig", path: c"/net/netconfig/network", interface: c"net.netconfig.network" };
+    let launched = (|| {
+        let bus = match BUS.get() {
+            Some(bus) => bus,
+            None => {
+                let bus = Bus::system()?;
+                BUS.get_or_init(|| bus)
+            }
+        };
+        NETCONFIG.call(c"LaunchMdns", &[Argument::Text(bus.unique_name()?)])
+    })();
+    match &launched {
+        Ok(_) => log!("nsd: netconfig started the mDNS daemon"),
+        Err(e) => log!("nsd: no mDNS daemon: {e}"),
+    }
+    launched.is_ok()
+}
+
+/// Starts the daemon when `call` does not find it, and calls again for a short time.
+fn with_daemon(mut call: impl FnMut() -> Error, launch: impl FnOnce() -> bool) -> Error {
+    let status = call();
+    if status != NOT_RUNNING || !launch() {
+        return status;
+    }
+    let start = Instant::now();
+    loop {
+        let status = call();
+        if status != NOT_RUNNING || start.elapsed() >= DAEMON_WAIT {
+            return status;
+        }
+        std::thread::sleep(DAEMON_RETRY);
+    }
+}
+
 /// An operation with its replies. Each reply is an event: its kind and its fields, each with a NUL after it.
 pub struct Operation {
     api: &'static DnsSd,
@@ -88,10 +134,10 @@ impl Operation {
         self.push(&[b"error", code.to_string().as_bytes()]);
     }
 
-    fn start(mut self: Box<Operation>, call: impl FnOnce(&DnsSd, *mut Ref, *mut c_void) -> Error) -> *mut Operation {
+    fn start(mut self: Box<Operation>, call: impl Fn(&DnsSd, *mut Ref, *mut c_void) -> Error) -> *mut Operation {
         let context = (&mut *self as *mut Operation).cast();
         let mut service = std::ptr::null_mut();
-        let status = call(self.api, &mut service, context);
+        let status = with_daemon(|| call(self.api, &mut service, context), launch_daemon);
         if status != 0 {
             log!("nsd: start: {status}");
             return std::ptr::null_mut();
@@ -348,5 +394,37 @@ mod tests {
     #[test]
     fn an_event_has_a_nul_after_each_field() {
         assert_eq!(event(&[b"found", b"Office", b"_http._tcp.", b"local."]), b"found\0Office\0_http._tcp.\0local.\0");
+    }
+
+    /// Gives the status, and the numbers of the calls and of the starts. The daemon answers from the call `ready` on.
+    fn discover(ready: u32, launched: bool, failure: Error) -> (Error, u32, u32) {
+        let (mut calls, mut starts) = (0, 0);
+        let status = with_daemon(
+            || {
+                calls += 1;
+                if calls >= ready { 0 } else { failure }
+            },
+            || {
+                starts += 1;
+                launched
+            },
+        );
+        (status, calls, starts)
+    }
+
+    #[test]
+    fn a_missing_daemon_starts_once() {
+        assert_eq!(discover(3, true, NOT_RUNNING), (0, 3, 1));
+    }
+
+    #[test]
+    fn a_running_daemon_gets_no_start() {
+        assert_eq!(discover(1, true, NOT_RUNNING), (0, 1, 0));
+        assert_eq!(discover(2, true, -65540), (-65540, 1, 0));
+    }
+
+    #[test]
+    fn a_refused_start_gives_the_first_error() {
+        assert_eq!(discover(2, false, NOT_RUNNING), (NOT_RUNNING, 1, 1));
     }
 }
