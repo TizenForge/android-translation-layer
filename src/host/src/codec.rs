@@ -1,9 +1,8 @@
 //! The C API of android.media.MediaCodec. The JNI code of the backend reads the Java buffers and calls these functions.
 
 use std::ffi::{CStr, c_char};
-use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::{Arc, OnceLock};
 
 use tizenforge_media::{EsStream, MasteringDisplay, VideoColor};
 use tizenforge_system_drm::{Subsample, code};
@@ -11,6 +10,7 @@ use tizenforge_system_drm::{Subsample, code};
 use crate::drm::{self, Crypto};
 use crate::format::Format;
 use crate::player::{self, Output, Player};
+use crate::software;
 
 pub struct Codec {
     format: Format,
@@ -152,14 +152,11 @@ unsafe extern "C" fn atltv_codec_set_hdr10_plus(codec: *const Codec, data: *cons
     unsafe { &*codec }.player.lock().set_hdr10_plus(unsafe { bytes(data, size) });
 }
 
-/// Gives true when the TV has the decoder of a format that its player does not have.
+/// Gives true when the TV or ATL has a decoder on the CPU for a format that the player does not have.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_software_codec(name: *const c_char) -> bool {
     let codec = unsafe { CStr::from_ptr(name) }.to_str().ok().and_then(Format::of_name).and_then(Format::software);
-    // Each app reads the codec list, so this only looks for the file. The library has 10 MB, and the first decoder loads it.
-    static FOUND: OnceLock<bool> = OnceLock::new();
-    codec.is_some()
-        && *FOUND.get_or_init(|| ["/usr/lib", "/usr/lib64"].iter().any(|dir| Path::new(dir).join("libavcodec_common.so.55").exists()))
+    codec.is_some_and(software::has)
 }
 
 #[unsafe(no_mangle)]

@@ -182,8 +182,11 @@ typedef struct {
 	int32_t height;
 } atltv_codec_output;
 
-/* Gives true when libesplusplayer.so loads. The first call takes about 130 ms on the TV. */
+/* Gives true when the TV has a player that ATL can use. The first call takes about 130 ms on the TV. */
 bool atltv_media_tv_player(void);
+
+/* Gives false on a TV without a player that ATL can use. The desktop build has the fake player. */
+bool atltv_media_codecs(void);
 
 /* Gives true while a player shows video on the display. */
 bool atltv_media_active(void);
@@ -201,7 +204,7 @@ void atltv_codec_set_video_format(atltv_codec *codec, int width, int height, flo
 void atltv_codec_set_video_color(atltv_codec *codec, int standard, int transfer, int range, const uint8_t *info, size_t size);
 /* The HDR10+ data of the next frame, as PARAMETER_KEY_HDR10_PLUS_INFO of MediaCodec gives it. */
 void atltv_codec_set_hdr10_plus(atltv_codec *codec, const uint8_t *data, size_t size);
-/* Gives true for a codec name that the player does not have and that the TV decodes on its CPU. */
+/* Gives true for a codec name that the player does not have and that the TV or ATL decodes on the CPU. */
 bool atltv_software_codec(const char *name);
 void atltv_codec_configure_audio(atltv_codec *codec, const uint8_t *csd, size_t size, int sample_rate, int channels);
 void atltv_codec_configure_video(atltv_codec *codec, const uint8_t *config, size_t size);

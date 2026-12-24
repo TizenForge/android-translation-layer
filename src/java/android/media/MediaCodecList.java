@@ -1,5 +1,8 @@
 package android.media;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 public class MediaCodecList {
@@ -10,8 +13,9 @@ public class MediaCodecList {
 
 	static native String[] native_getCodecLimits(String name);
 	static native int native_getHdrSupport();
-	private static native boolean native_hasSoftwareCodecs();
+	private static native boolean native_hasSoftwareCodec(String name);
 	private static native boolean native_hasAv1();
+	private static native boolean native_hasPlayer();
 
 	// The formats that the player of the TV does not have, and that ATL decodes on the CPU.
 	private static final String[][] SOFTWARE = {
@@ -23,8 +27,12 @@ public class MediaCodecList {
 		{"vorbis", "audio/vorbis"},
 	};
 
+	private static final class Software {
+		static final String[][] FOUND = Arrays.stream(SOFTWARE).filter(codec -> native_hasSoftwareCodec(codec[0])).toArray(String[][]::new);
+	}
+
 	private static String[][] software() {
-		return native_hasSoftwareCodecs() ? SOFTWARE : new String[0][];
+		return Software.FOUND;
 	}
 
 	static boolean isSoftware(String name) {
@@ -42,9 +50,6 @@ public class MediaCodecList {
 	}
 
 	private static final UUID WIDEVINE = new UUID(0xedef8ba979d64aceL, 0xa3c827dcd51d21edL);
-	private static final int CLEAR_CODECS = 9;
-	private static final int AV1 = 6;
-
 	private static boolean sSecure;
 
 	private static synchronized boolean hasSecureDecoders() {
@@ -54,44 +59,45 @@ public class MediaCodecList {
 		return sSecure;
 	}
 
+	private static final String[][] CODECS = {
+		{"aac", "audio/mp4a-latm"},
+		{"h264", "video/avc"},
+		{"hevc", "video/hevc"},
+		{"ac3", "audio/ac3"},
+		{"eac3", "audio/eac3"},
+		{"vp9", "video/x-vnd.on2.vp9"},
+		{"av1", "video/av01"},
+		{"opus", "audio/opus"},
+		{"mp3", "audio/mpeg"},
+	};
+	private static final String[][] SECURE = {
+		{"h264" + MediaCodecInfo.SECURE_SUFFIX, "video/avc"},
+		{"hevc" + MediaCodecInfo.SECURE_SUFFIX, "video/hevc"},
+	};
+
+	private static List<String[]> codecs() {
+		List<String[]> codecs = new ArrayList<>();
+		// The software decoders also give their sound to the player.
+		if (!native_hasPlayer())
+			return codecs;
+		for (String[] codec : CODECS)
+			if (!codec[0].equals("av1") || native_hasAv1())
+				codecs.add(codec);
+		codecs.addAll(Arrays.asList(software()));
+		if (hasSecureDecoders())
+			codecs.addAll(Arrays.asList(SECURE));
+		return codecs;
+	}
+
 	public static int getCodecCount() {
-		return CLEAR_CODECS + software().length + (hasSecureDecoders() ? 2 : 0) - (native_hasAv1() ? 0 : 1);
+		return codecs().size();
 	}
 
 	public static MediaCodecInfo getCodecInfoAt(int index) {
-		// Without an AV1 decoder, the codecs after it move up by one number.
-		if (index >= AV1 && !native_hasAv1())
-			index++;
-		String[][] software = software();
-		if (index >= CLEAR_CODECS && index < CLEAR_CODECS + software.length)
-			return new MediaCodecInfo(software[index - CLEAR_CODECS][0], software[index - CLEAR_CODECS][1]);
-		// The numbers of the secure codecs follow the ones of the software codecs.
-		switch (index < CLEAR_CODECS ? index : index - software.length) {
-			case 0:
-				return new MediaCodecInfo("aac", "audio/mp4a-latm");
-			case 1:
-				return new MediaCodecInfo("h264", "video/avc");
-			case 2:
-				return new MediaCodecInfo("hevc", "video/hevc");
-			case 3:
-				return new MediaCodecInfo("ac3", "audio/ac3");
-			case 4:
-				return new MediaCodecInfo("eac3", "audio/eac3");
-			case 5:
-				return new MediaCodecInfo("vp9", "video/x-vnd.on2.vp9");
-			case AV1:
-				return new MediaCodecInfo("av1", "video/av01");
-			case 7:
-				return new MediaCodecInfo("opus", "audio/opus");
-			case 8:
-				return new MediaCodecInfo("mp3", "audio/mpeg");
-			case CLEAR_CODECS:
-				return new MediaCodecInfo("h264" + MediaCodecInfo.SECURE_SUFFIX, "video/avc");
-			case CLEAR_CODECS + 1:
-				return new MediaCodecInfo("hevc" + MediaCodecInfo.SECURE_SUFFIX, "video/hevc");
-			default:
-				return null;
-		}
+		List<String[]> codecs = codecs();
+		if (index < 0 || index >= codecs.size())
+			return null;
+		return new MediaCodecInfo(codecs.get(index)[0], codecs.get(index)[1]);
 	}
 
 	public MediaCodecInfo[] getCodecInfos() {

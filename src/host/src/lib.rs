@@ -31,6 +31,7 @@ mod packets;
 mod player;
 mod power;
 mod restart;
+mod software;
 mod sound_pool;
 mod speech;
 mod system;

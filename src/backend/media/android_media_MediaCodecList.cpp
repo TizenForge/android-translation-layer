@@ -82,7 +82,15 @@ EXPORT jobjectArray Java_android_media_MediaCodecList_native_1getCodecLimits(JNI
 	return out;
 }
 
-EXPORT jboolean Java_android_media_MediaCodecList_native_1hasSoftwareCodecs(JNIEnv *, jclass) { return atltv_software_codec("dts"); }
+EXPORT jboolean Java_android_media_MediaCodecList_native_1hasSoftwareCodec(JNIEnv *env, jclass, jstring name)
+{
+	const char *chars = env->GetStringUTFChars(name, nullptr);
+	bool found = atltv_software_codec(chars);
+	env->ReleaseStringUTFChars(name, chars);
+	return found;
+}
+
+EXPORT jboolean Java_android_media_MediaCodecList_native_1hasPlayer(JNIEnv *, jclass) { return atltv_media_codecs(); }
 
 EXPORT jboolean Java_android_media_MediaCodecList_native_1hasAv1(JNIEnv *, jclass) { return atltv_av1_decoder(); }
 

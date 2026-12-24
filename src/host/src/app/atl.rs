@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicUsize, Ordering}
 use std::time::{Duration, Instant};
 use tizenforge_app::{Application, Event};
 use tizenforge_gamepad::GamepadsEvent;
-use tizenforge_media::MediaEvent;
+use tizenforge_media::{AudioDecoder, MediaEvent};
 use tizenforge_packages::PackagesEvent;
 use tizenforge_speech::SpeechEvent;
 use tizenforge_system::{SystemEvent, SystemSettingsKey};
@@ -272,6 +272,7 @@ pub fn run(app: &Application, data_dir: &str, resource_dir: &str, session: &Valu
         options.push(cstring("-Datltv.mute=true"));
     }
     loader::add_search_dir(&lib_dir);
+    AudioDecoder::set_app_library("libatl_ffmpeg.so");
     frames::configure(data_dir, &items(&session["dump"]).iter().filter_map(Value::as_f64).map(|n| n as u32).collect::<Vec<_>>());
 
     let replay = replay_list(session);
