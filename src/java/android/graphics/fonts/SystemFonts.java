@@ -18,6 +18,7 @@ package android.graphics.fonts;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.atl.AtlDeviceFonts;
 import android.graphics.FontListParser;
 import android.graphics.Typeface;
 import android.text.FontConfig;
@@ -240,24 +241,9 @@ public final class SystemFonts {
     }
 
     private static class PreinstalledFonts {
+        // fonts.xml also names the fonts of the TV, for the scripts that the runtime has no font for.
         static final FontConfig CONFIG = getSystemFontConfigInternal(FONTS_XML, SYSTEM_FONTS,
-                OEM_XML, OEM_FONT_DIR, deviceFonts(), 0, 0);
-    }
-
-    // fonts.xml also names the fonts of the TV, for the scripts that the runtime has no font for.
-    private static Map<String, File> deviceFonts() {
-        Map<String, File> fonts = new ArrayMap<>();
-        File[] files = new File(DEVICE_FONTS).listFiles();
-        if (files != null) {
-            for (File file : files) {
-                String name = file.getName();
-                int dot = name.lastIndexOf('.');
-                if (dot > 0 && !new File(SYSTEM_FONTS + name).exists()) {
-                    fonts.put(name.substring(0, dot), file);
-                }
-            }
-        }
-        return fonts;
+                OEM_XML, OEM_FONT_DIR, new AtlDeviceFonts(new File(DEVICE_FONTS), new File(SYSTEM_FONTS)), 0, 0);
     }
 
     /* package */ static @NonNull FontConfig getSystemFontConfigInternal(

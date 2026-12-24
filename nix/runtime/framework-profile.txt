@@ -824,6 +824,9 @@ HSPLandroid/app/WindowConfiguration;->updateFrom(Landroid/app/WindowConfiguratio
 HSPLandroid/app/job/JobScheduler;-><init>(Landroid/content/Context;)V
 HSPLandroid/app/job/JobScheduler;-><init>(Landroid/content/Context;Ljava/lang/String;)V
 HSPLandroid/app/job/JobScheduler;->getAllPendingJobs()Ljava/util/List;
+HSPLandroid/atl/AtlDeviceFonts;-><init>(Ljava/io/File;Ljava/io/File;)V
+HSPLandroid/atl/AtlDeviceFonts;->get(Ljava/lang/Object;)Ljava/io/File;
+HSPLandroid/atl/AtlDeviceFonts;->get(Ljava/lang/Object;)Ljava/lang/Object;
 HSPLandroid/atl/AtlDownloadsContentProvider;-><init>()V
 HSPLandroid/atl/AtlExternalStorageProvider;-><init>()V
 HSPLandroid/atl/AtlFontLoader$1;-><init>(Ljava/lang/String;)V
@@ -2767,7 +2770,6 @@ HSPLandroid/graphics/fonts/SystemFonts;->buildSystemFallback(Landroid/text/FontC
 HSPLandroid/graphics/fonts/SystemFonts;->buildSystemFallback(Landroid/text/FontConfig;Landroid/util/ArrayMap;)Ljava/util/Map;
 HSPLandroid/graphics/fonts/SystemFonts;->buildSystemTypefaces(Landroid/text/FontConfig;Ljava/util/Map;)Ljava/util/Map;
 HSPLandroid/graphics/fonts/SystemFonts;->createFontFamily(Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/util/Map;)Landroid/graphics/fonts/FontFamily;
-HSPLandroid/graphics/fonts/SystemFonts;->deviceFonts()Ljava/util/Map;
 HSPLandroid/graphics/fonts/SystemFonts;->getSystemFontConfigInternal(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;JI)Landroid/text/FontConfig;
 HSPLandroid/graphics/fonts/SystemFonts;->getSystemPreinstalledFontConfig()Landroid/text/FontConfig;
 HSPLandroid/graphics/fonts/SystemFonts;->mmap(Ljava/lang/String;)Ljava/nio/ByteBuffer;
@@ -6340,6 +6342,7 @@ Landroid/app/job/JobServiceEngine;
 Landroid/app/job/JobWorkItem;
 Landroid/app/usage/UsageStatsManager;
 Landroid/appwidget/AppWidgetManager;
+Landroid/atl/AtlDeviceFonts;
 Landroid/atl/AtlDocumentPicker;
 Landroid/atl/AtlDownloadsContentProvider;
 Landroid/atl/AtlExternalStorageProvider$Root;

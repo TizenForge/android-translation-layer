@@ -106,6 +106,12 @@ in
         grep -q 'desktop: DestroyJavaVM returned 0 after' $out
         ! grep -q 'over the limit' $out
       '';
+  # The names of the fonts in fonts.xml against the files in /usr/share/fonts of Tizen 5.0 and Tizen 7.
+  device-fonts = pkgs.runCommand "device-fonts" { nativeBuildInputs = [ pkgs.jdk17_headless ]; } ''
+    cp ${../src/java/android/atl/AtlDeviceFonts.java} AtlDeviceFonts.java
+    javac -d classes AtlDeviceFonts.java ${./device-fonts}/DeviceFontsTest.java
+    java -cp classes DeviceFontsTest ${nix.tvFonts}/fonts.xml ${./device-fonts}/tizen-5.txt ${./device-fonts}/tizen-7.txt | tee $out
+  '';
   aosp-list = pkgs.runCommand "aosp-list" { } ''
     ${pkgs.python3}/bin/python3 -I ${../devtools/aosp-list.py} ${nix.aosp.base} ${../src} | tee $out
   '';
