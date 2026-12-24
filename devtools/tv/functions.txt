@@ -12,6 +12,7 @@ X509_CRL_get_lastUpdate	none, only a text in the static BoringSSL of libjavacryp
 X509_CRL_get_nextUpdate	none, only a text in the static BoringSSL of libjavacrypto.so
 X509_CRL_get_version	none, only a text in the static BoringSSL of libjavacrypto.so
 X509_get_version	none, only a text in the static BoringSSL of libjavacrypto.so
+app_operation_get_current_app	none, the host reads the Home app from vconf
 aul_get_default_app	none, the host asks app_operation_get_current_app and vconf
 aul_set_auto_restart	none, the host starts the app again with an alarm
 aul_unset_auto_restart	none, the host starts the app again with an alarm
@@ -77,8 +78,10 @@ getrandom	none, the Rust standard library has another way
 libavcodec.so.58	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
 libavformat.so.58	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
 libavutil.so.56	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
+libcapi-appfw-app-operation-tv.so.0	none, the host reads the Home app from vconf
 libcapi-media-sound-pool.so.0	no sound from SoundPool
 libesplusplayer.so	none, the host uses the public media player
+libsec-video-capture.so.0	no picture of the video
 memfd_create	none, libcore uses the system call
 posix_spawn_file_actions_addchdir_np	none, the Rust standard library has another way
 pthread_mutex_clocklock	none, only a text for the errors of libpthread_bio.so.0
@@ -91,6 +94,7 @@ ri_vdec_get_codec_next	none, the codec list comes from ri_get_video_category_id
 ri_vdec_get_id	none, the codec list comes from ri_get_video_category_id
 ri_vdec_list_get_first	none, the codec list comes from ri_get_video_category_id
 ri_vdec_list_get_next	none, the codec list comes from ri_get_video_category_id
+secvideo_api_capture_video_main	no picture of the video
 sound_pool_activate	no sound from SoundPool
 sound_pool_create	no sound from SoundPool
 sound_pool_destroy	no sound from SoundPool

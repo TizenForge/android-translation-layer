@@ -78,6 +78,55 @@ devtools/tv/functions.py io.github.tizenforge.atl.tpk /path/to/tizen-7 /path/to/
 
 `functions.txt` has each known absent name with its effect. A new absent name gives the exit status 1. Add another way to ATL, or add the name to the file with its effect. The tool compares names, not signatures or behaviour. The firmware is not public, so `tests/run` does not run the tool.
 
+### Firmware of another TV
+
+`tests/firmware/run` starts ART on the libraries of an unpacked firmware in qemu. It needs a build of ATL and the root of the firmware. The loader starts ART, runs Java code of ICU and of the security provider, and loads the native code of ATL:
+
+```sh
+tests/firmware/run "$(nix build .#default --no-link --print-out-paths)" /path/to/rootfs
+```
+
+`tests/firmware/run` of the platform repository calls the functions of the same firmware that give the codecs, the Home app and other values. On 2026-12-25, both passed with the firmware of ten TVs, see the table in [Tizen versions](architecture.md#tizen-versions). qemu has no decoder, no compositor, no UEP and no TV services, so a pass proves only that the libraries fit.
+
+### Emulators of old versions
+
+These emulators were tried on 2026-12-24. None of them runs the ARM build of ATL with a picture, so they are only a reference for single functions.
+
+| emulator | result |
+| --- | --- |
+| Tizen Studio images: TV profile 4.0 (x86_0.0.126), mobile profile 5.0 (0.0.131), 5.5 (0.0.172) and 6.0 (0.0.187) | they start with the QEMU of Tizen Studio. A .NET package installs and starts. The public player plays pushed H.264 for 8 s in each one, and the web engine shows a page. They have no `libesplusplayer.so`, no `player_set_display_webapp`, no TV functions and no UEP. They are x86 and run no ARM code |
+| ARM images of the Tizen project: 4.0, 5.0 and 6.0 for the Raspberry Pi, 5.5 for the ODROID | the libraries load in the user mode of QEMU. 5.5 starts slowly in a full QEMU, up to a console without a compositor |
+| Samsung TV images 4.0.1, 5.0.1, 5.5.0 and 6.0 | not tried. The download needs the acceptance of terms, which only the owner can give |
+
+The images of the first two rows come from `https://download.tizen.org`. The archive of the TV extension at `https://developer.samsung.com/smarttv/develop/tools/tv-extension/archive.html` has the images of the last row.
+
+### Test an older TV
+
+These steps are for a person with a TV with Tizen 4.0 to 6.0 or 6.5. They need no root. ATL did not run on such a TV yet, so each result helps. The PC needs [tizenforge](https://github.com/TizenForge/tizenforge#getting-started), and it must be in the same network as the TV.
+
+1. Turn on [Developer Mode](https://github.com/TizenForge/tizenforge/blob/main/docs/setup.md#before-you-start) with the address of the PC, and restart the TV.
+2. Run `tizenforge check` and save the text. It shows the Tizen version, and it shows if the TV starts a program of TizenForge.
+3. Plug a USB drive into the TV. Make the folder `tizenforge-logs` in the top folder of the drive on the PC first.
+4. Install the test build with `tizenforge install io.github.tizenforge.atl.tpk`. If the TV refuses the certificate, make your own certificate for this TV in the Certificate Manager of Tizen Studio, put its files in a folder, and set [`TV_SIGN_DIR`](https://github.com/TizenForge/tizenforge/blob/main/docs/run.md#certificates).
+5. Install an app with `tizenforge install app.apk`. Use a wrapper from the same day as the test build. The first app can be NewPipe or SmartTube.
+6. Start the app from the app list of the TV. Wait 60 s, also when the screen stays black.
+7. Play a video in H.264 and then a video in HEVC or VP9. Check the picture and the sound. Pause, seek, and change the sound track.
+8. Press Home, start the app again, and check that the video continues.
+9. Turn off the app, plug the USB drive into the PC, and read `tizenforge-logs/<package>.log`.
+10. Report the output of `tizenforge check`, the log and the result of each step. The log can have URLs and names of the network, so read it before you publish it.
+
+The log and the check answer these questions:
+
+| text | question |
+| --- | --- |
+| `app_main: Tizen <version>`, with the model, the memory and the free space | is the TV one of the unknown versions? |
+| `media: the player is ...` | does the TV use ESPlayer or the public media player? |
+| `media: the software decoders of ...` | does the private FFmpeg load? |
+| `code copied` or `code mapped` in `tizenforge check` | does UEP refuse the files of an app? |
+| no `<package>.log` on the drive | the loader did not start. Report the output of `tizenforge check` |
+
+[Tizen before 6.5](limits.md#tizen-before-65) has the list of all points that only such a run can prove.
+
 ## Runs on the TV
 
 No test of `tests/run` needs the TV. The tools in `devtools/tv` start an app on the TV to find a fault that the desktop build does not show. They need [tizenforge](https://github.com/TizenForge/tizenforge). `run.sh` takes `tizenforge` from `PATH`. When `PATH` has no `tizenforge`, it builds the field `tizenforge` of the [site](#site). The tizenforge must have the command `tizenforge log`.
@@ -122,7 +171,7 @@ To see the log while `run.sh` runs, run `tizenforge log <package ID> --follow` i
 | `apk <apk> <session.json> <out dir> [files]` | runs an APK. It builds the ATL package and the wrapper of the APK, installs each when it changed, pushes the session and the files to the data folder of the wrapper, starts the app and waits for its end. The run replaces a wrapper of the same name that the site installed, and it leaves the app data of the wrapper |
 | `profile <app> <out dir> <profile dir>` | runs the debug wrapper of an app with its session and the profile options of ART, checks that the profile matches the APK and copies it to `<profile dir>/<app>.prof`. The profile of `framework.jar` stays in `<out dir>/framework.prof` |
 | `junit <module> <out dir> [seconds]` | runs a JUnit module of `tests/junit` and compares the result with the emulator, see [JUnit modules on the TV](#junit-modules-on-the-tv) |
-| `probe <out dir> [files]` | plays short clips on the TV, see [Probe of the player](#probe-of-the-player) |
+| `probe <out dir> [files]` | plays short clips on the TV, see [Probe of the player](#probe-of-the-player). `PLAYER=public` plays them with the public player |
 | `times <out dir>` | prints the start times of a run. `app` and `apk` print them at the end |
 | `emu <session.json> <apk or -> <out dir>` | drives the steps of a session in the Android TV emulator and saves a screen for each step with a capture name. `-` keeps the installed app |
 | `compare <session.json> <tv dir> <emu dir> <out dir>` | puts the captures of a TV run and of `emu` side by side and prints the difference of each pair. `sessions/smarttube-compare.json` has capture names. Run it with `SESSION=` on the TV and with `emu` |
@@ -259,6 +308,24 @@ Do only the rows of the area that changed.
 - `display.pal_mode` is 50, and `display.pal_video` gives 100 outputs.
 - The log has `media: video colors` and no `media: no ... decoder`.
 - `dmesg` on the TV shows `__dp_crtc_set_output_res framerate:5000` during the clip with 25 frames each second.
+
+### Results of the public player
+
+`PLAYER=public devtools/tv/run.sh probe <out dir>` runs the same probe with the [public player](architecture.md#two-players). On 2026-12-25 the Tizen 7 TV gave these results with ATL `1c0b80fe`:
+
+- All 12 `media.player` clips have two tracks, a seek at 1001 to 1019 ms and the end. They have H.264, HEVC and VP9 with AAC, AAC 5.1, DTS, TrueHD, FLAC, ALAC, Vorbis, AC-3 and E-AC-3 sound. The software decoders of the Tizen 7 TV gave the DTS and the TrueHD sound, and a TV with 4.0 or 5.0 has none for ATL.
+- All `media.codecs` lines have all packets, all outputs and the end, also HDR10 in VP9 and AV1.
+- All three `media.change` lines have the change. The new player opens in 139 to 215 ms.
+- The run with `libesplusplayer.so` passes with the same build.
+
+Earlier tests of the public player alone gave these facts:
+
+- The start of an H.264 clip with AAC took 326 ms, and a seek 453 ms.
+- HEVC with HDR10, a start at 60 s, a pause, and PCM with 16 and 32 bits in stereo work.
+- PCM with 5.1 channels, a speed of 1.5 and a new stream format after the prepare give an error.
+- The deactivation and activation of a stream take about 150 ms.
+
+These results are for the public player of Tizen 7. The library of 4.0 and 5.0 has the same functions with nearly the same size, but no TV with these versions ran it. A script cannot judge the picture and the sound.
 
 ## Tools
 

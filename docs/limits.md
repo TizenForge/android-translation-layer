@@ -151,36 +151,38 @@ ATL leaves out the parts below, because no known app needs them.
 
 ## Tizen before 6.5
 
-No work on these versions is planned. [Tizen versions](architecture.md#tizen-versions) has the table of the versions. Each version also needs the work of the newer versions.
+ATL is ready for Tizen 4.0 to 6.0, but no TV with these versions ran it. [Tizen versions](architecture.md#tizen-versions) has the differences and the way of ATL for each one. The checks used the firmware files in qemu and the Tizen 7 TV, see [Firmware of another TV](testing.md#firmware-of-another-tv). [Test an older TV](testing.md#test-an-older-tv) has the steps for a person with such a TV.
 
-- 6.0 needs a second player. Without it, an app starts but plays no video through the hardware decoder.
-- 4.0 to 6.5 have no `ewk_intercept_request_view_get`. With one open WebView, the host takes that view for `shouldInterceptRequest`. With more than one, the request goes to the network. This code exists, and `-Datltv.ewk_hide` tests it on Tizen 7.
+These limits are known:
+
+- 4.0 and 5.0 play through the public player. It has no other speed than 1.0. A new sound codec takes a new player, so the picture stops for a moment. PCM with more than two channels becomes stereo. A protected video that changes its sound codec continues only at the next key frame.
+- 4.0 to 6.5 have no DTS and no TrueHD. The private FFmpeg has no such decoder, by decision of the owner.
+- 4.0 to 6.5 send the request of a page to the network when more than one WebView is open, so `shouldInterceptRequest` gets no call.
 - 4.0 to 5.5 (Chromium 56 to 69) call `shouldInterceptRequest` while their IO thread waits. A request without an answer in 5 s goes to the network. `-Datltv.ewk_hide=network_service` sets this limit on Tizen 7.
+- 4.0 has no `SoundPool`, and a WebView is below the views of the app.
+- 4.0 and 5.0 list no AV1 decoder, because the TV has none. They report no HDR10+.
+- 4.0 to 5.5 run the code of an app from copies in memory if UEP refuses the files. The boot image alone takes about 18 MB more in each app.
 
-The second player is the largest part. The host uses `libesplusplayer.so` through `EsPlayer` of `tizenforge`, behind the trait `Es` in `src/host/src/es.rs`. Tizen 4.0 to 6.0 need a second backend on the public player `libcapi-media-player.so.0`. It has `player_set_media_stream_info`, `player_push_media_stream`, the buffer and seek callbacks, the position and rate functions and the display functions. The versions with nanoseconds exist from 5.0. The public player also exists in 7.0, so a first version can be tested on the Tizen 7 TV. Only an old TV can answer these points:
+These decisions apply:
 
-- How the player shows video below the Wayland surface of ATL. `player_set_display` takes a window object, not a surface.
-- Which codecs, resolutions and HDR formats accept pushed packets. `player_foreach_media_stream_supported_format` exists only from 5.5.
-- The precision of seek, the buffer limits, the start delay and DRM.
-- If the TV has `libesplusplayer.so` although the public packages do not.
+- One package runs on all versions. A path depends on the functions of the TV, not on its version number.
+- ATL does not copy or implement ESPlayer. 4.0 and 5.0 use the public player, which has the needed functions.
+- The driver for the ESPlayer of 5.0 is not in ATL. That library has other names and structures, and no TV can test them.
+- The private FFmpeg replaces the FFmpeg of the TV if a version differs, because a wrong structure can crash an app.
+- A TV without a player gives an app no codecs, so the app shows an error and does not wait for a picture.
+- Logs go to the folder `tizenforge-logs` of a USB drive, because SDB without root cannot read the files of an app. The loader writes nothing without this folder.
+- ATL does not use the emulators in `tests/run`. They run no ARM code of ATL, and their images lack the TV functions.
 
-These points are also unknown for 4.0 to 6.0:
+Only an old TV can prove these points:
 
-- The functions of `libGLESv1_CM`. The public packages can answer this.
-- The private `libtv-resource-information.so.1` of the codec list on 4.0, 5.5 and 6.0. The firmware of a TV with 5.0 has it without the decoder list.
-- The private FFmpeg of ATL on a real TV. It ran only in qemu, also with the files of the firmware 1510.0 with Tizen 5.0, see [FFmpeg](architecture.md#ffmpeg).
-- The kernel and its features for ART. [Code from files](architecture.md#code-from-files) describes the rules for executable memory.
-- The CPU. The runtime needs ARMv7 with NEON and VFPv4.
-- The OpenGL ES extensions for Skia, the free memory and the disk space.
+- UEP accepts the signed packages, and it permits the copies of the code in memory.
+- The C# part of the loader starts on .NET 2.0, 2.1, 3.0 and 3.1, and the TV installs a package with this manifest.
+- The public player shows the video below the surface of the app with `player_set_display_webapp`. This works on Tizen 7.
+- ESPlayer of 5.5 and 6.0 plays. Its structures and codec numbers are the ones of Tizen 7, but no code of it ran.
+- The codecs, resolutions and HDR formats that the decoders really accept, and the codec list of 6.0 and 6.5.
+- Protected video. The code uses the packets of `libdrmdecrypt.so.0` with the public player, and no test played it.
+- The access of an app to the input devices, the gamepads, the mDNS daemon and the USB drive.
+- The start of the mDNS daemon by net-config, the restart with an alarm, and the Home app from vconf.
 - Web pages in Chromium 56 to 76.
-
-The public packages of 4.0 to 10.0 have `libpulse.so.0`, `libcapi-media-sound-pool.so.0`, `libcapi-system-info.so.0` and the system settings with the functions that ATL uses through `tizenforge`.
-
-Do the work in this order. Start with 6.0.
-
-1. Find a TV or a tester. The public emulators are x86.
-2. Compare the library functions, see [Functions of another TV](testing.md#functions-of-another-tv).
-3. Install the `minimal` template of the platform.
-4. Collect the facts of the TV.
-5. Start an app without video.
-6. Write the second player.
+- The kernel and its features for ART. The runtime needs ARMv7 with NEON and VFPv4.
+- The OpenGL ES extensions for Skia, the speed, the free memory and the disk space.

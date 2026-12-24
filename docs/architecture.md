@@ -274,47 +274,65 @@ To see the player log, make the file `player-log` in `app-data` on the TV. To re
 
 ## Tizen versions
 
-The values for the versions other than Tizen 7 come from the public armv7l packages of Samsung, not from TV firmware.
+One ATL package runs on all versions. ATL looks at the libraries and functions of the TV and never at the version number. The way of Tizen 7 is always the first choice. Only Tizen 7.0 ran on a real TV. The other values come from unpacked firmware, and [Firmware of another TV](testing.md#firmware-of-another-tv) lists what ran on it in qemu.
 
-| Tizen | glibc | WebView (Chromium) | `libesplusplayer.so` | missing WebView functions |
-| --- | --- | --- | --- | --- |
-| 4.0 | 2.24 | 56 | not in the packages | `ewk_intercept_request_view_get`, `ewk_view_offscreen_rendering_enabled_set` |
-| 5.0 | 2.24 | 63 | not in the packages | `ewk_intercept_request_view_get` |
-| 5.5 | 2.24 | 69 | not in the packages | `ewk_intercept_request_view_get` |
-| 6.0 | 2.30 | 76 | not in the packages | `ewk_intercept_request_view_get` |
-| 6.5 | 2.30 | 85 | yes | `ewk_intercept_request_view_get` |
-| 7.0 to 9.0 | 2.30 | 94, 108, 120 | yes | none |
-| 10.0 | 2.40 | 130 | yes | none |
+| Tizen | firmware | glibc | .NET | web engine (Chromium) | player | AV1 decoder |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4.0 | T-KTM2DEUC-1400.2 | 2.24 | 2.0.0 | 56 | public, no ESPlayer | no |
+| 5.0 | T-MSLDEUC-1510.0 | 2.24 | 2.1.4 | 63 | public, ESPlayer lacks functions | no |
+| 5.5 | T-KTSU2DEUC-2743.0, T-NKLDEUC-2743.0 | 2.24 | 3.0.0 | 69 | ESPlayer | yes |
+| 6.0 | T-NKLADEUC-2310.0 | 2.30 | 3.1.3 | 76 | ESPlayer | not known |
+| 6.5 | T-PTMDEUC-1720.7 | 2.30 | 3.1.3 | 85 | ESPlayer | not known |
+| 7.0 | T-PTMCDEUC-2000.2 | 2.30 | 6.0.9 | 94 | ESPlayer | yes |
+| 8.0, 9.0 | T-PTMDAKUC-1400.1, T-PTMFDEUC-0090 | 2.30 | 6.0.9 | 108, 120 | ESPlayer | not known |
+| 10.0 | T-RSMFAKUC-0090 | 2.40 | 8.0.11 | 130 | ESPlayer | not known |
 
-These parts work on all versions from 4.0:
+The .NET files of T-KTSU2DEUC-2743.0 are not in its image, so 3.0.0 comes from the other firmware with 5.5.
 
-- `loader` starts an app with one package. Its C# part ran on .NET 2.1, 3.1 and 8.0 on a PC, up to the first ARM instruction. Only Tizen 7 has a test of the full start.
-- The path `/lib/ld-linux.so.3` exists.
-- All functions of `audio_out` and `metadata_extractor` that the host uses exist.
-- The compositor of 4.0, 5.5, 7 and 10 has `wl_shell` and `tizen_policy`. `libwayland-client` has all functions that the apps use.
-- The runtime builds against glibc 2.24, so the glibc functions exist from 4.0. The check compares names, not behaviour. The newest symbol version that the runtime needs is `GLIBC_2.18`.
-- All functions of EFL, PulseAudio, Wayland, GLES 2 and the application framework that the host and the backend use exist, except the ones of the next table.
+These functions are absent on some versions. `devtools/tv/functions.txt` has the full list with the effect of each name.
 
-These libraries and functions are absent from the public packages of 4.0, 5.0 and 5.5. The firmware of a TV can have more libraries than the public packages. The host opens each one at its first use, so an absent one does not stop the start of an app.
+| absent | versions | effect |
+| --- | --- | --- |
+| `libesplusplayer.so`, or its function `esplusplayer_set_surface_display` | 4.0, 5.0 | ATL uses the [public media player](#two-players) |
+| `esplusplayer_switch_audio_stream_onthefly` | 5.5 | ATL deactivates the sound, sets the new format and activates it |
+| `libavcodec.so.58`, `libavformat.so.58`, `libavutil.so.56` in the version of Tizen 7 | all except 7.0 | ATL uses its [private FFmpeg](#ffmpeg) |
+| the decode functions of `libavcodec_common.so.55`, for example `avcodec_send_packet` | 4.0 to 6.5 | no DTS and no TrueHD. The private FFmpeg decodes FLAC, ALAC and Vorbis |
+| `ri_get_video_decoder_list` | 4.0 to 5.5 | the codecs come from `ri_get_video_category_id` |
+| `ewk_intercept_request_view_get` | 4.0 to 6.5 | with one open WebView, the host takes that view for `shouldInterceptRequest`. With more than one, the request goes to the network |
+| `ewk_view_offscreen_rendering_enabled_set` | 4.0 | the WebView shows its own window below the app |
+| `aul_set_auto_restart`, `aul_unset_auto_restart` | 4.0 to 6.5 | the host starts the app again with `alarm_create_appsvc` |
+| `aul_get_default_app` | 4.0 to 6.0 | the host reads the Home app with `app_operation_get_current_app`, and then from vconf |
+| `libcapi-media-sound-pool.so.0` | 4.0 | `SoundPool` plays no sound |
+| `libsec-video-capture.so.0` | 8.0 to 10.0 | no picture of the video |
 
-| absent | effect |
-| --- | --- |
-| `libesplusplayer.so` with `esplusplayer_set_surface_display` | ATL uses the [public media player](#two-players) |
-| `player_push_media_stream`, `player_set_display_webapp`, `media_packet_create` | without both players, apps get no codecs, and the log says so |
-| `libavcodec.so.58`, `libavformat.so.58`, `libavutil.so.56` | ATL uses its [private FFmpeg](#ffmpeg) |
-| `libavcodec_common.so.55`, `libavutil_common.so.52` | no DTS and no TrueHD. The private FFmpeg decodes FLAC, ALAC and Vorbis |
-| `libtv-resource-information.so.1` | no codec list of the TV. If only its decoder list is absent, the codecs come from `ri_get_video_category_id` |
-| `libdrmdecrypt.so.0` | no protected video |
-| `libsec-video-capture.so.0` | no picture of the video |
-| `libdns_sd.so` | no service discovery with `NsdManager` |
-| `aul_set_auto_restart`, `aul_unset_auto_restart` | the host starts the app again with `alarm_create_appsvc` |
-| `aul_get_default_app` | the host reads the Home app with `app_operation_get_current_app`, and then from vconf |
+The host opens each library at its first use, so an absent one does not stop the start of an app. Without both players, apps get no codecs, and the log says so.
 
-The firmware of a TV with Tizen 5.0 has `libdns_sd.so` and `libtv-resource-information.so.1`. The mDNS daemon does not run there until net-config starts it, so the host asks net-config for it when the first request fails. [Functions of another TV](testing.md#functions-of-another-tv) compares a firmware with ATL.
+The mDNS daemon of 5.0 does not run until net-config starts it. The host asks net-config for it when the first request fails.
+
+### Two players
+
+The trait `Es` in `src/host/src/es.rs` has the calls that the host needs. Two drivers implement it.
+
+- `EsPlayer` of `tizenforge` uses `libesplusplayer.so`. ATL takes it on each TV where the library has all functions that the driver needs.
+- `Packets` in `src/host/src/packets.rs` uses `PacketPlayer` of `tizenforge`, that is the public player `libcapi-media-player.so.0`. ATL takes it only when the first driver is not possible.
+
+ATL does not implement ESPlayer again. The public player exists in all firmware from 4.0 to 7.0 with the functions that ATL needs, and Samsung changes the layers below it with each version.
+
+The public player has other rules, and the driver hides them from ATL:
+
+- It takes a stream format only before its prepare. For a new sound codec, the driver opens a new player at the same position. It keeps the video from the last key frame, up to 48 MiB, and gives it to the new player.
+- It shows the frames before the start position. The driver gives these frames times close together, so they pass quickly.
+- It refuses PCM with more than two channels. The driver mixes such sound to stereo.
+- It refuses the end of a stream while its queue is full. The driver gives the end again later.
+- Its queue is small by default. The driver sets 32 MiB for the video and 4 MiB for the sound.
+- It refuses another playback speed than 1.0.
+- It has no function for the HDR data of a packet. HEVC has these data in its stream. VP9 and AV1 with HDR data only in the container can have wrong colors.
+
+To use the public player on a TV with ESPlayer, make the file `packet-player` in `app-data`, or run `run.sh` with `PLAYER=public`.
 
 ### FFmpeg
 
-The backend uses FFmpeg for the containers that the MP4 parser of `MediaExtractor` does not know, and for a `MediaPlayer` file without video. Tizen 7 has FFmpeg 4.4 with one more field in `AVPacket`. The libraries of other versions have other structures. The firmware 1510.0 with Tizen 5.0 has Libav with `libavformat.so.57`. Tizen 6.5 has FFmpeg 4.3.1 with the file names of Tizen 7.
+The backend uses FFmpeg for the containers that the MP4 parser of `MediaExtractor` does not know, and for a `MediaPlayer` file without video. Tizen 7 has FFmpeg 4.4 with one more field in `AVPacket`. The libraries of other versions have other structures. Tizen 4.0 to 6.0 have `libavformat.so.57`. Tizen 6.5 has FFmpeg 4.3.1 with the file names of Tizen 7. Tizen 8.0, 9.0 and 10.0 have `libavformat.so.59`, `.60` and `.61`.
 
 `src/backend/media/ffmpeg.cpp` therefore opens the libraries of the TV and compares the full version of all three with the version of the headers. The versions of Tizen 7 are 56.70.100 for `avutil`, 58.134.100 for `avcodec` and 58.76.100 for `avformat`. If one version differs, the backend uses the private FFmpeg `libatl_ffmpeg.so` of the ATL package and writes this to the log.
 
@@ -324,7 +342,7 @@ The backend uses FFmpeg for the containers that the MP4 parser of `MediaExtracto
 - It has the demuxers, parsers and audio decoders that ATL uses. The decoders of H.264 and HEVC are there only because FFmpeg reads the picture size of a transport stream with them. It has no DTS and no TrueHD decoder, by decision of the owner.
 - It is one library of 2.2 MB. `nix/runtime/ffmpeg.map` lists its public functions, and its own calls stay in the library. So it does not mix with the FFmpeg that `libmmfile_formats.so.0` of the TV loads.
 
-`AudioDecoder` of `tizenforge` decodes the sound for `MediaCodec`. It takes each decoder from `libavcodec_common.so.55` of the TV, and from the private FFmpeg if the TV does not have it. The library of Tizen 5.0 has the same name but lacks functions, so the file name tells nothing. `MediaCodecList` lists only the decoders that one of the two libraries really has. `src/host/src/software.rs` asks the library of the TV once and keeps the answer in the file `software-decoders` in the data folder of the app. It asks again when the size or the time of the library changes, that is after a firmware update.
+`AudioDecoder` of `tizenforge` decodes the sound for `MediaCodec`. It takes each decoder from `libavcodec_common.so.55` of the TV, and from the private FFmpeg if the TV does not have it. The library of Tizen 4.0 to 6.5 has the same name but lacks functions, so the file name tells nothing. `MediaCodecList` lists only the decoders that one of the two libraries really has. `src/host/src/software.rs` asks the library of the TV once and keeps the answer in the file `software-decoders` in the data folder of the app. It asks again when the size or the time of the library changes, that is after a firmware update.
 
 ### Code from files
 
@@ -332,4 +350,4 @@ UEP of Tizen 4 and 5 refuses an executable mapping of an unsigned file and permi
 
 The check `uep` simulates the refusal with qemu, see [tests/run](testing.md#testsrun). No TV with Tizen 4 or 5 ran ATL yet.
 
-[Tizen before 6.5](limits.md#tizen-before-65) lists the work for the older versions.
+[Tizen before 6.5](limits.md#tizen-before-65) lists what only an older TV can prove.
