@@ -7,8 +7,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tizenforge_media::{
-    AudioCodec, AudioStreamInfo, EsPlayerEvent, EsStream, PacketPlayer, PlayerDisplayMode, SecurePacket, Submit, SubmitSecure, VideoColor,
-    VideoStreamInfo,
+    AudioCodec, AudioStreamInfo, BufferLimit, EsPlayerEvent, EsStream, PacketPlayer, PlayerDisplayMode, SecurePacket, Submit, SubmitSecure,
+    VideoColor, VideoStreamInfo,
 };
 
 use crate::backend::log;
@@ -19,6 +19,9 @@ use crate::video_size::video_size;
 const VIDEO: usize = EsStream::Video as usize;
 /// A video that needs more memory than this between two key frames starts again only at its next key frame.
 const KEPT_BYTES: usize = 48 << 20;
+/// An app can queue seconds of packets before it starts the player. The queue of the media player holds less by default.
+const VIDEO_QUEUE_BYTES: u64 = 32 << 20;
+const AUDIO_QUEUE_BYTES: u64 = 4 << 20;
 
 /// The state of one media player, which its events change.
 #[derive(Default)]
@@ -118,6 +121,32 @@ fn stereo(data: &[u8], channels: usize) -> Vec<u8> {
     out
 }
 
+/// The ends of the streams. A player with a full queue refuses an end, so it gets the end again later.
+#[derive(Default)]
+struct Ends {
+    reached: [bool; 2],
+    due: [bool; 2],
+}
+
+impl Ends {
+    fn reach(&mut self, stream: EsStream) {
+        self.reached[stream as usize] = true;
+        self.due[stream as usize] = true;
+    }
+
+    fn give(&mut self, stream: EsStream, submit: impl FnOnce() -> Result<Submit>) -> Result<()> {
+        let due = &mut self.due[stream as usize];
+        if *due {
+            *due = submit()? == Submit::Full;
+        }
+        Ok(())
+    }
+
+    fn reopen(&mut self) {
+        self.due = self.reached;
+    }
+}
+
 pub struct Packets {
     player: Option<PacketPlayer>,
     signals: Arc<Signals>,
@@ -139,7 +168,7 @@ pub struct Packets {
     kept: Kept,
     /// The frames before the next key frame have no picture that they refer to.
     needs_key: bool,
-    video_ended: bool,
+    ends: Ends,
     start_ms: u64,
     clock_ms: u64,
 }
@@ -164,7 +193,7 @@ impl Packets {
             paused: false,
             kept: Kept::default(),
             needs_key: false,
-            video_ended: false,
+            ends: Ends::default(),
             start_ms: 0,
             clock_ms: 0,
         };
@@ -182,7 +211,10 @@ impl Packets {
             opened.event(&event);
             signals.event(event);
         };
-        self.player = Some(text(PacketPlayer::with_listener(listener))?);
+        let player = text(PacketPlayer::with_listener(listener))?;
+        text(player.set_buffer_limit(EsStream::Video, BufferLimit::Bytes(VIDEO_QUEUE_BYTES)))?;
+        text(player.set_buffer_limit(EsStream::Audio, BufferLimit::Bytes(AUDIO_QUEUE_BYTES)))?;
+        self.player = Some(player);
         Ok(())
     }
 
@@ -214,6 +246,7 @@ impl Packets {
         }
         text(player.prepare_async())?;
         self.changed = false;
+        self.ends.reopen();
         self.kept.rewind(self.start_ms);
         self.needs_key = self.kept.frames.is_empty();
         log!(
@@ -236,9 +269,12 @@ impl Packets {
                     break;
                 }
                 self.kept.given += 1;
-                if self.kept.next().is_none() && self.video_ended {
-                    text(self.player()?.submit_end_of_stream(EsStream::Video))?;
-                }
+            }
+        }
+        for stream in [EsStream::Audio, EsStream::Video] {
+            if self.takes(stream) {
+                let player = self.player.as_ref().ok_or("no media player")?;
+                self.ends.give(stream, || text(player.submit_end_of_stream(stream)))?;
             }
         }
         if self.started && !self.running && self.opened.prepared.load(Ordering::SeqCst) {
@@ -288,6 +324,7 @@ impl Es for Packets {
             text(self.player()?.set_audio_stream_info(&info))?;
         }
         self.audio = Some(info);
+        self.ends.reached[EsStream::Audio as usize] = false;
         Ok(())
     }
     fn switch_audio(&mut self, info: &AudioStreamInfo) -> Result<()> {
@@ -353,13 +390,8 @@ impl Es for Packets {
         text(self.player()?.submit_secure_packet(stream, packet, Duration::from_millis(pts_ms), Duration::from_millis(duration_ms)))
     }
     fn submit_eos(&mut self, stream: EsStream) -> Result<()> {
-        if stream == EsStream::Video {
-            self.video_ended = true;
-            if self.kept.next().is_some() {
-                return Ok(());
-            }
-        }
-        text(self.player()?.submit_end_of_stream(stream)).map(|_| ())
+        self.ends.reach(stream);
+        self.advance()
     }
     fn start(&mut self) -> Result<()> {
         self.started = true;
@@ -378,7 +410,7 @@ impl Es for Packets {
     }
     fn seek(&mut self, ms: u64) -> Result<()> {
         self.kept.clear();
-        self.video_ended = false;
+        self.ends = Ends::default();
         self.clock_ms = ms;
         self.start_ms = ms;
         if !self.prepare_called {
@@ -448,6 +480,26 @@ mod tests {
         assert_eq!((kept.frames.len(), kept.bytes, kept.given), (0, 0, 0));
         kept.push(frame(80, true), 0);
         assert_eq!(kept.frames.len(), 1);
+    }
+
+    #[test]
+    fn a_full_player_gets_the_end_of_a_stream_again() {
+        let mut ends = Ends::default();
+        let mut calls = 0;
+        let mut give = |ends: &mut Ends, answer| {
+            ends.give(EsStream::Audio, || {
+                calls += 1;
+                Ok(answer)
+            })
+        };
+        give(&mut ends, Submit::Accepted).unwrap();
+        ends.reach(EsStream::Audio);
+        for answer in [Submit::Full, Submit::Accepted, Submit::Accepted] {
+            give(&mut ends, answer).unwrap();
+        }
+        ends.reopen();
+        give(&mut ends, Submit::Accepted).unwrap();
+        assert_eq!((calls, ends.due), (3, [false; 2]));
     }
 
     #[test]
