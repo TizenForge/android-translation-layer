@@ -54,7 +54,7 @@ The C++ code loads no Tizen C API, vconf or PulseAudio itself. It loads only EGL
 | the display, the locale, `MediaCodecList` | the panel, the menu language and the video decoders of the TV |
 | `Build`, `PackageManager.hasSystemFeature`, the OpenGL ES version of `ActivityManager` | the Tizen system information (`atltv_system_info`) |
 | the signer of a Tizen package in `PackageManager` | the first `X509Certificate` of `author-signature.xml` of the package (`atltv_app_signer`) |
-| `Process.killProcess` of the own process by a component of another process, as ProcessPhoenix does it | the automatic restart of the app manager (`atltv_restart`). All components run in one process, so the app ends and the app manager starts it again with the intent of the last activity |
+| `Process.killProcess` of the own process by a component of another process, as ProcessPhoenix does it | the automatic restart of the app manager (`atltv_restart`), or an alarm of the app manager on a TV without `aul_set_auto_restart`. All components run in one process, so the app ends and the app manager starts it again with the intent of the last activity |
 
 On the S90C the default PulseAudio sink runs at 44100 Hz, and `AudioManager` gives this rate as the output rate. The desktop build uses a fake player that only counts the frames.
 
@@ -306,7 +306,7 @@ These libraries and functions are absent from the public packages of 4.0, 5.0 an
 | `libdrmdecrypt.so.0` | no protected video |
 | `libsec-video-capture.so.0` | no picture of the video |
 | `libdns_sd.so` | no service discovery with `NsdManager` |
-| `aul_set_auto_restart`, `aul_unset_auto_restart` | the host cannot use the automatic restart of the TV |
+| `aul_set_auto_restart`, `aul_unset_auto_restart` | the host starts the app again with `alarm_create_appsvc` |
 | `aul_get_default_app` | the host cannot read the Home app |
 
 The firmware of a TV with Tizen 5.0 has `libdns_sd.so` and `libtv-resource-information.so.1`. The mDNS daemon does not run there until net-config starts it, so the host asks net-config for it when the first request fails.

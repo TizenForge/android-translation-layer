@@ -12,6 +12,7 @@ mod keyboard;
 mod loader;
 mod screen;
 
+pub use art::at_exit;
 use serde_json::Value;
 use std::error::Error;
 use std::ffi::{CString, c_int, c_void};

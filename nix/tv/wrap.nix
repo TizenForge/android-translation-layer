@@ -112,8 +112,10 @@ let
       version = app.version or "1.0.0";
       sharedLibrary = "${atlRoot}/${hostLibrary}";
       # The links that apps open, the USB drives of StorageManager, the network and its proxy, the popups of NotificationManager,
-      # the live list of installed apps and the microphone of AudioRecord. Keep this list the same as PRIVILEGES in pack.rs.
+      # the live list of installed apps, the microphone of AudioRecord and the restart by an alarm. Keep this list the same as
+      # PRIVILEGES in pack.rs.
       privileges = [
+        "alarm.set"
         "appmanager.launch"
         "externalstorage"
         "internet"
