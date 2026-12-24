@@ -6,6 +6,7 @@
 
 An app with Media3 1.8 played the Widevine test stream "Tears of Steel" (H.264 and AAC, HD keys) with the DRM service, which is now in TizenForge System (Root).
 
+- The service accepts each installed Android app. The version 0.2.1 of TizenForge System (Root) and older versions accept only packages with the prefix `io.github.tizenforge`, so `MediaDrm` finds no key system there.
 - The license request, the license and the playback of video and audio work.
 - A person watched the test on the TV, and the picture was good.
 - Seek, pause, and a second player after the release of the first one work.

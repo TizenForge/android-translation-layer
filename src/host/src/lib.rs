@@ -25,6 +25,7 @@ mod notification;
 mod nsd;
 #[cfg(any(target_arch = "arm", test))]
 mod odex;
+mod pace;
 mod player;
 mod power;
 mod restart;

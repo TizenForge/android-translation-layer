@@ -469,7 +469,7 @@ public class MediaCodec {
 					throw new CodecException(-EACCES, 0, "Error 0x" + Integer.toHexString(-EACCES));
 				outputOwned[index] = false;
 			}
-			native_releaseOutputBuffer(native_codec, outputBuffers[index], render, releaseTimeNs);
+			native_releaseOutputBuffer(native_codec, outputBuffers[index], render, outputTimestamps[index], releaseTimeNs);
 			if (render && renderedListener != null && mHasSurface)
 				postRendered(index, releaseTimeNs);
 			freeOutputBuffers.add(index);
@@ -632,10 +632,15 @@ public class MediaCodec {
 			boolean end = (flags & BUFFER_FLAG_END_OF_STREAM) != 0;
 			if (!end || size > 0) {
 				inputBuffers[index].limit(offset + size).position(offset);
-				inputBufferTimestamps[index] = presentationTimeUs;
-				inputCrypto[index] = null;
-				queuedInputBuffers.add(index);
-				tryProcessInputBuffer();
+				if ((flags & BUFFER_FLAG_CODEC_CONFIG) != 0) {
+					native_queue_config(native_codec, inputBuffers[index]);
+					freeInputBuffers.add(index);
+				} else {
+					inputBufferTimestamps[index] = presentationTimeUs;
+					inputCrypto[index] = null;
+					queuedInputBuffers.add(index);
+					tryProcessInputBuffer();
+				}
 			}
 			if (end)
 				queueEndLocked();
@@ -878,10 +883,11 @@ public class MediaCodec {
 	private native void native_configure_video(long codec, ByteBuffer csd0, ByteBuffer csd1, Surface surface);
 	private native void native_start(long codec);
 	private native int native_queueInputBuffer(long codec, ByteBuffer buffer, long presentationTimeUs);
+	private native void native_queue_config(long codec, ByteBuffer config);
 	private native void native_set_secure(long codec);
 	private native int native_queueSecureInputBuffer(long codec, ByteBuffer buffer, MediaCrypto crypto, int count, byte[] key, byte[] iv, int[] clear, int[] encrypted, long presentationTimeUs);
 	private native int native_dequeueOutputBuffer(long codec, ByteBuffer buffer, BufferInfo info);
-	private native void native_releaseOutputBuffer(long codec, ByteBuffer buffer, boolean render, long releaseTimeNs);
+	private native void native_releaseOutputBuffer(long codec, ByteBuffer buffer, boolean render, long presentationTimeUs, long releaseTimeNs);
 	private native void native_flush(long codec);
 	private native void native_release(long codec);
 	private native int native_error(long codec);

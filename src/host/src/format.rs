@@ -243,6 +243,13 @@ pub fn video_packet<'a>(format: Format, config: &[u8], data: &'a [u8], packet: &
     packet
 }
 
+/// Tells if an AAC packet of `length` bytes already starts with its ADTS header, as with `MediaFormat.KEY_IS_ADTS`.
+pub fn has_adts_header(data: &[u8], length: usize) -> bool {
+    let [0xff, layer, _, high, middle, low, _, ..] = *data else { return false };
+    let frame = usize::from(high & 3) << 11 | usize::from(middle) << 3 | usize::from(low >> 5);
+    layer & 0xf6 == 0xf0 && frame == length
+}
+
 /// An AAC frame with its ADTS header.
 pub fn adts_packet(header: &[u8; 7], data: &[u8], packet: &mut Vec<u8>) {
     let length = data.len() + 7;
@@ -299,6 +306,10 @@ mod tests {
         let mut packet = Vec::new();
         adts_packet(&header, &[0; 300], &mut packet);
         assert_eq!(&packet[3..6], &[0x80, 0x26, 0x7f]);
+        assert!(has_adts_header(&packet, 307));
+        assert!(!has_adts_header(&packet, 300));
+        assert!(!has_adts_header(&packet[7..], 300));
+        assert!(!has_adts_header(&[], 307));
         // HE-AAC with the explicit core object type gives the AAC-LC core.
         assert_eq!(adts_header(&[0x2b, 0x92, 0x08], 48000, 2).0[2] >> 6, 1);
     }

@@ -104,6 +104,13 @@ EXPORT jint Java_android_media_MediaCodec_native_1queueInputBuffer(JNIEnv *env, 
 	return atltv_codec_queue(codec_of(codec), data.size ? data.data : &empty, data.size, pts_us);
 }
 
+EXPORT void Java_android_media_MediaCodec_native_1queue_1config(JNIEnv *env, jobject, jlong codec, jobject config)
+{
+	std::vector<uint8_t> scratch;
+	Bytes data = bytes_of(env, config, scratch);
+	atltv_codec_queue_config(codec_of(codec), data.data, data.size);
+}
+
 EXPORT void Java_android_media_MediaCodec_native_1set_1secure(JNIEnv *, jobject, jlong codec) { atltv_codec_set_secure(codec_of(codec)); }
 
 EXPORT jint Java_android_media_MediaCodec_native_1queueSecureInputBuffer(JNIEnv *env, jobject, jlong codec, jobject buffer, jobject media_crypto, jint count, jbyteArray key, jbyteArray iv, jintArray clear, jintArray encrypted, jlong pts_us)
@@ -149,9 +156,9 @@ EXPORT jint Java_android_media_MediaCodec_native_1dequeueOutputBuffer(JNIEnv *en
 	return 2;
 }
 
-EXPORT void Java_android_media_MediaCodec_native_1releaseOutputBuffer(JNIEnv *, jobject, jlong codec, jobject, jboolean render, jlong)
+EXPORT void Java_android_media_MediaCodec_native_1releaseOutputBuffer(JNIEnv *, jobject, jlong codec, jobject, jboolean render, jlong pts_us, jlong time_ns)
 {
-	atltv_codec_rendered(codec_of(codec), render);
+	atltv_codec_rendered(codec_of(codec), render, pts_us, time_ns);
 }
 
 EXPORT void Java_android_media_MediaCodec_native_1flush(JNIEnv *, jobject, jlong codec) { atltv_codec_flush(codec_of(codec)); }

@@ -65,6 +65,8 @@ This page lists the parts of ATL that stay as they are, with the reason, and the
 - `MediaCodec` is a front for the video player of the TV:
   - The app never gets the pixels of a frame. Each video packet gives an output buffer of one byte with its time stamp.
   - A video without sound starts 2 s late, because the player waits for a possible audio codec.
+  - An app that decodes its own sound, for example Opus in the YouTube app of Cobalt, uses the player as for a video without sound. The player takes its speed from the release times of the frames. It knows a new speed after about 2 s, and then goes faster or slower until the picture is with the sound again.
+  - The player plays at most at speed 2. At speed 2 it cannot go faster to come to the sound, so the sound of the app stops for about 1 s. At a higher speed, the picture stays behind.
   - The time stamps of a stream must not jump. An app that jumps must flush the codec first.
   - The TV player has no DTS, TrueHD, FLAC, ALAC and Vorbis. The host decodes them on the CPU and gives PCM with at most 5.1 channels to the player. So a receiver gets no DTS or TrueHD bitstream and no Atmos or DTS:X objects.
   - An encrypted stream of these formats gives an error. So does a stream whose first 256 packets give no sound. The FFmpeg of the TV is version 4.4 and does not decode FLAC with 32 bits for each sample.

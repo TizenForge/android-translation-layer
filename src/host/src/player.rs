@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hasher};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
-use std::thread::JoinHandle;
+use std::thread::{JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
 
 use tizenforge_media::{
@@ -17,6 +17,7 @@ use crate::backend::{self, lock, log};
 use crate::drm::Crypto;
 use crate::es::{self, Closed, Es, Result, Signals};
 use crate::format::{self, ADTS_RATES, Format};
+use crate::pace::{self, CatchUp, MAX_RATE, Pace};
 use crate::video_size::video_size;
 
 const AUDIO: usize = EsStream::Audio as usize;
@@ -336,6 +337,8 @@ pub struct Stream {
     output_size: i32,
     pub first_pts_ms: i64,
     pub config: Vec<u8>,
+    /// The last buffer was a part of the configuration.
+    config_open: bool,
     adts: [u8; 7],
     duration_ms: i64,
     eos_sent: bool,
@@ -368,6 +371,7 @@ impl Default for Stream {
             output_size: 1,
             first_pts_ms: -1,
             config: Vec::new(),
+            config_open: false,
             adts: [0; 7],
             duration_ms: 0,
             eos_sent: false,
@@ -417,6 +421,16 @@ impl Stream {
             }
         }
         self.outputs.pop_front()
+    }
+
+    fn configure_aac(&mut self, channels: i32) {
+        let (header, rate_index) = format::adts_header(&self.config, self.sample_rate, channels);
+        self.adts = header;
+        let core_rate = ADTS_RATES[rate_index];
+        self.duration_ms = 1024 * 1000 / core_rate as i64;
+        // With SBR, the decoder puts out 2048 frames for each packet at twice the core rate.
+        let frames = if self.sample_rate >= 2 * core_rate { 2048 } else { 1024 };
+        self.output_size = frames * channels.min(2) * 2;
     }
 
     fn clear_outputs(&mut self) {
@@ -672,6 +686,12 @@ pub struct State {
     speed_window_decoded: i64,
     speed_window_written: i64,
     speed_candidate: f64,
+    /// The thread that releases the decoded audio.
+    audio_thread: Option<ThreadId>,
+    /// The app writes the AudioTrack in another thread, so it decodes ahead by an amount that is not known.
+    buffered_track: bool,
+    pace: Pace,
+    catching_up: bool,
     packet: Vec<u8>,
     last_report: Option<Instant>,
     volume: u32,
@@ -725,6 +745,10 @@ impl State {
             speed_window_decoded: 0,
             speed_window_written: 0,
             speed_candidate: 1.0,
+            audio_thread: None,
+            buffered_track: false,
+            pace: Pace::default(),
+            catching_up: false,
             packet: Vec::new(),
             last_report: None,
             volume: 100,
@@ -799,13 +823,7 @@ impl State {
             }
             Format::Aac => {
                 s.config = csd.to_vec();
-                let (header, rate_index) = format::adts_header(&s.config, sample_rate, channels);
-                s.adts = header;
-                let core_rate = ADTS_RATES[rate_index];
-                s.duration_ms = 1024 * 1000 / core_rate as i64;
-                // With SBR, the decoder puts out 2048 frames for each packet at twice the core rate.
-                let frames = if sample_rate >= 2 * core_rate { 2048 } else { 1024 };
-                s.output_size = frames * frame_bytes;
+                s.configure_aac(channels);
             }
             _ if format.software().is_some() => {
                 s.config = csd.to_vec();
@@ -929,7 +947,7 @@ impl State {
     }
 
     fn apply_speed(&mut self) {
-        let set = self.es.set_rate(self.speed);
+        let set = self.es.set_rate(self.speed.min(MAX_RATE));
         log!("media: set_playback_rate {:.2}: {}", self.speed, code(&set));
     }
 
@@ -1210,6 +1228,22 @@ impl State {
         self.feed.allows(last, clock, self.speed, running, Instant::now())
     }
 
+    /// The configuration that an app queues before its packets. The buffers between two packets are one configuration.
+    pub fn queue_config(&mut self, stream: EsStream, data: &[u8]) {
+        let channels = self.pcm.1;
+        let s = &mut self.streams[stream as usize];
+        if stream == EsStream::Audio && s.format != Some(Format::Aac) {
+            return;
+        }
+        if !std::mem::replace(&mut s.config_open, true) {
+            s.config.clear();
+        }
+        s.config.extend_from_slice(data);
+        if stream == EsStream::Audio {
+            s.configure_aac(channels);
+        }
+    }
+
     /// Gives 0 when the player took the packet, or 1 when the codec must give it again later. `None` ends the stream.
     pub fn queue(&mut self, stream: EsStream, data: Option<&[u8]>, pts_us: i64) -> i32 {
         self.queue_secure(stream, data, None, pts_us)
@@ -1219,6 +1253,7 @@ impl State {
     /// did not take the packet.
     pub fn queue_secure(&mut self, stream: EsStream, data: Option<&[u8]>, crypto: Option<&Crypto>, pts_us: i64) -> i32 {
         let k = stream as usize;
+        self.streams[k].config_open = false;
         let mut sound = None;
         if stream == EsStream::Audio
             && self.streams[AUDIO].format.is_some_and(|format| format.software().is_some())
@@ -1362,7 +1397,7 @@ impl State {
         }
         let s = &self.streams[k];
         let packet = match s.format {
-            Some(Format::Aac) => {
+            Some(Format::Aac) if !format::has_adts_header(header, data.len()) => {
                 format::adts_packet(&s.adts, data, &mut self.packet);
                 &self.packet[..]
             }
@@ -1530,10 +1565,45 @@ impl State {
         }
     }
 
+    pub fn audio_released(&mut self) {
+        self.audio_thread = Some(std::thread::current().id());
+    }
+
+    /// The app wants to show the frame at the time `at_us` of the monotonic clock. The speed of ExoPlayer comes from its
+    /// AudioTrack.
+    pub fn frame_released(&mut self, pts_us: i64, at_us: i64) {
+        let video_only = !self.streams[AUDIO].configured;
+        if self.closed || !(video_only || self.buffered_track) {
+            return;
+        }
+        let Some(speed) = self.pace.frame(pts_us, at_us) else { return };
+        if speed != self.speed {
+            self.set_speed(speed);
+            self.catching_up = video_only;
+        }
+        // The clock of the AudioTrack follows the player, but without a stream for the sound the player must follow the app.
+        if self.catching_up && self.started && !self.paused {
+            let wanted_us = pts_us + ((monotonic_us() - at_us) as f64 * self.speed) as i64;
+            let behind = wanted_us / 1000 - self.playing_ms();
+            let step = pace::catch_up(self.speed, behind);
+            self.catching_up = step.is_some();
+            log!("media: {behind} ms behind the app: {step:?}");
+            if let Some(CatchUp::Hold(ms)) = step {
+                SOUND_HOLD.store(ms as i32, Ordering::SeqCst);
+            }
+            let rate = if let Some(CatchUp::Rate(rate)) = step { rate } else { self.speed.min(MAX_RATE) };
+            call("set_playback_rate", self.es.set_rate(rate));
+        }
+    }
+
     /// ExoPlayer below API 23 changes the speed only in its Sonic processor, so the speed is the ratio of decoded audio to
     /// the PCM that reaches the AudioTrack.
     pub fn track_written(&mut self, bytes: i64, bytes_per_second: i64, track_rate: f64) {
         if self.closed {
+            return;
+        }
+        self.buffered_track = self.audio_thread.is_some_and(|thread| thread != std::thread::current().id());
+        if self.buffered_track {
             return;
         }
         self.speed_written += bytes;
@@ -1604,6 +1674,22 @@ impl State {
             }
         }
     }
+}
+
+/// The time for which the sound that the app plays itself must wait for the player.
+static SOUND_HOLD: AtomicI32 = AtomicI32::new(0);
+
+#[unsafe(no_mangle)]
+extern "C" fn atltv_player_take_sound_hold() -> i32 {
+    SOUND_HOLD.swap(0, Ordering::SeqCst)
+}
+
+/// The clock of `System.nanoTime`.
+fn monotonic_us() -> i64 {
+    let mut time = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: the call writes only to `time`.
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut time) };
+    time.tv_sec as i64 * 1_000_000 + time.tv_nsec as i64 / 1000
 }
 
 #[cfg(test)]
@@ -1948,6 +2034,25 @@ mod tests {
         assert_eq!(state.speed, 2.0);
     }
 
+    #[test]
+    fn a_track_in_another_thread_gives_no_speed() {
+        let player = player();
+        let other = player.clone();
+        std::thread::spawn(move || other.lock().audio_released()).join().unwrap();
+        let mut state = player.lock();
+        state.configure_audio(Format::Aac, &[0x12, 0x10], 44100, 2);
+        for _ in 0..4 {
+            state.speed_decoded += 120_000;
+            state.track_written(100_000, 100_000, 1.0);
+        }
+        assert_eq!(state.speed, 1.0);
+        for n in 0..60 {
+            state.frame_released(n * 60_000, 1_000_000 + n * 40_000);
+        }
+        assert_eq!(state.speed, 1.5);
+        assert!(!state.catching_up);
+    }
+
     fn protected_player() -> Arc<Player> {
         let player = player();
         let mut state = player.lock();
@@ -2024,5 +2129,29 @@ mod tests {
         assert_eq!(state.queue(EsStream::Video, Some(&[2]), 0), 0);
         assert!(!state.sent_audio.waiting());
         assert!(lock(&session.seen).len() > 4);
+    }
+
+    #[test]
+    fn a_configuration_buffer_is_not_a_packet() {
+        let player = player();
+        let mut state = player.lock();
+        state.codecs = 2;
+        state.audio_codecs = 1;
+        state.set_video_format(1280, 720, 25.0);
+        state.configure_video(Format::H264, &[]);
+        state.configure_audio(Format::Aac, &[], 44100, 2);
+        state.start_requested = true;
+        for part in [&[0x12][..], &[0x10]] {
+            state.queue_config(EsStream::Audio, part);
+        }
+        assert_eq!(state.streams[AUDIO].first_pts_ms, -1);
+        assert!(state.streams[AUDIO].outputs.is_empty());
+        assert_eq!(state.queue(EsStream::Video, Some(&[1]), 100_000), 0);
+        assert_eq!(state.queue(EsStream::Audio, Some(&[1, 2, 3]), 100_000), 0);
+        assert_eq!(state.streams[AUDIO].config, [0x12, 0x10]);
+        assert_eq!(state.streams[AUDIO].first_pts_ms, 100);
+        assert_eq!(state.streams[AUDIO].outputs.front().map(|output| output.pts_us), Some(100_000));
+        state.queue_config(EsStream::Audio, &[0x11, 0x90]);
+        assert_eq!(state.streams[AUDIO].config, [0x11, 0x90]);
     }
 }

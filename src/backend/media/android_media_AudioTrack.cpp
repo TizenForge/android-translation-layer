@@ -68,7 +68,20 @@ int64_t played_frames(Track &track)
 		return frames;
 	if (!t.playing)
 		return t.wall_frames;
-	return t.wall_frames + std::min(frames_since(t), std::max<int64_t>(t.pcm_frames - t.wall_frames, 0));
+	return t.wall_frames + std::clamp<int64_t>(frames_since(t), 0, std::max<int64_t>(t.pcm_frames - t.wall_frames, 0));
+}
+
+// The track plays silence and its position stops for this time. Call with out_mutex held.
+void hold(Track &track, int ms)
+{
+	ClockTrack &t = track.clock;
+	if (!t.playing)
+		return;
+	t.wall_frames = played_frames(track);
+	t.since = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
+	size_t bytes = (size_t)((double)t.rate * ms / 1000 * t.speed) * std::min(t.channels, 2) * 2;
+	track.queue.insert(track.queue.begin(), bytes, 0);
+	LOG("media: the sound waits %d ms for the picture", ms);
 }
 
 // Call before new frames are added to a PCM track: after an underrun, the output starts again with the new frames.
@@ -277,6 +290,8 @@ jint track_write(JNIEnv *env, jobject self, jarray data, jint offset_bytes, jint
 		if (accepted > 0) {
 			std::vector<uint8_t> pcm = out_pcm(env, *track, data, offset_bytes, accepted, session);
 			restart_if_drained(track->clock);
+			if (int ms = atltv_player_take_sound_hold())
+				hold(*track, ms);
 			track->queue.insert(track->queue.end(), pcm.begin(), pcm.end());
 			track->clock.pcm_frames += accepted;
 			track->wake.notify_all();

@@ -185,6 +185,12 @@ unsafe extern "C" fn atltv_codec_queue(codec: *const Codec, data: *const u8, siz
     codec.player.lock().queue(codec.stream(), data, pts_us)
 }
 
+#[unsafe(no_mangle)]
+unsafe extern "C" fn atltv_codec_queue_config(codec: *const Codec, data: *const u8, size: usize) {
+    let codec = unsafe { &*codec };
+    codec.player.lock().queue_config(codec.stream(), unsafe { bytes(data, size) });
+}
+
 /// The `struct atltv_crypto` of src/backend/host.h. The arrays have `count` elements.
 #[repr(C)]
 pub struct CryptoInfo {
@@ -251,8 +257,11 @@ unsafe extern "C" fn atltv_codec_dequeue(codec: *const Codec, out: *mut CodecOut
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn atltv_codec_rendered(codec: *const Codec, render: bool) {
+unsafe extern "C" fn atltv_codec_rendered(codec: *const Codec, render: bool, pts_us: i64, time_ns: i64) {
     let codec = unsafe { &*codec };
+    if codec.stream() == EsStream::Audio {
+        codec.player.lock().audio_released();
+    }
     if !render || codec.stream() != EsStream::Video {
         return;
     }
@@ -260,6 +269,9 @@ unsafe extern "C" fn atltv_codec_rendered(codec: *const Codec, render: bool) {
     let mut renders = codec.renders.load(Ordering::Relaxed);
     state.rendered(&mut renders);
     codec.renders.store(renders, Ordering::Relaxed);
+    if time_ns > 0 {
+        state.frame_released(pts_us, time_ns / 1000);
+    }
 }
 
 #[unsafe(no_mangle)]

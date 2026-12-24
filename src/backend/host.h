@@ -207,6 +207,8 @@ void atltv_codec_configure_audio(atltv_codec *codec, const uint8_t *csd, size_t 
 void atltv_codec_configure_video(atltv_codec *codec, const uint8_t *config, size_t size);
 /* Gives 0 when the player took the packet, or 1 when the app must give it again later. NULL data is the end of the stream. */
 int atltv_codec_queue(atltv_codec *codec, const uint8_t *data, size_t size, int64_t pts_us);
+/* The codec configuration that an app queues as a buffer with BUFFER_FLAG_CODEC_CONFIG. */
+void atltv_codec_queue_config(atltv_codec *codec, const uint8_t *data, size_t size);
 /* The data of MediaCodec.CryptoInfo for a packet of the mode AES-CTR. The arrays have `count` elements. */
 struct atltv_crypto {
 	int32_t session;
@@ -222,7 +224,8 @@ void atltv_codec_set_secure(atltv_codec *codec);
 /* As atltv_codec_queue, but it also gives a negative ATLTV_DRM_ code, and the player then did not take the packet. */
 int atltv_codec_queue_secure(atltv_codec *codec, const uint8_t *data, size_t size, const struct atltv_crypto *crypto, int64_t pts_us);
 bool atltv_codec_dequeue(atltv_codec *codec, atltv_codec_output *out);
-void atltv_codec_rendered(atltv_codec *codec, bool render);
+/* time_ns is the time of CLOCK_MONOTONIC at which the app wants to show the frame, or 0. */
+void atltv_codec_rendered(atltv_codec *codec, bool render, int64_t pts_us, int64_t time_ns);
 void atltv_codec_flush(atltv_codec *codec);
 int atltv_codec_error(const atltv_codec *codec);
 void atltv_codec_set_visible(atltv_codec *codec, bool visible);
@@ -293,6 +296,8 @@ void atltv_player_clock_flush(atltv_player_clock *clock);
 /* Gives -1 when no shared player is open, else whether the player takes the speed. */
 int atltv_player_clock_set_speed(atltv_player_clock *clock, double speed, double pitch);
 /* The app wrote PCM that the track drops: it gives the Sonic speed of ExoPlayer and the volume. */
+/* The milliseconds of silence that an AudioTrack with PCM must play next, so that the player can come to its position. */
+int atltv_player_take_sound_hold(void);
 void atltv_player_clock_written(atltv_player_clock *clock, int64_t bytes, int64_t bytes_per_second, float gain);
 void atltv_player_play(bool play);
 
