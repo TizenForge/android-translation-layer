@@ -8,6 +8,7 @@
   tvFonts,
   aot,
   profman,
+  ffmpeg,
   certs,
   data,
   symbols,
@@ -96,7 +97,7 @@ host.runCommand "android-runtime"
   cp ${atl}/framework.jar ${atl}/framework-res.apk ${atl}/tizen-app.apk $out_atl/
   cp ${certs}/* $out_atl/etc/security/cacerts/
   cp -P ${fonts}/* $out_atl/fonts/
-  cp ${backend}/lib/libtranslation_layer_main.so $out_atl/lib/
+  cp ${backend}/lib/libtranslation_layer_main.so ${ffmpeg}/lib/libatl_ffmpeg.so $out_atl/lib/
   mkdir -p $out_atl/share
   cp -r ${backend}/share/atltv $out_atl/share/
   install -Dm644 -t $out_atl/usr/share/zoneinfo ${backend}/share/atltv/tzdata/etc/tz/{tzdata,tz_version}

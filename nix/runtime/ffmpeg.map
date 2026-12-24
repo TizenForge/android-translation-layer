@@ -1,0 +1,17 @@
+{
+  global:
+    avcodec_version; avformat_version; avutil_version;
+    avformat_alloc_context; avformat_open_input; avformat_find_stream_info; avformat_close_input;
+    av_read_frame; av_seek_frame; avio_alloc_context; avio_context_free;
+    av_packet_alloc; av_packet_free; av_packet_unref;
+    av_malloc; av_free; av_freep; av_memdup; av_log_set_level; av_rescale_q; av_display_rotation_get;
+    av_dict_get; av_dict_set; av_dict_free; av_opt_get; av_opt_get_int;
+    avcodec_register_all; avcodec_find_decoder_by_name;
+    avcodec_alloc_context3; avcodec_free_context; avcodec_open2; avcodec_flush_buffers;
+    avcodec_parameters_alloc; avcodec_parameters_free;
+    avcodec_parameters_from_context; avcodec_parameters_to_context;
+    avcodec_send_packet; avcodec_receive_frame; avcodec_decode_audio4;
+    av_frame_alloc; av_frame_free; av_frame_unref;
+    av_frame_get_channels; av_frame_get_channel_layout; av_frame_get_sample_rate;
+  local: *;
+};

@@ -56,6 +56,7 @@ let
     desktopParts = target true;
     tvParts = target false;
     backend = scope.tvParts.backend;
+    ffmpeg = call ./runtime/ffmpeg.nix { };
     # The tools of the apk-wrapper crate: apk-wrap, apk-signers, apk-icon and apk-install.
     apkWrapper = flake.inputs.apk-wrapper.packages.x86_64-linux.default;
     certs = call ./runtime/certs.nix { };

@@ -4,34 +4,38 @@
   tv,
   aosp,
   flake,
+  ffmpeg,
   ...
 }:
 let
   inherit (host) lib;
   # The packages of the shared libraries that runtime.nix copies, and the sources that the backend links statically.
-  packages = with tv; [
-    boringssl-android
-    brotli
-    bzip2
-    elfutils
-    expat
-    freetype
-    giflib
-    harfbuzz
-    icu68
-    libbsd
-    libmd
-    libpng
-    libunwind
-    libwebp
-    lz4
-    sonic
-    sqlite
-    vixl
-    xz
-    zlib
-    stdenv.cc.cc
-  ];
+  packages =
+    with tv;
+    [
+      boringssl-android
+      brotli
+      bzip2
+      elfutils
+      expat
+      freetype
+      giflib
+      harfbuzz
+      icu68
+      libbsd
+      libmd
+      libpng
+      libunwind
+      libwebp
+      lz4
+      sonic
+      sqlite
+      vixl
+      xz
+      zlib
+      stdenv.cc.cc
+    ]
+    ++ [ ffmpeg ];
   repos = lib.filterAttrs (_: lib.isDerivation) aosp;
   source = lib.concatLines (
     map (p: "${p.pname or p.name} ${p.version or ""}: ${p.meta.homepage or p.src.url or ""}") packages
@@ -84,6 +88,8 @@ host.runCommand "android-runtime-licenses" { } ''
   The repositories of Android 12 (android-12.0.0_r34) in the folder aosp, including the fonts.
   A repository without a file there has the Apache License 2.0 (aosp/Apache-2.0.txt) in its file headers.
   libOpenSLES (https://gitlab.com/android_translation_layer/libopensles-standalone), Apache License 2.0.
+  FFmpeg in libatl_ffmpeg.so, GNU Lesser General Public License 2.1 or later (libraries/atl-ffmpeg). The files ffmpeg.nix and
+  tv-ffmpeg-packet.patch in nix/runtime of ATL have its build and its change.
   The CA certificates of Mozilla NSS, Mozilla Public License 2.0 (cacerts-MPL-2.0.txt).
   The font Lexend Deca, SIL Open Font License 1.1 (LexendDeca-OFL.txt).
   The time zone data of IANA, in the public domain.
