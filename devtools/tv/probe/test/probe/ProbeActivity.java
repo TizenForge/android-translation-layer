@@ -305,7 +305,7 @@ public class ProbeActivity extends Activity {
 			public void run() throws Exception {
 				line("media.surface", surfaceReady.await(10, TimeUnit.SECONDS), "expect true");
 				final MediaProbe media = new MediaProbe(context, surface);
-				for (final String clip : new String[] {"aac", "aac51", "vp9-aac", "dts", "truehd", "flac", "alac", "vorbis", "ac3", "eac3"}) {
+				for (final String clip : new String[] {"aac", "aac51", "vp9-aac", "dts", "truehd", "flac", "alac", "vorbis", "ac3", "eac3", "hevc-aac", "hevc-eac3"}) {
 					check("media.player " + clip, new Check() {
 						public void run() throws Exception {
 							line("media.player " + clip, media.player(clip + ".mkv"), "expect 2 tracks, a seek at 1000 to 1100 ms, and the end after about 3000 ms, or 2000 ms for vp9-aac");
@@ -319,6 +319,14 @@ public class ProbeActivity extends Activity {
 							line("media.codecs " + clip, media.codecs(clip, false), codecs);
 							if (clip.equals("dts.mkv") || clip.equals("truehd.mkv"))
 								line("media.after " + clip, media.player("aac.mkv"), "expect the result of media.player aac");
+						}
+					});
+				}
+				for (final String[] clips : new String[][] {{"ac3.mkv", "aac.mkv"}, {"hevc-aac.mkv", "eac3.mkv"}, {"aac.mkv", "flac.mkv"}}) {
+					final String name = "media.change " + clips[0] + " " + clips[1];
+					check(name, new Check() {
+						public void run() throws Exception {
+							line(name, media.change(clips[0], clips[1]), "expect changed, all outputs, and about 4000 ms");
 						}
 					});
 				}

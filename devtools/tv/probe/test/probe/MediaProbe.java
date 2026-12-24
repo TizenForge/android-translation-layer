@@ -1,6 +1,9 @@
 package test.probe;
 
 import android.content.Context;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
@@ -197,6 +200,86 @@ class MediaProbe {
 			release(tracks);
 			file.delete();
 		}
+	}
+
+	/** Plays the video and the sound of a file, and after 1.5 s the sound of another file, as ExoPlayer changes the audio track. */
+	String change(String name, String other) throws Exception {
+		File file = clip(name), next = clip(other);
+		List<Track> tracks = new ArrayList<Track>(), others = new ArrayList<Track>();
+		int size = AudioTrack.getMinBufferSize(48000, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
+		AudioTrack output = new AudioTrack(AudioManager.STREAM_MUSIC, 48000, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT, size, AudioTrack.MODE_STREAM);
+		try {
+			open(file, false, tracks);
+			output.play();
+			long start = SystemClock.uptimeMillis();
+			boolean changed = false, done = false;
+			int position = 0;
+			while (!done && SystemClock.uptimeMillis() - start < LIMIT_MS) {
+				position = (int)(output.getPlaybackHeadPosition() * 1000L / 48000);
+				done = true;
+				for (int i = 0; i < tracks.size(); i++) {
+					Track track = tracks.get(i);
+					if (!track.video && !changed && position > 1500) {
+						changed = true;
+						long at = track.lastUs;
+						track.codec.release();
+						track.codec = null;
+						track = sound(next);
+						others.add(tracks.set(i, track));
+						track.extractor.seekTo(at, MediaExtractor.SEEK_TO_CLOSEST_SYNC);
+					}
+					feed(track, false);
+					if (track.video)
+						drain(track);
+					else
+						write(track, output);
+					done &= track.outputDone;
+				}
+			}
+			int last = -1;
+			while (last != position && SystemClock.uptimeMillis() - start < LIMIT_MS) {
+				last = position;
+				Thread.sleep(500);
+				position = (int)(output.getPlaybackHeadPosition() * 1000L / 48000);
+			}
+			return (changed ? "changed" : "not changed") + (done ? ", all outputs" : ", no end") + ", the sound stops at " + position + " ms after " + (SystemClock.uptimeMillis() - start) + " ms";
+		} finally {
+			output.release();
+			release(tracks);
+			release(others);
+			file.delete();
+			next.delete();
+		}
+	}
+
+	private static Track sound(File file) throws IOException {
+		Track track = new Track();
+		track.extractor.setDataSource(file.getPath());
+		for (int i = 0; i < track.extractor.getTrackCount(); i++) {
+			MediaFormat format = track.extractor.getTrackFormat(i);
+			String mime = format.getString(MediaFormat.KEY_MIME);
+			if (mime.startsWith("audio/")) {
+				track.extractor.selectTrack(i);
+				track.codec = MediaCodec.createDecoderByType(mime);
+				track.codec.configure(format, null, null, 0);
+				track.codec.start();
+			}
+		}
+		return track;
+	}
+
+	private static void write(Track track, AudioTrack output) {
+		MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+		int index = track.outputDone ? -1 : track.codec.dequeueOutputBuffer(info, 1000);
+		if (index < 0)
+			return;
+		byte[] sound = new byte[info.size];
+		track.codec.getOutputBuffer(index).get(sound);
+		track.codec.releaseOutputBuffer(index, false);
+		output.write(sound, 0, sound.length);
+		track.outputDone = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+		if (!track.outputDone)
+			track.lastUs = info.presentationTimeUs;
 	}
 
 	private static void feed(Track track, boolean hdr10Plus) {

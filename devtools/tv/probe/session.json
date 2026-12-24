@@ -1,6 +1,6 @@
 {
   "apk": "atlprobe.apk",
-  "seconds": 180,
+  "seconds": 260,
   "options": [
     "-Xusejit:true",
     "-Xnoimage-dex2oat",

@@ -122,7 +122,7 @@ To see the log while `run.sh` runs, run `tizenforge log <package ID> --follow` i
 | `apk <apk> <session.json> <out dir> [files]` | runs an APK. It builds the ATL package and the wrapper of the APK, installs each when it changed, pushes the session and the files to the data folder of the wrapper, starts the app and waits for its end. The run replaces a wrapper of the same name that the site installed, and it leaves the app data of the wrapper |
 | `profile <app> <out dir> <profile dir>` | runs the debug wrapper of an app with its session and the profile options of ART, checks that the profile matches the APK and copies it to `<profile dir>/<app>.prof`. The profile of `framework.jar` stays in `<out dir>/framework.prof` |
 | `junit <module> <out dir> [seconds]` | runs a JUnit module of `tests/junit` and compares the result with the emulator, see [JUnit modules on the TV](#junit-modules-on-the-tv) |
-| `probe <out dir>` | plays short clips on the TV, see [Probe of the player](#probe-of-the-player) |
+| `probe <out dir> [files]` | plays short clips on the TV, see [Probe of the player](#probe-of-the-player) |
 | `times <out dir>` | prints the start times of a run. `app` and `apk` print them at the end |
 | `emu <session.json> <apk or -> <out dir>` | drives the steps of a session in the Android TV emulator and saves a screen for each step with a capture name. `-` keeps the installed app |
 | `compare <session.json> <tv dir> <emu dir> <out dir>` | puts the captures of a TV run and of `emu` side by side and prints the difference of each pair. `sessions/smarttube-compare.json` has capture names. Run it with `SESSION=` on the TV and with `emu` |
@@ -252,8 +252,9 @@ Do only the rows of the area that changed.
 
 `devtools/tv/run.sh probe <out dir>` makes short clips of sound formats, HDR and 25 frames each second. It plays them on the TV and writes the results to `art.log`. Use it after a change of the player, the codecs or the FFmpeg headers. It passes with these results:
 
-- Each `media.player` line has two tracks, a seek at 1000 to 1100 ms and the end of the clip. The clips have AAC, AAC 5.1, VP9 with AAC, DTS, TrueHD, FLAC, ALAC, Vorbis, AC-3 and E-AC-3 sound. The `vp9-aac` clip ends after about 2000 ms.
+- Each `media.player` line has two tracks, a seek at 1000 to 1100 ms and the end of the clip. The clips have AAC, AAC 5.1, VP9 with AAC, DTS, TrueHD, FLAC, ALAC, Vorbis, AC-3 and E-AC-3 sound, and HEVC with AAC and E-AC-3. The `vp9-aac` clip ends after about 2000 ms.
 - Each `media.codecs` line has all packets, all outputs and the end. The clips are AAC with 5.1 channels, VP9 1080p60 with AAC, DTS, TrueHD, HDR10 in VP9 and AV1, and the VP9 clip again with an HDR10+ message.
+- Each `media.change` line has the change, all outputs and a sound that stops at about 4000 ms. The test changes the codec of the sound during the video, as ExoPlayer does.
 - Each `media.after` line and the `media.after_leave` line have the result of `media.player aac`. DTS and TrueHD sound goes to the TV as PCM with 5.1 channels. A player of such sound that closes before its start must not stop the next AAC video. `media.codecs` never starts the player, and `media.leave` closes it while it prepares.
 - `display.pal_mode` is 50, and `display.pal_video` gives 100 outputs.
 - The log has `media: video colors` and no `media: no ... decoder`.

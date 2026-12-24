@@ -5,7 +5,7 @@
 #   run.sh profile <app> <out dir> <profile dir>       runs the debug wrapper of an app with sessions/<app>.json and the
 #                                                      profile options of ART, checks the profile and copies it to <profile dir>/<app>.prof
 #   run.sh junit <module> <out dir> [seconds]          runs a module of tests/junit (default 60 s) and compares it with the emulator
-#   run.sh probe <out dir>                             runs devtools/tv/probe, which logs the values that ATL takes from the TV
+#   run.sh probe <out dir> [files]                     runs devtools/tv/probe, which logs the values that ATL takes from the TV
 #   run.sh times <out dir>                             prints the start times of a run
 #   run.sh emu <session.json> <apk or -> <out dir>     drives the steps of a session in the Android TV emulator
 #   run.sh compare <session.json> <tv dir> <emu dir> <out dir>  compares the captures of the TV and of the emulator
@@ -88,7 +88,7 @@ probe_apk() {
 
 run_probe() {
   out=$(realpath -m "$1")
-  run_apk "$(probe_apk)" "$tools/probe/session.json" "$out"
+  run_apk "$(probe_apk)" "$tools/probe/session.json" "$out" "${@:2}"
   tr -d '\r\000' < "$out/art.log" | grep -a 'atlprobe: ' | tee "$out/probe.txt"
 }
 
