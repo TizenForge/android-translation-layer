@@ -1,0 +1,24 @@
+#!/bin/sh
+# Starts the ART and the native code of an ATL package on the libraries of a TV in qemu. It needs the platform,
+# loader and art-standalone repositories next to this one. use: tests/firmware/run <folder of the ATL build> <root of an unpacked firmware>
+set -eu
+package=$(realpath "$1")
+root=$(realpath "$2")
+cd "$(dirname "$0")/../.."
+here=$PWD
+work=$(mktemp -d)
+trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
+TIZEN_VERSION=$(sed -E '1!d; s/.* ([0-9]+\.[0-9]+)\.[0-9]+ .*/\1/' "$root/etc/tizen-release")
+export here package work TIZEN_VERSION
+cd ../platform
+python3 -I tests/firmware/prefix.py "$root" "$work/tv"
+nix develop -c sh -eu -c '
+  cc=$CARGO_TARGET_ARMV5TE_UNKNOWN_LINUX_GNUEABI_LINKER
+  qemu=${CARGO_TARGET_ARMV5TE_UNKNOWN_LINUX_GNUEABI_RUNNER%% *}
+  mkdir -p "$work/root/res/app" "$work/data"
+  $cc -O1 -shared -fPIC -fvisibility=hidden -I"$here/../art-standalone/libnativehelper/include/nativehelper" "$here/tests/firmware/start.c" -o "$work/root/res/app/libstart.so" -Wl,-z,lazy -Wl,--allow-shlib-undefined
+  $cc -O1 -DSTART=1 "$here/../loader/crates/tizenforge-loader/tests/host.c" -o "$work/host" -rdynamic -ldl
+  # The loader takes its functions from the process, which has these libraries on the TV because of .NET.
+  ANDROID_DATA=$work/data ATL_ROOT=$package/unsigned/shared/res timeout 280 $qemu -E LD_PRELOAD=libgcc_s.so.1:libpthread.so.0:librt.so.1:libm.so.6 -L "$work/tv" "$work/host" \
+    "$package/unsigned/bin/libtfloader.so" "$work/root" "$work/data" libstart.so || { cat "$work/data/host.log"; exit 1; }
+'
