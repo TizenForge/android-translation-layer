@@ -261,6 +261,8 @@ unsafe extern "C" fn atltv_codec_rendered(codec: *const Codec, render: bool, pts
     let codec = unsafe { &*codec };
     if codec.stream() == EsStream::Audio {
         codec.player.lock().audio_released();
+    } else {
+        codec.player.lock().first_frame.released(pts_us, render);
     }
     if !render || codec.stream() != EsStream::Video {
         return;

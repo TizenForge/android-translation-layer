@@ -65,6 +65,7 @@ extern "C" fn atltv_player_clock_new(rate: i32) -> *mut Clock {
     };
     let mut state = player.lock();
     if !state.streams[AUDIO].configured {
+        state.plays_own_sound();
         return std::ptr::null_mut();
     }
     if state.track_speed != 1.0 {

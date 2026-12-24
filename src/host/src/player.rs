@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hasher};
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::thread::{JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
@@ -16,6 +16,7 @@ use tizenforge_system_drm::code as drm_code;
 use crate::backend::{self, lock, log};
 use crate::drm::Crypto;
 use crate::es::{self, Closed, Es, Result, Signals};
+use crate::first_frame::{self, FirstFrame};
 use crate::format::{self, ADTS_RATES, Format};
 use crate::pace::{self, CatchUp, MAX_RATE, Pace};
 use crate::video_size::video_size;
@@ -42,6 +43,8 @@ const SEEK_AUDIO_WAIT: Duration = Duration::from_secs(5);
 const PREPARE_LIMIT: Duration = Duration::from_secs(3);
 /// TrueHD needs up to 128 packets until its first sync.
 const SILENT_LIMIT: u32 = 256;
+/// An app shows the frames that it chose before a pause within this time.
+const LATE_FRAME: Duration = Duration::from_millis(300);
 
 static SHARED: Mutex<Option<Arc<Player>>> = Mutex::new(None);
 static CLOSING: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
@@ -574,6 +577,9 @@ pub fn release(player: &Arc<Player>) {
         *shared = None;
     }
     close(std::mem::replace(&mut state.es, Box::new(Closed)));
+    if state.own_sound && !state.started {
+        SOUND_WAITS.store(false, Ordering::SeqCst);
+    }
     state.closed = true;
     state.started = false;
     OPEN_PLAYERS.fetch_sub(1, Ordering::SeqCst);
@@ -692,6 +698,14 @@ pub struct State {
     buffered_track: bool,
     pace: Pace,
     catching_up: bool,
+    /// The app decodes its sound itself and plays it as PCM.
+    own_sound: bool,
+    pub(crate) first_frame: FirstFrame,
+    /// The packets of `first_frame` go to the player now.
+    replaying: bool,
+    /// The position that the player got before its prepare.
+    start_ms: i64,
+    paused_at: Option<Instant>,
     packet: Vec<u8>,
     last_report: Option<Instant>,
     volume: u32,
@@ -749,6 +763,11 @@ impl State {
             buffered_track: false,
             pace: Pace::default(),
             catching_up: false,
+            own_sound: false,
+            first_frame: FirstFrame::default(),
+            replaying: false,
+            start_ms: -1,
+            paused_at: None,
             packet: Vec::new(),
             last_report: None,
             volume: 100,
@@ -955,13 +974,107 @@ impl State {
         log!("media: starting player");
         call("start", self.es.start());
         self.started = true;
+        SOUND_WAITS.store(false, Ordering::SeqCst);
         let audio = self.streams[AUDIO].first_pts_ms;
         let video = self.streams[VIDEO].first_pts_ms;
         let clock = self.es.playing_ms().ok();
         log!("media: initial PTS audio {audio} video {video} clock {clock:?}");
         backend::media_started();
+        if self.own_sound && !self.streams[AUDIO].configured {
+            self.speed = *lock(&OWN_SOUND_SPEED);
+            self.catching_up = true;
+        }
         if self.speed != 1.0 {
             self.apply_speed();
+        }
+    }
+
+    /// The sound that the app plays itself starts with the player. The app makes no call while it waits for the sound, so a
+    /// thread starts the player after its prepare.
+    fn sound_waits(&self) {
+        SOUND_WAITS.store(true, Ordering::SeqCst);
+        let player = self.player.clone();
+        std::thread::spawn(move || {
+            let begin = Instant::now();
+            while let Some(player) = player.upgrade() {
+                let mut state = player.lock();
+                state.start_if_requested();
+                if state.started || state.paused || state.closed {
+                    return;
+                }
+                if begin.elapsed() > PREPARE_LIMIT {
+                    log!("media: the sound does not wait longer for the player");
+                    SOUND_WAITS.store(false, Ordering::SeqCst);
+                    return;
+                }
+                drop(state);
+                drop(player);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        });
+    }
+
+    /// Keeps a packet until the start position is known. Gives false for a packet that goes to the player.
+    fn keep_for_first_frame(&mut self, stream: EsStream, data: Option<&[u8]>, pts_us: i64) -> bool {
+        let Some(data) = data.filter(|_| stream == EsStream::Video && self.own_sound && !self.prepare_called && !self.replaying) else {
+            return false;
+        };
+        if self.streams[AUDIO].configured {
+            return false;
+        }
+        if self.first_frame.packets.is_empty() {
+            let player = self.player.clone();
+            std::thread::spawn(move || {
+                while let Some(player) = player.upgrade()
+                    && player.lock().replay_first_frames()
+                {
+                    drop(player);
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            });
+        }
+        let hdr10_plus = std::mem::take(&mut self.hdr.hdr10_plus);
+        self.first_frame.push(first_frame::Packet { pts_us, data: data.to_vec(), hdr10_plus }, Instant::now());
+        let s = &mut self.streams[VIDEO];
+        if let Some(picture) = s.format.and_then(|format| video_size(format, data)) {
+            s.picture = picture;
+        }
+        let output = Output { pts_us, size: s.output_size, flags: 0, picture: s.picture };
+        s.add_output(stream, output);
+        true
+    }
+
+    /// Gives the kept packets to the player when the start position is known. Gives false when no packet is left.
+    fn replay_first_frames(&mut self) -> bool {
+        if self.closed || self.first_frame.packets.is_empty() {
+            return false;
+        }
+        if !self.prepare_called {
+            let Some(start_us) = self.first_frame.found(Instant::now()) else { return true };
+            let first_us = self.first_frame.packets.front().map_or(start_us, |packet| packet.pts_us);
+            self.start_ms = start_us / 1000;
+            if start_us > first_us {
+                log!("media: the packets start at {} ms and the video at {} ms", first_us / 1000, self.start_ms);
+                call("seek", self.es.seek(self.start_ms as u64));
+            }
+        }
+        self.replaying = true;
+        while let Some(packet) = self.first_frame.packets.pop_front() {
+            self.hdr.hdr10_plus = packet.hdr10_plus.clone();
+            if self.queue(EsStream::Video, Some(&packet.data), packet.pts_us) == 1 {
+                self.first_frame.packets.push_front(packet);
+                break;
+            }
+        }
+        self.replaying = false;
+        self.hdr.hdr10_plus.clear();
+        !self.first_frame.packets.is_empty()
+    }
+
+    /// The app made an AudioTrack for PCM after its video codec, so no audio codec follows.
+    pub fn plays_own_sound(&mut self) {
+        if self.streams[VIDEO].configured && self.audio_codecs == 0 {
+            self.own_sound = true;
         }
     }
 
@@ -1057,6 +1170,10 @@ impl State {
         if *renders < 2 {
             return;
         }
+        // The app can show a frame that it chose before the pause. Its AudioTrack then resumes the player.
+        if self.own_sound && self.paused && self.paused_at.is_some_and(|at| at.elapsed() < LATE_FRAME) {
+            return;
+        }
         if self.started && self.paused {
             self.resume();
         }
@@ -1077,7 +1194,7 @@ impl State {
         if configured == 2 {
             return true;
         }
-        configured == self.codecs && (self.video_only || first.elapsed() > Duration::from_secs(2))
+        configured == self.codecs && (self.video_only || self.own_sound || first.elapsed() > Duration::from_secs(2))
     }
 
     fn fast_prepare(&self) -> bool {
@@ -1222,7 +1339,8 @@ impl State {
     }
 
     fn feed_allows(&mut self, last: i64) -> bool {
-        let clock = if self.started { self.playing_ms() } else { self.streams.iter().map(|s| s.first_pts_ms).max().unwrap_or(0) };
+        let clock =
+            if self.started { self.playing_ms() } else { self.streams.iter().map(|s| s.first_pts_ms).fold(self.start_ms, i64::max) };
         // A prepared player that waits for the start needs no more packets, but a preparation can need them.
         let running = if self.prepared() { self.started && !self.paused } else { true };
         self.feed.allows(last, clock, self.speed, running, Instant::now())
@@ -1254,6 +1372,12 @@ impl State {
     pub fn queue_secure(&mut self, stream: EsStream, data: Option<&[u8]>, crypto: Option<&Crypto>, pts_us: i64) -> i32 {
         let k = stream as usize;
         self.streams[k].config_open = false;
+        if self.keep_for_first_frame(stream, data, pts_us) {
+            return 0;
+        }
+        if !self.replaying && !self.first_frame.packets.is_empty() {
+            return 1;
+        }
         let mut sound = None;
         if stream == EsStream::Audio
             && self.streams[AUDIO].format.is_some_and(|format| format.software().is_some())
@@ -1457,7 +1581,9 @@ impl State {
         if s.outputs.len() >= MAX_OUTPUTS {
             s.outputs.pop_front();
         }
-        s.add_output(stream, output);
+        if !self.replaying {
+            s.add_output(stream, output);
+        }
         0
     }
 
@@ -1468,6 +1594,8 @@ impl State {
         let output = self.streams[stream as usize].take_output(stream)?;
         if stream == EsStream::Audio {
             self.speed_decoded += output.size as i64;
+        } else if self.own_sound && !self.prepare_called {
+            self.first_frame.taken(output.pts_us, Instant::now());
         }
         Some(output)
     }
@@ -1580,6 +1708,9 @@ impl State {
         if speed != self.speed {
             self.set_speed(speed);
             self.catching_up = video_only;
+            if self.own_sound {
+                *lock(&OWN_SOUND_SPEED) = speed;
+            }
         }
         // The clock of the AudioTrack follows the player, but without a stream for the sound the player must follow the app.
         if self.catching_up && self.started && !self.paused {
@@ -1656,6 +1787,9 @@ impl State {
             if !self.start_requested {
                 log!("media: play requested");
             }
+            if self.own_sound && !self.started && !self.streams[AUDIO].configured {
+                self.sound_waits();
+            }
             self.start_requested = true;
             if self.started && self.paused {
                 self.resume();
@@ -1666,6 +1800,8 @@ impl State {
             self.paused = false;
         } else if !self.paused {
             self.paused = true;
+            self.paused_at = Some(Instant::now());
+            SOUND_WAITS.store(false, Ordering::SeqCst);
             if self.started {
                 call("pause", self.es.pause());
                 log!("media: paused at {} ms", self.playing_ms());
@@ -1674,6 +1810,17 @@ impl State {
             }
         }
     }
+}
+
+/// The last speed of the sound that the app plays itself. A new player starts with it, for example after a seek.
+static OWN_SOUND_SPEED: Mutex<f64> = Mutex::new(1.0);
+
+/// The sound that the app plays itself waits for the start of the player.
+static SOUND_WAITS: AtomicBool = AtomicBool::new(false);
+
+#[unsafe(no_mangle)]
+extern "C" fn atltv_player_sound_waits() -> bool {
+    SOUND_WAITS.load(Ordering::SeqCst)
 }
 
 /// The time for which the sound that the app plays itself must wait for the player.
@@ -2032,6 +2179,48 @@ mod tests {
             state.track_written(100_000, 100_000, 1.0);
         }
         assert_eq!(state.speed, 2.0);
+    }
+
+    #[test]
+    fn a_player_for_an_app_with_its_own_sound_prepares_at_once() {
+        let player = player();
+        let mut state = player.lock();
+        state.codecs = 1;
+        state.set_video_format(1280, 720, 25.0);
+        state.configure_video(Format::H264, &[]);
+        assert!(!state.ready_to_prepare());
+        state.plays_own_sound();
+        assert!(state.ready_to_prepare());
+    }
+
+    #[test]
+    fn a_video_with_own_sound_starts_at_the_first_kept_frame() {
+        let player = player();
+        let mut state = player.lock();
+        state.codecs = 1;
+        state.set_video_format(1280, 720, 25.0);
+        state.configure_video(Format::H264, &[]);
+        state.plays_own_sound();
+        for n in 0..20 {
+            assert_eq!(state.queue(EsStream::Video, Some(&[1]), n * 40_000), 0);
+        }
+        assert!(!state.prepare_called);
+        let now = Instant::now();
+        state.first_frame.taken(0, now);
+        state.first_frame.released(0, false);
+        state.first_frame.released(400_000, true);
+        while state.replay_first_frames() {}
+        assert!(state.prepare_called);
+        assert_eq!(state.start_ms, 400);
+        assert_eq!(state.streams[VIDEO].submitted, 20);
+        assert_eq!(state.streams[VIDEO].outputs.len(), 20);
+        state.play(true);
+        assert!(state.started);
+        assert!((400..500).contains(&state.playing_ms()));
+        let mut renders = 5;
+        state.play(false);
+        state.rendered(&mut renders);
+        assert!(state.paused);
     }
 
     #[test]

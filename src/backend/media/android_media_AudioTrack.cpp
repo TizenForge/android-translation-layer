@@ -33,6 +33,7 @@ struct ClockTrack {
 	int64_t wall_frames = 0;
 	int64_t pcm_frames = 0;
 	int underruns = 0;
+	bool waits = false;
 	std::chrono::steady_clock::time_point since{};
 };
 
@@ -59,6 +60,16 @@ int64_t frames_since(const ClockTrack &t)
 	return (int64_t)(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t.since).count() * t.speed * t.rate / 1000000);
 }
 
+// A PCM track can wait for the start of the hardware player, and its position then stops. Call with out_mutex held.
+bool waits_for_player(ClockTrack &t)
+{
+	if (t.waits && !atltv_player_sound_waits()) {
+		t.waits = false;
+		t.since = std::chrono::steady_clock::now();
+	}
+	return t.waits;
+}
+
 // A PCM track plays its frames from the first write at its rate and stops when it has no frames, as the output of AudioFlinger does.
 // Call with out_mutex held, except for a track on the player clock.
 int64_t played_frames(Track &track)
@@ -66,7 +77,7 @@ int64_t played_frames(Track &track)
 	ClockTrack &t = track.clock;
 	if (int64_t frames; !t.pcm && atltv_player_clock_played(t.player, &frames))
 		return frames;
-	if (!t.playing)
+	if (!t.playing || waits_for_player(t))
 		return t.wall_frames;
 	return t.wall_frames + std::clamp<int64_t>(frames_since(t), 0, std::max<int64_t>(t.pcm_frames - t.wall_frames, 0));
 }
@@ -75,7 +86,7 @@ int64_t played_frames(Track &track)
 void hold(Track &track, int ms)
 {
 	ClockTrack &t = track.clock;
-	if (!t.playing)
+	if (!t.playing || waits_for_player(t))
 		return;
 	t.wall_frames = played_frames(track);
 	t.since = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
@@ -87,7 +98,7 @@ void hold(Track &track, int ms)
 // Call before new frames are added to a PCM track: after an underrun, the output starts again with the new frames.
 void restart_if_drained(ClockTrack &t)
 {
-	if (t.playing && frames_since(t) >= t.pcm_frames - t.wall_frames) {
+	if (t.playing && !waits_for_player(t) && frames_since(t) >= t.pcm_frames - t.wall_frames) {
 		if (t.pcm_frames > t.wall_frames)
 			t.underruns++;
 		t.wall_frames = t.pcm_frames;
@@ -181,6 +192,10 @@ void track_writer(Track *track)
 		track->wake.wait(lock, [track] { return track->released || (track->clock.playing && track->out.prepared() && !track->queue.empty()); });
 		if (track->released)
 			break;
+		if (waits_for_player(track->clock)) {
+			track->wake.wait_for(lock, std::chrono::milliseconds(5));
+			continue;
+		}
 		double speed = track->clock.speed, pitch = track->clock.pitch;
 		size_t chunk_bytes = (size_t)std::max(track->clock.rate / 50 * speed, 1.0) * channels * 2;
 		size_t bytes = std::min(track->queue.size(), chunk_bytes);
@@ -363,12 +378,16 @@ EXPORT void Java_android_media_AudioTrack_native_1play(JNIEnv *env, jobject self
 	Track *track = ref.get();
 	if (!track)
 		return;
+	const bool drives_player = !track->independent;
+	if (drives_player && track->clock.pcm)
+		atltv_player_play(true);
 	{
 		std::lock_guard lock(track->out_mutex);
 		ClockTrack &t = track->clock;
 		if (!t.playing) {
 			t.playing = true;
 			t.since = std::chrono::steady_clock::now();
+			t.waits = t.pcm && drives_player && atltv_player_sound_waits();
 		}
 		// As AudioTrack::start, the position starts at 0 at the first play and at the first play after a stop or a flush.
 		if (!t.pcm)
@@ -384,7 +403,7 @@ EXPORT void Java_android_media_AudioTrack_native_1play(JNIEnv *env, jobject self
 		}
 		track->wake.notify_all();
 	}
-	if (!track->independent)
+	if (drives_player && !track->clock.pcm)
 		atltv_player_play(true);
 }
 

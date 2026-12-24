@@ -13,6 +13,7 @@ mod codec;
 mod drm;
 mod es;
 mod feedback;
+mod first_frame;
 mod format;
 mod inputs;
 mod installer;

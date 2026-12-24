@@ -296,6 +296,8 @@ void atltv_player_clock_flush(atltv_player_clock *clock);
 /* Gives -1 when no shared player is open, else whether the player takes the speed. */
 int atltv_player_clock_set_speed(atltv_player_clock *clock, double speed, double pitch);
 /* The app wrote PCM that the track drops: it gives the Sonic speed of ExoPlayer and the volume. */
+/* An AudioTrack with PCM must wait, because the player of its video has not started. */
+bool atltv_player_sound_waits(void);
 /* The milliseconds of silence that an AudioTrack with PCM must play next, so that the player can come to its position. */
 int atltv_player_take_sound_hold(void);
 void atltv_player_clock_written(atltv_player_clock *clock, int64_t bytes, int64_t bytes_per_second, float gain);
