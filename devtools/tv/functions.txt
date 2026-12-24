@@ -1,0 +1,50 @@
+EC_GROUP_get0_order	none, only a text in the static BoringSSL of libjavacrypto.so
+EC_GROUP_get_curve	none, only a text in the static BoringSSL of libjavacrypto.so
+EC_KEY_set_ex_data	none, only a text in the static BoringSSL of libjavacrypto.so
+EC_POINT_get_affine_coordinates	none, only a text in the static BoringSSL of libjavacrypto.so
+EC_POINT_set_affine_coordinates	none, only a text in the static BoringSSL of libjavacrypto.so
+HMAC_CTX_free	none, only a text in the static BoringSSL of libjavacrypto.so
+HMAC_CTX_new	none, only a text in the static BoringSSL of libjavacrypto.so
+SSL_clear_options	none, only a text in the static BoringSSL of libjavacrypto.so
+SSL_set_options	none, only a text in the static BoringSSL of libjavacrypto.so
+X509_CRL_get_REVOKED	none, only a text in the static BoringSSL of libjavacrypto.so
+X509_CRL_get_lastUpdate	none, only a text in the static BoringSSL of libjavacrypto.so
+X509_CRL_get_nextUpdate	none, only a text in the static BoringSSL of libjavacrypto.so
+X509_CRL_get_version	none, only a text in the static BoringSSL of libjavacrypto.so
+X509_get_version	none, only a text in the static BoringSSL of libjavacrypto.so
+aul_get_default_app	none, the host asks app_operation_get_current_app and vconf
+aul_set_auto_restart	none, the host starts the app again with an alarm
+aul_unset_auto_restart	none, the host starts the app again with an alarm
+avio_context_free	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
+copy_file_range	none, the Rust standard library has another way
+esplusplayer_activate	no video through the hardware decoder
+esplusplayer_deactivate	no video through the hardware decoder
+esplusplayer_destroy	no video through the hardware decoder
+esplusplayer_get_volume	no video through the hardware decoder
+esplusplayer_set_app_info	no video through the hardware decoder
+esplusplayer_set_audio_stream_info	no video through the hardware decoder
+esplusplayer_set_low_latency_mode	no video through the hardware decoder
+esplusplayer_set_playback_rate	no video through the hardware decoder
+esplusplayer_set_submit_data_type	no video through the hardware decoder
+esplusplayer_set_surface_display	no video through the hardware decoder
+esplusplayer_set_video_stream_info	no video through the hardware decoder
+esplusplayer_set_volume	no video through the hardware decoder
+esplusplayer_switch_audio_stream_onthefly	no video through the hardware decoder
+ewk_intercept_request_view_get	a request is given to the app only when one WebView is open
+getrandom	none, the Rust standard library has another way
+libavcodec.so.58	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
+libavformat.so.58	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
+libavutil.so.56	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
+memfd_create	none, libcore uses the system call
+posix_spawn_file_actions_addchdir_np	none, the Rust standard library has another way
+pthread_mutex_clocklock	none, only a text for the errors of libpthread_bio.so.0
+ri_free_video_decoder_list	none, the codec list comes from ri_get_video_category_id
+ri_get_video_decoder_list	none, the codec list comes from ri_get_video_category_id
+ri_vcodec_get_max_resolution	none, the codec list comes from ri_get_video_category_id
+ri_vcodec_get_name	none, the codec list comes from ri_get_video_category_id
+ri_vdec_get_codec_first	none, the codec list comes from ri_get_video_category_id
+ri_vdec_get_codec_next	none, the codec list comes from ri_get_video_category_id
+ri_vdec_get_id	none, the codec list comes from ri_get_video_category_id
+ri_vdec_list_get_first	none, the codec list comes from ri_get_video_category_id
+ri_vdec_list_get_next	none, the codec list comes from ri_get_video_category_id
+statx	none, the Rust standard library has another way

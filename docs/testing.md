@@ -67,6 +67,16 @@ The test opens the rows of the kind `keep` but does not change them, because a c
 
 A run needs about 1 GB in the out folder. When the disk is full, the log of the desktop build stops, and the test reports "the desktop build does not answer".
 
+## Functions of another TV
+
+`devtools/tv/functions.py` finds the libraries and functions of the TV that ATL uses and that another firmware does not have. It takes the ATL package, the system files of a TV that runs ATL and the unpacked root of the other firmware:
+
+```sh
+devtools/tv/functions.py io.github.tizenforge.atl.tpk /path/to/tizen-7 /path/to/tizen-5
+```
+
+`functions.txt` has each known absent name with its effect. A new absent name gives the exit status 1. Add another way to ATL, or add the name to the file with its effect. The tool compares names, not signatures or behaviour. The firmware is not public, so `tests/run` does not run the tool.
+
 ## Runs on the TV
 
 No test of `tests/run` needs the TV. The tools in `devtools/tv` start an app on the TV to find a fault that the desktop build does not show. They need [tizenforge](https://github.com/TizenForge/tizenforge). `run.sh` takes `tizenforge` from `PATH`. When `PATH` has no `tizenforge`, it builds the field `tizenforge` of the [site](#site). The tizenforge must have the command `tizenforge log`.

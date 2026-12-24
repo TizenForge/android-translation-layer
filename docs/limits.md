@@ -177,7 +177,7 @@ The public packages of 4.0 to 10.0 have `libpulse.so.0`, `libcapi-media-sound-po
 Do the work in this order. Start with 6.0.
 
 1. Find a TV or a tester. The public emulators are x86.
-2. Compare the library functions.
+2. Compare the library functions, see [Functions of another TV](testing.md#functions-of-another-tv).
 3. Install the `minimal` template of the platform.
 4. Collect the facts of the TV.
 5. Start an app without video.
