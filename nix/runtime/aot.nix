@@ -52,9 +52,16 @@ let
       --image=$out/arm/boot.art --oat-file=$out/arm/boot.oat --oat-location=${bootDir}/oat/arm/boot.oat \
       --base=0x70000000 --compiler-filter=speed --image-format=uncompressed > dex2oat.log 2>&1 || { cat dex2oat.log; exit 1; }
   '';
+  bootClassPath = lib.concatMapStringsSep ":" jar bootJars;
+  bootLocations = lib.concatMapStringsSep ":" location bootJars;
 in
 {
-  inherit boot jars;
+  inherit
+    boot
+    jars
+    bootClassPath
+    bootLocations
+    ;
   deviceOptions =
     parent:
     target

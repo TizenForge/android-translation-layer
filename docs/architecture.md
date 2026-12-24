@@ -290,6 +290,27 @@ These parts work on all versions from 4.0:
 - The path `/lib/ld-linux.so.3` exists.
 - All functions of `audio_out` and `metadata_extractor` that the host uses exist.
 - The compositor of 4.0, 5.5, 7 and 10 has `wl_shell` and `tizen_policy`. `libwayland-client` has all functions that the apps use.
-- The runtime builds against glibc 2.24, so the glibc functions exist from 4.0. The check compares names, not behaviour.
+- The runtime builds against glibc 2.24, so the glibc functions exist from 4.0. The check compares names, not behaviour. The newest symbol version that the runtime needs is `GLIBC_2.18`.
+- All functions of EFL, PulseAudio, Wayland, GLES 2 and the application framework that the host and the backend use exist, except the ones of the next table.
+
+These libraries and functions are absent from the public packages of 4.0, 5.0 and 5.5. The firmware of a TV can have more libraries than the public packages. The host opens each one at its first use, so an absent one does not stop the start of an app.
+
+| absent | effect |
+| --- | --- |
+| `libesplusplayer.so` | no video through the hardware decoder |
+| `libavcodec.so.58`, `libavformat.so.58`, `libavutil.so.56` | no software audio decoder and no FFmpeg demuxer |
+| `libavcodec_common.so.55`, `libavutil_common.so.52` | no audio decoder of Samsung |
+| `libtv-resource-information.so.1` | no codec list of the TV |
+| `libdrmdecrypt.so.0` | no protected video |
+| `libsec-video-capture.so.0` | no picture of the video |
+| `libdns_sd.so` | no service discovery with `NsdManager` |
+| `aul_set_auto_restart`, `aul_unset_auto_restart` | the host cannot use the automatic restart of the TV |
+| `aul_get_default_app` | the host cannot read the Home app |
+
+### Code from files
+
+UEP of Tizen 4 and 5 refuses an executable mapping of an unsigned file and permits executable anonymous memory. The loader, the bionic linker and ART first map the code from the file. If the TV refuses this, they copy the code into anonymous memory. The JIT then uses one anonymous view of its code cache instead of a shared `memfd`. A copy is private to each app. The code of the boot image alone takes about 18 MB in each app.
+
+The check `uep` simulates the refusal with qemu, see [tests/run](testing.md#testsrun). No TV with Tizen 4 or 5 ran ATL yet.
 
 [Tizen before 6.5](limits.md#tizen-before-65) lists the work for the older versions.

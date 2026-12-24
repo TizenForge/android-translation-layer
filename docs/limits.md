@@ -167,7 +167,7 @@ These points are also unknown for 4.0 to 6.0:
 - The functions of `libGLESv1_CM`. The public packages can answer this.
 - The private `libtv-resource-information.so.1` of the codec list.
 - The system FFmpeg `libavcodec.so.58` and `libavutil.so.56` of the software audio decoder. The S90C has them, but they are not a public API.
-- The kernel and its features for ART, and the rules for executable memory.
+- The kernel and its features for ART. [Code from files](architecture.md#code-from-files) describes the rules for executable memory.
 - The CPU. The runtime needs ARMv7 with NEON and VFPv4.
 - The OpenGL ES extensions for Skia, the free memory and the disk space.
 - Web pages in Chromium 56 to 76.

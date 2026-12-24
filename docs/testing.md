@@ -24,6 +24,7 @@ The emulator with Android 12 is the reference. It ran each test APK once, and th
 | `desktop-shutdown` | an app ends while a thread blocks in a socket read, and `DestroyJavaVM` takes at most 500 ms |
 | `api-level` | the framework has no member newer than API level 31 |
 | `aosp-list` | the class list of `src/aosp-exceptions.txt`, see [Exceptions](architecture.md#exceptions) |
+| `uep` | the ARM builds of ART and the bionic linker run through qemu. They map code from the file, and they copy it when a simulated UEP of Tizen 4 and 5 refuses the file |
 | `wrapper-compare` | the packages of `apk-wrapper` against `nix/tv/wrap.nix` and `tizenforge-sign` |
 | `host-test`, `host-debug`, `host-clippy`, `host-format` | the tests, a debug build, clippy and rustfmt of `src/host` |
 

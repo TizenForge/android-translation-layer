@@ -145,6 +145,7 @@
       };
       checks.${system} =
         import ./tests { inherit pkgs nix; }
+        // import ./tests/uep.nix { inherit pkgs nix; }
         // import ./tests/wrapper.nix {
           inherit pkgs loader;
           apkWrapper = self.inputs.apk-wrapper;
