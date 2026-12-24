@@ -179,7 +179,7 @@ void ramp_gain(std::vector<uint8_t> &pcm, int channels, const float (&from)[2], 
 }
 
 // The track buffer goes to audio_out on a thread of the track, as AudioFlinger reads it, so write and play never wait for the output.
-// A write to a paused audio_out blocks, so release unprepares the output to end it.
+// A write to a paused audio_out waits for the next play, so release unprepares the output to end it.
 void track_writer(Track *track)
 {
 	std::vector<uint8_t> chunk;
@@ -394,8 +394,8 @@ EXPORT void Java_android_media_AudioTrack_native_1play(JNIEnv *env, jobject self
 			atltv_player_clock_start(t.player);
 		AudioOut &out = track->out;
 		audio_out_play(out, true);
-		if (out.handle && !out.prepared())
-			track->out_failed = true;
+		if (out.handle)
+			track->out_failed = !out.prepared();
 		if (out.prepared() && !track->writer && !track->released) {
 			track->writer = true;
 			track->refs++;

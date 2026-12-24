@@ -304,8 +304,10 @@ void atltv_player_clock_written(atltv_player_clock *clock, int64_t bytes, int64_
 void atltv_player_play(bool play);
 
 /* The PCM output for 16-bit samples with 1 or 2 channels. open gives NULL on an error, and the other functions give a
-   negative value on an error. write blocks until the output takes the samples and gives the number of written bytes.
-   One thread can flush or unprepare while another writes, and unprepare ends that write. close also stops the output. */
+   negative value on an error. write blocks until the output takes the samples and gives the number of written bytes. On
+   a paused output it waits until the next play. One thread can pause, flush or unprepare while another writes, and flush
+   and unprepare end that write. When the sound server takes no samples for 6 s, these calls fail. close also stops the
+   output. */
 atltv_audio_out *atltv_audio_out_open(int rate, int channels);
 void atltv_audio_out_close(atltv_audio_out *out);
 int atltv_audio_out_unprepare(atltv_audio_out *out);
