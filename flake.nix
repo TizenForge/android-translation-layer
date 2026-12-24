@@ -111,6 +111,7 @@
         }
         // { inherit buildId; };
       atl = atlPackage { symbols = false; };
+      ffmpegTests = import ./tests/ffmpeg.nix { inherit pkgs nix; };
       wrap =
         app:
         import ./nix/tv/wrap.nix (
@@ -154,6 +155,7 @@
       checks.${system} =
         import ./tests { inherit pkgs nix; }
         // import ./tests/uep.nix { inherit pkgs nix; }
+        // { inherit (ffmpegTests) ffmpeg; }
         // import ./tests/wrapper.nix {
           inherit pkgs loader;
           apkWrapper = self.inputs.apk-wrapper;
@@ -161,6 +163,10 @@
         // pkgs.lib.mapAttrs' (name: pkgs.lib.nameValuePair "host-${name}") atl.checks
         // {
           host-test = nix.desktopParts.atlHost.checks.test;
+          host-tests = atl.checks.tests.overrideAttrs {
+            ATL_TEST_FFMPEG = "${nix.ffmpeg}/lib/libatl_ffmpeg.so";
+            ATL_TEST_PACKETS = ffmpegTests.packets;
+          };
         };
       apps.${system} = atl.apps // {
         desktop = script "desktop" "tests/desktop/run.sh" "Run an APK in the x86 desktop build";

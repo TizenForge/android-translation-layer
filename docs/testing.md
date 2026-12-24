@@ -26,8 +26,9 @@ The emulator with Android 12 is the reference. It ran each test APK once, and th
 | `aosp-list` | the class list of `src/aosp-exceptions.txt`, see [Exceptions](architecture.md#exceptions) |
 | `device-fonts` | each system font of ATL has a file on Tizen 5.0 and 7, from the lists of font files in `tests/device-fonts` |
 | `uep` | the ARM builds of ART and the bionic linker run through qemu. They map code from the file, and they copy it when a simulated UEP of Tizen 4 and 5 refuses the file |
+| `ffmpeg` | the demuxer and the software audio player of the TV backend run through qemu with the [private FFmpeg](architecture.md#ffmpeg). Generated clips give the tracks, the packets and the sound of the desktop build. Libraries with other versions stand in for the FFmpeg of the TV |
 | `wrapper-compare` | the packages of `apk-wrapper` against `nix/tv/wrap.nix` and `tizenforge-sign` |
-| `host-test`, `host-debug`, `host-clippy`, `host-format` | the tests, a debug build, clippy and rustfmt of `src/host` |
+| `host-test`, `host-tests`, `host-debug`, `host-clippy`, `host-format` | the tests on x86, the tests on ARM through qemu, a debug build, clippy and rustfmt of `src/host`. `host-tests` also decodes FLAC, ALAC and Vorbis with the private FFmpeg |
 
 Each folder of `tests/` has the files of one kind of check, and `tests/default.nix` makes the checks. Only `tests/projectivy` is a separate tool, see [Projectivy Launcher](#projectivy-launcher).
 
