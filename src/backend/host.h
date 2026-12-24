@@ -538,6 +538,8 @@ typedef struct atltv_web_question atltv_web_question;
 /* Starts the engine thread at the first call. arguments is a comma list of Chromium switches. */
 bool atltv_web_start(const char *arguments, float density, const char *hidden, const char *proxy);
 bool atltv_web_used(void);
+/* The Chromium version that the apps get. The text stays valid. */
+const char *atltv_web_engine_version(void);
 atltv_web *atltv_web_create(void *java);
 void atltv_web_forget(atltv_web *web);
 void atltv_web_prewarm(void);

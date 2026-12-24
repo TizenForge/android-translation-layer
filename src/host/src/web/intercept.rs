@@ -3,11 +3,12 @@
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 use tizenforge_webview::{InterceptRequest, Response};
 
 use super::queue::Queue;
-use super::{CONFIG, Shared, WEBS, post, prefix, web, web_of};
+use super::{CONFIG, Shared, WEBS, engine, post, prefix, web, web_of};
 use crate::backend::{c_text, lock, log, text_of};
 
 /// A request of a page that waits for shouldInterceptRequest.
@@ -15,9 +16,38 @@ pub struct Intercept {
     shared: Arc<Shared>,
     url: CString,
     method: CString,
-    answer: Mutex<Option<Option<Reply>>>,
-    answered: Condvar,
+    answer: Answer,
 }
+
+/// The answer of the Java thread. Without a `Reply`, the request goes to the network.
+#[derive(Default)]
+struct Answer {
+    reply: Mutex<Option<Option<Reply>>>,
+    given: Condvar,
+}
+
+impl Answer {
+    fn give(&self, reply: Option<Reply>) {
+        *lock(&self.reply) = Some(reply);
+        self.given.notify_all();
+    }
+
+    /// Gives `Err` when no answer came before the limit.
+    fn wait(&self, limit: Option<Duration>) -> Result<Option<Reply>, ()> {
+        let reply = lock(&self.reply);
+        let mut reply = match limit {
+            None => self.given.wait_while(reply, |reply| reply.is_none()).unwrap_or_else(|poisoned| poisoned.into_inner()),
+            Some(limit) => {
+                let wait = self.given.wait_timeout_while(reply, limit, |reply| reply.is_none());
+                wait.unwrap_or_else(|poisoned| poisoned.into_inner()).0
+            }
+        };
+        reply.take().ok_or(())
+    }
+}
+
+/// The limit for an engine that waits on its IO thread, where a Java method that needs another request never ends.
+const IO_THREAD_LIMIT: Duration = Duration::from_secs(5);
 
 struct Reply {
     status: i32,
@@ -52,17 +82,14 @@ fn on_intercept(request: InterceptRequest) {
         request.ignore();
         return;
     };
-    let it = Arc::new(Intercept {
-        shared,
-        url: c_text(&request.url()),
-        method: c_text(&request.method()),
-        answer: Mutex::new(None),
-        answered: Condvar::new(),
-    });
+    let it = Arc::new(Intercept { shared, url: c_text(&request.url()), method: c_text(&request.method()), answer: Answer::default() });
     INTERCEPTS.push(it.clone());
-    let answer = it.answered.wait_while(lock(&it.answer), |answer| answer.is_none()).unwrap_or_else(|poisoned| poisoned.into_inner());
-    let Some(Some(reply)) = answer.as_ref() else {
-        drop(answer);
+    let io_thread = CONFIG.get().is_some_and(|config| config.hide_network_service) || engine::intercepts_on_io_thread();
+    let answer = it.answer.wait(io_thread.then_some(IO_THREAD_LIMIT));
+    if answer.is_err() {
+        log!("webview: no intercept answer in 5 s, so the request goes to the network: {}", prefix(&it.url.to_string_lossy(), 100));
+    }
+    let Ok(Some(reply)) = answer else {
         request.ignore();
         return;
     };
@@ -141,6 +168,30 @@ unsafe extern "C" fn atltv_web_intercept_answer(
             body: if body.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(body, size) }.to_vec() },
         }
     });
-    *lock(&it.answer) = Some(reply);
-    it.answered.notify_all();
+    it.answer.give(reply);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_request_without_an_answer_continues_after_the_limit() {
+        let answer = Answer::default();
+        assert!(answer.wait(Some(Duration::from_millis(20))).is_err());
+        answer.give(None);
+        assert!(matches!(answer.wait(Some(Duration::ZERO)), Ok(None)));
+    }
+
+    #[test]
+    fn a_request_without_a_limit_waits_for_the_answer() {
+        let answer = Answer::default();
+        std::thread::scope(|scope| {
+            let request = scope.spawn(|| answer.wait(None));
+            std::thread::sleep(Duration::from_millis(50));
+            assert!(!request.is_finished());
+            answer.give(None);
+            assert!(matches!(request.join().unwrap(), Ok(None)));
+        });
+    }
 }

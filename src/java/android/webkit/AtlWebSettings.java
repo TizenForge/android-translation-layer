@@ -6,7 +6,7 @@ import android.os.Build;
 
 /* The settings of one WebView. The engine of the TV takes only the user agent and JavaScript. */
 final class AtlWebSettings extends WebSettings {
-	static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 12; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.31 Safari/537.36";
+	static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 12; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + WebView.native_engineVersion() + " Safari/537.36";
 
 	private final WebView view;
 	private String userAgent = USER_AGENT;

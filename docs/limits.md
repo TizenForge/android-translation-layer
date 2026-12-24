@@ -153,7 +153,8 @@ ATL leaves out the parts below, because no known app needs them.
 No work on these versions is planned. [Tizen versions](architecture.md#tizen-versions) has the table of the versions. Each version also needs the work of the newer versions.
 
 - 6.0 needs a second player. Without it, an app starts but plays no video through the hardware decoder.
-- 6.0 and 6.5 need the shim for `ewk_intercept_request_view_get`. With one open WebView, the shim returns that view. With more than one, it returns no view and the request goes to the network.
+- 4.0 to 6.5 have no `ewk_intercept_request_view_get`. With one open WebView, the host takes that view for `shouldInterceptRequest`. With more than one, the request goes to the network. This code exists, and `-Datltv.ewk_hide` tests it on Tizen 7.
+- 4.0 to 5.5 (Chromium 56 to 69) call `shouldInterceptRequest` while their IO thread waits. A request without an answer in 5 s goes to the network. `-Datltv.ewk_hide=network_service` sets this limit on Tizen 7.
 
 The second player is the largest part. The host uses `libesplusplayer.so` through `EsPlayer` of `tizenforge`, behind the trait `Es` in `src/host/src/es.rs`. Tizen 4.0 to 6.0 need a second backend on the public player `libcapi-media-player.so.0`. It has `player_set_media_stream_info`, `player_push_media_stream`, the buffer and seek callbacks, the position and rate functions and the display functions. The versions with nanoseconds exist from 5.0. The public player also exists in 7.0, so a first version can be tested on the Tizen 7 TV. Only an old TV can answer these points:
 

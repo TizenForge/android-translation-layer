@@ -272,6 +272,8 @@ void webview_prewarm(JNIEnv *env)
 
 extern "C" __attribute__((visibility("default"))) int atltv_webview_used() { return atltv_web_used(); }
 
+EXPORT jstring Java_android_webkit_WebView_native_1engineVersion(JNIEnv *env, jclass) { return env->NewStringUTF(atltv_web_engine_version()); }
+
 // The handle is 0 without an engine, and then each call on it does nothing.
 EXPORT jlong Java_android_webkit_WebView_native_1create(JNIEnv *env, jobject self)
 {

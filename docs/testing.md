@@ -190,7 +190,7 @@ These ART options change a run:
 | `-Datltv.extras=<key>=<value>;…` | gives the start intent these extras |
 | `-Datltv.capture=<ms>,…` | saves the screen at these times |
 | `-Datltv.mute=true` | plays no sound |
-| `-Datltv.ewk_hide=<function>,…` | hides WebView functions of the TV, to test the code for a Tizen version that does not have them |
+| `-Datltv.ewk_hide=<function>,…` | hides WebView functions of the TV, to test the code for a Tizen version that does not have them. `network_service` sets the time limit of `shouldInterceptRequest` for the engines before Chromium 76 |
 | `-Datltv.trace=<start ms>,<length ms>` | samples all Java threads every 1 ms into `trace.bin` of the data folder |
 | `-Datltv.capture_from=playback` | counts the capture times from the start of the playback |
 | `-Datltv.instrument=<class>` | starts this instrumentation, also as `<package>/<class>` |

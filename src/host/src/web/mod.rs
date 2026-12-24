@@ -14,6 +14,7 @@ use tizenforge_webview::{CookiePolicy, Engine, FindOptions, HttpMethod, Key, Loo
 use crate::backend::{backend, c_text, lock, log, text_of};
 
 mod bridge;
+mod engine;
 mod intercept;
 mod navigation;
 mod queue;
@@ -76,6 +77,7 @@ struct Config {
     proxy: String,
     hide_offscreen: bool,
     hide_view_get: bool,
+    hide_network_service: bool,
 }
 
 static CONFIG: OnceLock<Config> = OnceLock::new();
@@ -120,6 +122,7 @@ fn start(property: &str, density: f32, hide: &str, proxy: &str) -> bool {
             proxy: proxy.to_owned(),
             hide_offscreen: hidden(hide, "ewk_view_offscreen_rendering_enabled_set"),
             hide_view_get: hidden(hide, "ewk_intercept_request_view_get"),
+            hide_network_service: hidden(hide, "network_service"),
         });
         let arguments = arguments(property, density);
         let _ = SCALE.set(scale_of(&arguments));

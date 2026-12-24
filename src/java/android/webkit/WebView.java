@@ -289,7 +289,7 @@ public class WebView extends AbsoluteLayout
 	public static PackageInfo getCurrentWebViewPackage() {
 		PackageInfo info = new PackageInfo();
 		info.packageName = "com.google.android.webview";
-		info.versionName = "94.0.4606.31";
+		info.versionName = native_engineVersion();
 		return info;
 	}
 
@@ -1004,6 +1004,7 @@ public class WebView extends AbsoluteLayout
 		return new Object();
 	}
 
+	static native String native_engineVersion();
 	private native long native_create();
 	private native void native_loadDataWithBaseURL(long widget, String baseUrl, String data, String mimeType, String encoding);
 	private native void native_loadUrl(long widget, String url, String method, String[] headers, byte[] body);
