@@ -70,7 +70,8 @@ This page lists the parts of ATL that stay as they are, with the reason, and the
   - The player plays at most at speed 2. At speed 2 it cannot go faster to come to the sound, so the sound of the app stops for about 1 s. At a higher speed, the picture stays behind.
   - The time stamps of a stream must not jump. An app that jumps must flush the codec first.
   - The TV player has no DTS, TrueHD, FLAC, ALAC and Vorbis. The host decodes them on the CPU and gives PCM with at most 5.1 channels to the player. So a receiver gets no DTS or TrueHD bitstream and no Atmos or DTS:X objects.
-  - An encrypted stream of these formats gives an error. So does a stream whose first 256 packets give no sound. The FFmpeg of the TV is version 4.4 and does not decode FLAC with 32 bits for each sample.
+  - An encrypted stream of these formats gives an error. So does a stream whose first 256 packets give no sound. The FFmpeg of the TV and the private FFmpeg of ATL have version 4.4 and do not decode FLAC with 32 bits for each sample.
+  - The private FFmpeg has no DTS and no TrueHD decoder. A TV without these decoders does not list the two formats.
 - The TV selects the display output rate from the video: 50 Hz for 25 and 50 frames each second, 60 Hz for other videos. The display mode and `Surface.setFrameRate` do not change it.
 - `MediaPlayer` has no DRM and reports no subtitle tracks inside a file. Two files with video cannot play at the same time, because the TV has one video decoder for each app (MP4-01). A file without video plays through FFmpeg and `audio_out`.
 - `MediaExtractor` reads only files without encryption.
@@ -167,7 +168,7 @@ These points are also unknown for 4.0 to 6.0:
 
 - The functions of `libGLESv1_CM`. The public packages can answer this.
 - The private `libtv-resource-information.so.1` of the codec list on 4.0, 5.5 and 6.0. The firmware of a TV with 5.0 has it without the decoder list.
-- The system FFmpeg `libavcodec.so.58` and `libavutil.so.56` of the software audio decoder. The S90C has them, but they are not a public API.
+- The private FFmpeg of ATL on a real TV. It ran only in qemu, also with the files of the firmware 1510.0 with Tizen 5.0, see [FFmpeg](architecture.md#ffmpeg).
 - The kernel and its features for ART. [Code from files](architecture.md#code-from-files) describes the rules for executable memory.
 - The CPU. The runtime needs ARMv7 with NEON and VFPv4.
 - The OpenGL ES extensions for Skia, the free memory and the disk space.

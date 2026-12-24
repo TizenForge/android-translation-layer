@@ -299,9 +299,10 @@ These libraries and functions are absent from the public packages of 4.0, 5.0 an
 
 | absent | effect |
 | --- | --- |
-| `libesplusplayer.so` | no video through the hardware decoder |
-| `libavcodec.so.58`, `libavformat.so.58`, `libavutil.so.56` | no software audio decoder and no FFmpeg demuxer |
-| `libavcodec_common.so.55`, `libavutil_common.so.52` | no audio decoder of Samsung |
+| `libesplusplayer.so` with `esplusplayer_set_surface_display` | ATL uses the [public media player](#two-players) |
+| `player_push_media_stream`, `player_set_display_webapp`, `media_packet_create` | without both players, apps get no codecs, and the log says so |
+| `libavcodec.so.58`, `libavformat.so.58`, `libavutil.so.56` | ATL uses its [private FFmpeg](#ffmpeg) |
+| `libavcodec_common.so.55`, `libavutil_common.so.52` | no DTS and no TrueHD. The private FFmpeg decodes FLAC, ALAC and Vorbis |
 | `libtv-resource-information.so.1` | no codec list of the TV. If only its decoder list is absent, the codecs come from `ri_get_video_category_id` |
 | `libdrmdecrypt.so.0` | no protected video |
 | `libsec-video-capture.so.0` | no picture of the video |
@@ -310,6 +311,20 @@ These libraries and functions are absent from the public packages of 4.0, 5.0 an
 | `aul_get_default_app` | the host reads the Home app with `app_operation_get_current_app`, and then from vconf |
 
 The firmware of a TV with Tizen 5.0 has `libdns_sd.so` and `libtv-resource-information.so.1`. The mDNS daemon does not run there until net-config starts it, so the host asks net-config for it when the first request fails. [Functions of another TV](testing.md#functions-of-another-tv) compares a firmware with ATL.
+
+### FFmpeg
+
+The backend uses FFmpeg for the containers that the MP4 parser of `MediaExtractor` does not know, and for a `MediaPlayer` file without video. Tizen 7 has FFmpeg 4.4 with one more field in `AVPacket`. The libraries of other versions have other structures. The firmware 1510.0 with Tizen 5.0 has Libav with `libavformat.so.57`. Tizen 6.5 has FFmpeg 4.3.1 with the file names of Tizen 7.
+
+`src/backend/media/ffmpeg.cpp` therefore opens the libraries of the TV and compares the full version of all three with the version of the headers. The versions of Tizen 7 are 56.70.100 for `avutil`, 58.134.100 for `avcodec` and 58.76.100 for `avformat`. If one version differs, the backend uses the private FFmpeg `libatl_ffmpeg.so` of the ATL package and writes this to the log.
+
+`nix/runtime/ffmpeg.nix` builds the private FFmpeg with these properties:
+
+- It is FFmpeg 4.4 with the field of the TV, so the backend uses one set of headers for both.
+- It has the demuxers, parsers and audio decoders that ATL uses. The decoders of H.264 and HEVC are there only because FFmpeg reads the picture size of a transport stream with them. It has no DTS and no TrueHD decoder, by decision of the owner.
+- It is one library of 2.2 MB. `nix/runtime/ffmpeg.map` lists its public functions, and its own calls stay in the library. So it does not mix with the FFmpeg that `libmmfile_formats.so.0` of the TV loads.
+
+`AudioDecoder` of `tizenforge` decodes the sound for `MediaCodec`. It takes each decoder from `libavcodec_common.so.55` of the TV, and from the private FFmpeg if the TV does not have it. The library of Tizen 5.0 has the same name but lacks functions, so the file name tells nothing. `MediaCodecList` lists only the decoders that one of the two libraries really has. `src/host/src/software.rs` asks the library of the TV once and keeps the answer in the file `software-decoders` in the data folder of the app. It asks again when the size or the time of the library changes, that is after a firmware update.
 
 ### Code from files
 
