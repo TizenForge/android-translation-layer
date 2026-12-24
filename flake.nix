@@ -37,8 +37,29 @@
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
+      # ART takes an hour to build, so a change of these files must not build it again.
+      withoutDocs =
+        source:
+        builtins.path {
+          name = "source";
+          path = source;
+          filter =
+            path: _:
+            !(builtins.elem (pkgs.lib.removePrefix "${source}/" path) [
+              ".github"
+              "README.md"
+              "docs"
+              "icon.svg"
+            ]);
+        };
       nix = import ./nix {
-        flake = self;
+        flake = self // {
+          inputs =
+            self.inputs
+            // pkgs.lib.genAttrs [ "art-standalone" "bionic-translation" ] (
+              name: withoutDocs self.inputs.${name}
+            );
+        };
         tvHost = atl.native;
       };
       atlRoot = "/opt/usr/apps/io.github.tizenforge.atl/shared/res";
