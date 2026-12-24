@@ -332,7 +332,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-app"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#a3882ea4cba3cd88fa79cf022074613c6fac255a"
+source = "git+https://github.com/TizenForge/platform.git#3359ca4dd1f1e640eed38cde950aa34223f7c113"
 dependencies = [
  "libc",
  "log",
@@ -342,7 +342,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-gamepad"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#a3882ea4cba3cd88fa79cf022074613c6fac255a"
+source = "git+https://github.com/TizenForge/platform.git#3359ca4dd1f1e640eed38cde950aa34223f7c113"
 dependencies = [
  "libc",
  "log",
@@ -353,9 +353,10 @@ dependencies = [
 [[package]]
 name = "tizenforge-media"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#a3882ea4cba3cd88fa79cf022074613c6fac255a"
+source = "git+https://github.com/TizenForge/platform.git#3359ca4dd1f1e640eed38cde950aa34223f7c113"
 dependencies = [
  "libc",
+ "libloading",
  "log",
  "tizenforge-app",
  "tizenforge-sys",
@@ -364,7 +365,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-packages"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#a3882ea4cba3cd88fa79cf022074613c6fac255a"
+source = "git+https://github.com/TizenForge/platform.git#3359ca4dd1f1e640eed38cde950aa34223f7c113"
 dependencies = [
  "libc",
  "log",
@@ -375,7 +376,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-speech"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#a3882ea4cba3cd88fa79cf022074613c6fac255a"
+source = "git+https://github.com/TizenForge/platform.git#3359ca4dd1f1e640eed38cde950aa34223f7c113"
 dependencies = [
  "libc",
  "log",
@@ -386,7 +387,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-sys"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#a3882ea4cba3cd88fa79cf022074613c6fac255a"
+source = "git+https://github.com/TizenForge/platform.git#3359ca4dd1f1e640eed38cde950aa34223f7c113"
 dependencies = [
  "libc",
  "libloading",
@@ -395,7 +396,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-system"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#a3882ea4cba3cd88fa79cf022074613c6fac255a"
+source = "git+https://github.com/TizenForge/platform.git#3359ca4dd1f1e640eed38cde950aa34223f7c113"
 dependencies = [
  "libc",
  "log",
@@ -406,8 +407,8 @@ dependencies = [
 
 [[package]]
 name = "tizenforge-system-client"
-version = "0.2.0"
-source = "git+https://github.com/TizenForge/system.git#be90e5b19b252989a3e09913a50a2f8f4a7c51d5"
+version = "0.2.3"
+source = "git+https://github.com/TizenForge/system.git#99c507ba1764a2166874d058d80491f05098e56f"
 dependencies = [
  "tizenforge-app",
  "tizenforge-packages",
@@ -416,13 +417,13 @@ dependencies = [
 
 [[package]]
 name = "tizenforge-system-drm"
-version = "0.2.0"
-source = "git+https://github.com/TizenForge/system.git#be90e5b19b252989a3e09913a50a2f8f4a7c51d5"
+version = "0.2.3"
+source = "git+https://github.com/TizenForge/system.git#99c507ba1764a2166874d058d80491f05098e56f"
 
 [[package]]
 name = "tizenforge-system-protocol"
-version = "0.2.0"
-source = "git+https://github.com/TizenForge/system.git#be90e5b19b252989a3e09913a50a2f8f4a7c51d5"
+version = "0.2.3"
+source = "git+https://github.com/TizenForge/system.git#99c507ba1764a2166874d058d80491f05098e56f"
 dependencies = [
  "tizenforge-app",
 ]
@@ -430,7 +431,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-webview"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#a3882ea4cba3cd88fa79cf022074613c6fac255a"
+source = "git+https://github.com/TizenForge/platform.git#3359ca4dd1f1e640eed38cde950aa34223f7c113"
 dependencies = [
  "libc",
  "tizenforge-app",
@@ -440,7 +441,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-window"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#a3882ea4cba3cd88fa79cf022074613c6fac255a"
+source = "git+https://github.com/TizenForge/platform.git#3359ca4dd1f1e640eed38cde950aa34223f7c113"
 dependencies = [
  "glow",
  "khronos-egl",
