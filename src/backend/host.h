@@ -285,6 +285,8 @@ uint8_t *atltv_ndk_codec_output(atltv_ndk_codec *codec, size_t *size);
 void atltv_ndk_codec_queue_input(atltv_ndk_codec *codec, size_t offset, size_t size, int64_t pts_us, uint32_t flags);
 /* Gives an output index, -1 for a try again or -2 for a format change. */
 long atltv_ndk_codec_dequeue_output(atltv_ndk_codec *codec, int64_t *pts_us, bool *eos, int64_t timeout_us);
+/* A frame without a time has `time_ns` 0. */
+void atltv_ndk_codec_release_output(atltv_ndk_codec *codec, size_t index, bool render, int64_t time_ns);
 void atltv_ndk_codec_flush(atltv_ndk_codec *codec);
 void atltv_ndk_codec_size(const atltv_ndk_codec *codec, int *width, int *height);
 

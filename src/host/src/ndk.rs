@@ -39,6 +39,9 @@ struct Queues {
     /// The timestamps of the outputs and their end of stream flag, in presentation order.
     outputs: VecDeque<(i64, bool)>,
     next_output: usize,
+    /// The timestamps of the outputs that the app has, by index. The end of the stream has none.
+    taken: [Option<i64>; OUTPUT_INDICES],
+    renders: i32,
 }
 
 pub struct NdkCodec {
@@ -116,9 +119,7 @@ unsafe extern "C" fn atltv_ndk_codec_configure(codec: *const NdkCodec, width: i3
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_ndk_codec_start(codec: *const NdkCodec) {
-    let codec = unsafe { &*codec };
-    codec.stopped.store(false, Ordering::SeqCst);
-    codec.player.lock().start_requested = true;
+    unsafe { &*codec }.stopped.store(false, Ordering::SeqCst);
 }
 
 #[unsafe(no_mangle)]
@@ -214,6 +215,8 @@ unsafe extern "C" fn atltv_ndk_codec_dequeue_output(codec: *const NdkCodec, pts_
                     eos.write(end);
                 }
                 let index = queues.next_output % OUTPUT_INDICES;
+                queues.taken[index] = (!end).then_some(pts);
+                state.frame_taken(pts);
                 queues.next_output += 1;
                 return index as c_long;
             }
@@ -228,12 +231,29 @@ unsafe extern "C" fn atltv_ndk_codec_dequeue_output(codec: *const NdkCodec, pts_
     }
 }
 
+/// VLC drops the frames before the target of a seek, and it gives a time for each frame that it shows.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn atltv_ndk_codec_release_output(codec: *const NdkCodec, index: usize, render: bool, time_ns: i64) {
+    let codec = unsafe { &*codec };
+    let (mut queues, mut state) = codec.lock();
+    let Some(pts_us) = queues.taken.get_mut(index).and_then(Option::take) else { return };
+    state.video_released(pts_us, render);
+    if render {
+        state.rendered(&mut queues.renders);
+        if time_ns > 0 {
+            state.frame_released(pts_us, time_ns / 1000);
+        }
+    }
+}
+
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_ndk_codec_flush(codec: *const NdkCodec) {
     let codec = unsafe { &*codec };
     let (mut queues, mut state) = codec.lock();
     queues.backlog.clear();
     queues.outputs.clear();
+    queues.taken = [None; OUTPUT_INDICES];
+    queues.renders = 0;
     codec.flushes.fetch_add(1, Ordering::SeqCst);
     state.mark_flushed(EsStream::Video);
 }

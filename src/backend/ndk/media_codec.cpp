@@ -86,9 +86,17 @@ EXPORT uint8_t *AMediaCodec_getOutputBuffer(atltv_ndk_codec *codec, size_t, size
 	return atltv_ndk_codec_output(codec, size);
 }
 
-EXPORT int AMediaCodec_releaseOutputBuffer(atltv_ndk_codec *, size_t, bool) { return 0; }
+EXPORT int AMediaCodec_releaseOutputBuffer(atltv_ndk_codec *codec, size_t index, bool render)
+{
+	atltv_ndk_codec_release_output(codec, index, render, 0);
+	return 0;
+}
 
-EXPORT int AMediaCodec_releaseOutputBufferAtTime(atltv_ndk_codec *, size_t, int64_t) { return 0; }
+EXPORT int AMediaCodec_releaseOutputBufferAtTime(atltv_ndk_codec *codec, size_t index, int64_t time_ns)
+{
+	atltv_ndk_codec_release_output(codec, index, true, time_ns);
+	return 0;
+}
 
 EXPORT int AMediaCodec_flush(atltv_ndk_codec *codec)
 {

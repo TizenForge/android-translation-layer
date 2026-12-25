@@ -952,7 +952,8 @@ impl State {
         let video = VideoConfig { format, width, height, fps: s.fps };
         call("set_video_stream_info", video.info().map_or_else(no_codec, |info| self.es.set_video(&info)));
         self.streams[VIDEO].configured = true;
-        self.track_before_codec(*lock(&PCM_TRACK));
+        // Native code also decodes the sound itself.
+        self.own_sound = true;
         log!("media: NDK video {} {width}x{height}", format.name());
     }
 
@@ -1341,7 +1342,7 @@ impl State {
     /// The app released an output of the video codec. After a seek it drops the frames before its target. The sound can also
     /// begin long before the target, for example at the start of a segment of YouTube, and the player then waits there.
     pub fn video_released(&mut self, pts_us: i64, render: bool) {
-        self.first_frame.released(pts_us, render);
+        self.first_frame.released(pts_us, render, Instant::now());
         let ms = pts_us / 1000;
         if !render {
             if !self.runs() {
@@ -1741,10 +1742,17 @@ impl State {
         let output = self.streams[stream as usize].take_output(stream)?;
         if stream == EsStream::Audio {
             self.speed_decoded += output.size as i64;
-        } else if self.own_sound && !self.prepare_called {
-            self.first_frame.taken(output.pts_us, Instant::now());
+        } else {
+            self.frame_taken(output.pts_us);
         }
         Some(output)
+    }
+
+    /// The app got an output of the video codec.
+    pub fn frame_taken(&mut self, pts_us: i64) {
+        if self.own_sound && !self.prepare_called {
+            self.first_frame.taken(pts_us, Instant::now());
+        }
     }
 
     pub fn flush(&mut self, stream: EsStream) {
@@ -1767,6 +1775,8 @@ impl State {
         self.pending[stream as usize] = None;
         if stream == EsStream::Audio {
             self.forget_sound();
+        } else {
+            self.first_frame = FirstFrame::default();
         }
         let s = &mut self.streams[stream as usize];
         if self.flush_seeked || (s.first_pts_ms >= 0 && !waiting) {
@@ -2415,8 +2425,8 @@ mod tests {
         assert!(!state.prepare_called);
         let now = Instant::now();
         state.first_frame.taken(0, now);
-        state.first_frame.released(0, false);
-        state.first_frame.released(400_000, true);
+        state.first_frame.released(0, false, now);
+        state.first_frame.released(400_000, true, now);
         while state.replay_first_frames() {}
         assert!(state.prepare_called);
         assert_eq!(state.start_ms, 400);

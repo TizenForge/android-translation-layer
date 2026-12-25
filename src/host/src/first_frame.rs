@@ -35,9 +35,12 @@ impl FirstFrame {
         self.taken.push_back((pts_us, now));
     }
 
-    pub fn released(&mut self, pts_us: i64, render: bool) {
+    pub fn released(&mut self, pts_us: i64, render: bool, now: Instant) {
         if render {
             self.rendered.get_or_insert(pts_us);
+        } else if self.since.is_some() {
+            // The app still looks for its first frame.
+            self.since = Some(now);
         }
         self.taken.retain(|(pts, _)| *pts != pts_us);
     }
@@ -65,15 +68,27 @@ mod tests {
         }
         for n in 0..3 {
             first.taken(n * 1000, at(n as u64));
-            first.released(n * 1000, false);
+            first.released(n * 1000, false, at(n as u64));
         }
         assert_eq!(first.found(at(500)), None);
         first.taken(3000, at(500));
         first.taken(4000, at(501));
         assert_eq!(first.found(at(510)), None);
         assert_eq!(first.found(at(530)), Some(3000));
-        first.released(3000, true);
+        first.released(3000, true, at(530));
         assert_eq!(first.found(at(531)), Some(3000));
+    }
+
+    #[test]
+    fn an_app_that_still_drops_frames_gets_more_time() {
+        let start = Instant::now();
+        let mut first = FirstFrame::default();
+        first.push(Packet { pts_us: 0, data: Vec::new(), hdr10_plus: Vec::new() }, start);
+        let dropped = start + Duration::from_millis(900);
+        first.taken(0, dropped);
+        first.released(0, false, dropped);
+        assert_eq!(first.found(start + LIMIT), None);
+        assert_eq!(first.found(dropped + LIMIT), Some(0));
     }
 
     #[test]
