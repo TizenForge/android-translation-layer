@@ -430,6 +430,7 @@ extern "C" int atltv_main(JNIEnv *env, atltv_host *host)
 		backend.gr->releaseResourcesAndAbandonContext();
 	backend.surface.reset();
 	backend.gr.reset();
+	call_static_void(env, "com/android/internal/os/RuntimeInit", "startExit", "()V");
 	end_app_threads(env);
 	shut_down_network_sockets();
 	return 0;

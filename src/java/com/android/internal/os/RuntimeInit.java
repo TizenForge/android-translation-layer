@@ -92,6 +92,28 @@ public class RuntimeInit {
 		Thread.setUncaughtExceptionPreHandler(loggingHandler);
 		Thread.setDefaultUncaughtExceptionHandler(new KillApplicationHandler(loggingHandler));
 		MimeMap.setDefaultSupplier(DefaultMimeMapFactory::create);
+		initializeCyclicClasses();
+	}
+
+	/**
+	 * Each of these classes and one of its subclasses or helpers need each other during their initialization. Two threads
+	 * that start with different ones wait for each other forever. The zygote of Android initializes them before the app.
+	 */
+	private static void initializeCyclicClasses() {
+		String[] names = {"android.net.Uri", "android.net.Uri$Part", "android.os.StrictMode", "android.graphics.ColorSpace",
+			"android.net.MacAddress", "javax.microedition.khronos.egl.EGLContext", "java.util.TimeZone", "sun.util.calendar.CalendarSystem"};
+		try {
+			for (String name : names)
+				Class.forName(name);
+		} catch (ClassNotFoundException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** The end of the process interrupts the app threads, so their exceptions are not crashes. The backend calls this. */
+	private static void startExit() {
+		Thread.setUncaughtExceptionPreHandler(null);
+		Thread.setDefaultUncaughtExceptionHandler((t, e) -> Slog.w(TAG, "exit: thread " + t.getName() + " ended with " + e));
 	}
 
 	// Log.wtf does not end the process on a user build.
