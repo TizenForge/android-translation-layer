@@ -29,6 +29,12 @@ public class WebViewTest extends WebTestCase {
 		assertEquals("about:blank", url[0]);
 		assertNotNull(clients[0]);
 		assertSame(chrome, clients[1]);
+		waitFor("the height of the page", new Condition() {
+			@Override
+			public boolean done() {
+				return view.getContentHeight() > 0;
+			}
+		});
 	}
 
 	public void testEvaluateJavascriptAnswersLaterOnTheMainThread() {

@@ -427,6 +427,7 @@ public class WebView extends AbsoluteLayout
 	}
 
 	private String mainUrl = "";
+	private int contentHeight;
 	// Android reports the history URL of loadDataWithBaseURL until the page goes to another URL.
 	private String historyUrl;
 	private String dataBaseUrl;
@@ -447,6 +448,14 @@ public class WebView extends AbsoluteLayout
 		}
 		if (loadState == /*WEBKIT_LOAD_STARTED*/ 0)
 			channels.pageStarted();
+		if (loadState == /*WEBKIT_LOAD_FINISHED*/ 3)
+			evaluateJavascript("document.documentElement?document.documentElement.scrollHeight:0", height -> {
+				try {
+					contentHeight = (int)Double.parseDouble(height);
+				} catch (NumberFormatException e) {
+					contentHeight = 0;
+				}
+			});
 		if (loadState == /*WEBKIT_LOAD_STARTED*/ 0 && webViewClient != null) {
 			webViewClient.onPageStarted(this, url, null);
 		} else if (loadState == /*WEBKIT_LOAD_COMMITTED*/ 2 && webViewClient != null) {
@@ -724,6 +733,11 @@ public class WebView extends AbsoluteLayout
 	public String getOriginalUrl() {
 		WebHistoryItem item = history.getCurrentItem();
 		return historyUrl != null ? historyUrl : item == null ? getUrl() : item.getOriginalUrl();
+	}
+
+	/* The height in CSS pixels, or 0 until the page tells it after its load. */
+	public int getContentHeight() {
+		return contentHeight;
 	}
 
 	public int getProgress() {

@@ -22,5 +22,9 @@ public class DevicePolicyManager {
 		return false;
 	}
 
+	public void lockNow() {
+		throw new SecurityException("No active admin");
+	}
+
 	public void startManagedQuickContact(String actualLookupKey, long actualContactId, boolean isContactIdIgnored, long directoryId, android.content.Intent originalIntent) {}
 }
