@@ -102,7 +102,7 @@ The images of the first two rows come from `https://download.tizen.org`. The arc
 
 ### Test an older TV
 
-These steps are for a person with a TV with Tizen 4.0 to 6.0 or 6.5. They need no root. ATL did not run on such a TV yet, so each result helps. The PC needs [tizenforge](https://github.com/TizenForge/tizenforge#getting-started), and it must be in the same network as the TV.
+These steps are for a person with a TV with Tizen 4.0 to 6.0 or 6.5. They need no root. ATL did not run on such a TV yet, so each result helps. The PC needs [tizenforge](https://github.com/TizenForge/tizenforge#getting-started), and it must be in the same network as the TV. Use a build of tizenforge from 2026-12-25 or later. An older one makes wrappers that write no log to the USB drive, and its check fails on .NET 2.
 
 1. Turn on [Developer Mode](https://github.com/TizenForge/tizenforge/blob/main/docs/setup.md#before-you-start) with the address of the PC, and restart the TV.
 2. Run `tizenforge check` and save the text. It shows the Tizen version, and it shows if the TV starts a program of TizenForge.
@@ -327,7 +327,7 @@ Earlier tests of the public player alone gave these facts:
 - PCM with 5.1 channels, a speed of 1.5 and a new stream format after the prepare give an error.
 - The deactivation and activation of a stream take about 150 ms.
 
-These results are for the public player of Tizen 7. The library of 4.0 and 5.0 has the same functions with nearly the same size, but no TV with these versions ran it. A script cannot judge the picture and the sound.
+These results are for the public player of Tizen 7. The library of 4.0 and 5.0 has the same functions with nearly the same size, but no TV with these versions ran it. A script cannot judge the picture and the sound. A screenshot of the TV has only the views of the app, and the area of the video is white.
 
 ## Tools
 
