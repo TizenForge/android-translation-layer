@@ -35,6 +35,8 @@ avformat_open_input	no software audio decoder and no FFmpeg demuxer, if the pack
 avformat_version	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
 avio_alloc_context	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
 avio_context_free	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
+avoc_play_request_m	none, the player uses avoc_play_request
+avoc_player_register_m	none, the player uses avoc_player_register
 copy_file_range	none, the Rust standard library has another way
 ewk_intercept_request_view_get	a request is given to the app only when one WebView is open
 ewk_view_offscreen_rendering_enabled_set	the WebView shows its own window

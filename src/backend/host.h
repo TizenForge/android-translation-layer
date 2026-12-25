@@ -5,7 +5,7 @@
    as the host and links an x86 build of the same library. The first part is the functions of the backend. The
    second part is the functions of the library, which play the codecs of the apps on the elementary stream player of
    the TV, give the PCM output, read media files with the metadata extractor and run the WebView on the web engine of
-   the TV. The desktop build has no libesplusplayer.so, and there the library runs a player that keeps a clock and
+   the TV. The desktop build has no GStreamer decoders of the TV, and there the library runs a player that keeps a clock and
    decodes nothing. */
 
 #include <jni.h>

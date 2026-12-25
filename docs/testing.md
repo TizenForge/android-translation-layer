@@ -325,6 +325,21 @@ On 2026-12-25 the S90C (Tizen 7.0) ran the probe and these apps with the GStream
 | VLC | 3.7.2 | H.264 | a pause, seeks and other speeds work |
 | Jellyfin | 0.20.2 | H.264, AAC | a start in the middle, a pause and three seeks of 0.12 to 0.7 s work |
 | NewPipe | 0.29.3 | H.264 1280x720 at 60 fps, AAC | a pause and three seeks work, 95 s without a stop |
+| Kodi | 21.3 | H.264 1920x1080, AAC, a local file | two seeks work. A test stream with HLS stopped after 44 s in the demuxer of Kodi, and the cause is not known |
+
+SmartTube also went to Home for 20 s in a pause. The player closed in 97 ms, and after the return it continued 0.6 s behind the position of the pause.
+
+The probe also passed after a restart of the TV, with DTS and TrueHD in 5.1 channels. A sound test must run after a restart, because the sound driver keeps the state of an earlier player.
+
+The same SmartTube video, VP9 3840x2160 at 60 fps, played with ESPlayer of the TV and with this player:
+
+| | ESPlayer | GStreamer player |
+| --- | --- | --- |
+| Start | 278 ms | 249 to 325 ms |
+| CPU of the app, 100 % is one core | 215 % | 190 to 219 % |
+| CPU of the TV | 418 % | 371 to 396 % |
+| Memory of the app (PSS) | 316 MB | 332 to 373 MB |
+| Dropped frames | 0 | 0 |
 
 ## Tools
 

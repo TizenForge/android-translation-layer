@@ -332,7 +332,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-app"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#f7a6b21d0a02cc9204f9765689e7933da9724df6"
+source = "git+https://github.com/TizenForge/platform.git#cdd890185fef552548f5cae78dbac925396e298b"
 dependencies = [
  "libc",
  "log",
@@ -342,7 +342,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-gamepad"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#f7a6b21d0a02cc9204f9765689e7933da9724df6"
+source = "git+https://github.com/TizenForge/platform.git#cdd890185fef552548f5cae78dbac925396e298b"
 dependencies = [
  "libc",
  "log",
@@ -353,7 +353,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-media"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#f7a6b21d0a02cc9204f9765689e7933da9724df6"
+source = "git+https://github.com/TizenForge/platform.git#cdd890185fef552548f5cae78dbac925396e298b"
 dependencies = [
  "libc",
  "libloading",
@@ -365,7 +365,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-packages"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#f7a6b21d0a02cc9204f9765689e7933da9724df6"
+source = "git+https://github.com/TizenForge/platform.git#cdd890185fef552548f5cae78dbac925396e298b"
 dependencies = [
  "libc",
  "log",
@@ -376,7 +376,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-speech"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#f7a6b21d0a02cc9204f9765689e7933da9724df6"
+source = "git+https://github.com/TizenForge/platform.git#cdd890185fef552548f5cae78dbac925396e298b"
 dependencies = [
  "libc",
  "log",
@@ -387,7 +387,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-sys"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#f7a6b21d0a02cc9204f9765689e7933da9724df6"
+source = "git+https://github.com/TizenForge/platform.git#cdd890185fef552548f5cae78dbac925396e298b"
 dependencies = [
  "libc",
  "libloading",
@@ -396,7 +396,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-system"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#f7a6b21d0a02cc9204f9765689e7933da9724df6"
+source = "git+https://github.com/TizenForge/platform.git#cdd890185fef552548f5cae78dbac925396e298b"
 dependencies = [
  "libc",
  "log",
@@ -431,7 +431,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-webview"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#f7a6b21d0a02cc9204f9765689e7933da9724df6"
+source = "git+https://github.com/TizenForge/platform.git#cdd890185fef552548f5cae78dbac925396e298b"
 dependencies = [
  "libc",
  "tizenforge-app",
@@ -441,7 +441,7 @@ dependencies = [
 [[package]]
 name = "tizenforge-window"
 version = "0.2.0"
-source = "git+https://github.com/TizenForge/platform.git#f7a6b21d0a02cc9204f9765689e7933da9724df6"
+source = "git+https://github.com/TizenForge/platform.git#cdd890185fef552548f5cae78dbac925396e298b"
 dependencies = [
  "glow",
  "khronos-egl",
