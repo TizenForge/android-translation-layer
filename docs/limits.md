@@ -72,6 +72,7 @@ This page lists the parts of ATL that stay as they are, with the reason, and the
   - The TV player has no DTS, TrueHD, FLAC, ALAC and Vorbis. The host decodes them on the CPU and gives PCM with at most 5.1 channels to the player. So a receiver gets no DTS or TrueHD bitstream and no Atmos or DTS:X objects.
   - An encrypted stream of these formats or of Opus gives an error, because the TV has no secure decoder for them. So does a stream whose first 256 packets give no sound. The FFmpeg of the TV and the private FFmpeg of ATL have version 4.4 and do not decode FLAC with 32 bits for each sample.
   - The private FFmpeg has no DTS and no TrueHD decoder. A TV without these decoders does not list the two formats.
+- The TV has one hardware decoder for sound. A new player with AAC, AC-3 or E-AC-3 takes it from an app that plays in the background. The codec of that app then gives a `CodecException`, and the app stops its playback.
 - The TV selects the display output rate from the video: 50 Hz for 25 and 50 frames each second, 60 Hz for other videos. The display mode and `Surface.setFrameRate` do not change it.
 - `MediaPlayer` has no DRM and reports no subtitle tracks inside a file. Two files with video cannot play at the same time, because the TV has one video decoder for each app (MP4-01). A file without video plays through FFmpeg and `audio_out`.
 - `MediaExtractor` reads only files without encryption.

@@ -20,6 +20,7 @@ This is the one list of open work. Remove an item when it is done. [limits.md](l
 
 - TV check of `MediaMetadataRetriever` on `MetadataExtractor` of `tizenforge`. The desktop JUnit tests pass, but no TV run has read a file yet. One Jellyfin thumbnail or one duration of a local file must come from the extractor.
 - Quality switch with a new audio codec (J53-02). `EsPlayer::switch_audio_stream` replaces the sound elements of the started player. A flush of the audio codec alone continues the audio stream without a seek. The changes between Opus, AC-3, E-AC-3 and AAC 5.1 work on the TV, see [testing.md](testing.md#results-of-the-player). Only the desktop build has run the HE-AAC output size of `608ad87f`.
+- Audio focus between apps. `AudioManager` gives the focus only inside one app, so an app in the background does not pause when another app plays. `AudioStreamPolicy` of `tizenforge` has the focus of the TV.
 - `MediaDrm` needs persistent licenses, the scheme `cbcs` and PlayReady. [drm.md](drm.md) has the parts that no test covers.
 
 ## Compile on the TV

@@ -314,7 +314,7 @@ Do only the rows of the area that changed.
 
 On 2026-12-25 the S90C (Tizen 7.0) ran the probe and these apps with the GStreamer player of `tizenforge`. A script read the logs, and no person judged the picture and the sound. `checks` of `tizenforge` records the sound output of the TV, and it heard each format, also after a change of the codec, with the speed 2 and with half of the volume.
 
-- All 13 `media.player` clips have two tracks, a seek at 1003 to 1016 ms and the end.
+- All 13 `media.player` clips have two tracks, a seek at 1003 to 1020 ms and the end.
 - All `media.codecs` lines have all packets, all outputs and the end, also HDR10 in VP9 and AV1, and HDR10+.
 - All four `media.change` lines have the change, and the sound stops at 4160 to 4213 ms.
 
@@ -325,9 +325,11 @@ On 2026-12-25 the S90C (Tizen 7.0) ran the probe and these apps with the GStream
 | VLC | 3.7.2 | H.264 | a pause, seeks and other speeds work |
 | Jellyfin | 0.20.2 | H.264, AAC | a start in the middle, a pause and three seeks of 0.12 to 0.7 s work |
 | NewPipe | 0.29.3 | H.264 1280x720 at 60 fps, AAC | a pause and three seeks work, 95 s without a stop |
-| Kodi | 21.3 | H.264 1920x1080, AAC, a local file | two seeks work. A test stream with HLS stopped after 44 s in the demuxer of Kodi, and the cause is not known |
+| Kodi | 21.3 | H.264 1920x1080, AAC, a local file | two seeks work. An HLS stream plays with a pause and three seeks |
 
 SmartTube also went to Home for 20 s in a pause. The player closed in 97 ms, and after the return it continued 0.6 s behind the position of the pause.
+
+Jellyfin also started a video while NewPipe played in the background. Jellyfin got the audio decoder and its sound had no gap. NewPipe paused, its player closed in 83 ms, and NewPipe then played the next video.
 
 The probe also passed after a restart of the TV, with DTS and TrueHD in 5.1 channels. A sound test must run after a restart, because the sound driver keeps the state of an earlier player.
 

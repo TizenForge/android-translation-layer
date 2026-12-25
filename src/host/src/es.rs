@@ -85,7 +85,7 @@ impl Signals {
                 self.seek_done.store(true, Ordering::SeqCst);
             }
             EsPlayerEvent::Interrupted => {
-                log!("media: another app took the video decoder");
+                log!("media: another player took a decoder");
                 self.error.store(-5, Ordering::SeqCst);
             }
             EsPlayerEvent::BufferStatus { .. } => {}
