@@ -39,6 +39,11 @@ const FEED_STALL: Duration = Duration::from_millis(500);
 /// An app can flush both codecs and then give only video, which an Android decoder takes.
 const SEEK_AUDIO_WAIT: Duration = Duration::from_secs(5);
 
+/// The first shown frame is this far behind the start of the player when the packets begin long before the target.
+const LATE_TARGET_MS: i64 = 500;
+/// A 4K video needs less than this for the packets of 12 s.
+const KEPT_VIDEO_BYTES: usize = 96 << 20;
+
 /// A prepare of the TV player ends in less than one second when the packets come in time.
 const PREPARE_LIMIT: Duration = Duration::from_secs(3);
 /// TrueHD needs up to 128 packets until its first sync.
@@ -162,18 +167,20 @@ struct SentPacket {
     duration: i64,
     data: Vec<u8>,
     crypto: Option<Crypto>,
+    hdr10_plus: Vec<u8>,
 }
 
-/// The audio packets that the player can still hold. A seek drops them, but a flush of only the video codec must keep them.
+/// The packets of a stream that the player can still hold. A seek drops them, but a flush of only the video codec must keep
+/// the audio.
 #[derive(Default)]
-struct SentAudio {
+struct SentPackets {
     packets: VecDeque<SentPacket>,
     /// The packets at the end of the queue that the player must get again.
     pending: usize,
     eos: bool,
 }
 
-impl SentAudio {
+impl SentPackets {
     fn push(&mut self, clock: i64, packet: SentPacket) {
         self.drop_before(clock - 1000);
         self.packets.push_back(packet);
@@ -680,7 +687,15 @@ pub struct State {
     history: History,
     preroll: Preroll,
     feed: Feed,
-    sent_audio: SentAudio,
+    sent_audio: SentPackets,
+    /// The video packets since the open or the last seek. The app shows its first frame, or it starts the player, and they go.
+    sent_video: SentPackets,
+    keeps_video: bool,
+    kept_video_bytes: usize,
+    /// The last frame that the app dropped while the player did not run. It drops the frames before its target.
+    dropped_ms: i64,
+    /// The first frame that the app shows, or a frame before it. The player must go there.
+    shown_ms: Option<i64>,
     floor_ms: i64,
     pub(crate) speed: f64,
     pub(crate) track_speed: f64,
@@ -747,7 +762,12 @@ impl State {
             history: History::new(),
             preroll: Preroll::Off,
             feed: Feed::default(),
-            sent_audio: SentAudio::default(),
+            sent_audio: SentPackets::default(),
+            sent_video: SentPackets::default(),
+            keeps_video: true,
+            kept_video_bytes: 0,
+            dropped_ms: -1,
+            shown_ms: None,
             floor_ms: -1,
             speed: 1.0,
             track_speed: 1.0,
@@ -872,7 +892,7 @@ impl State {
     /// A prepared player blocks in set_audio_stream_info, so a new audio codec during playback (a quality switch) goes
     /// through a switch.
     fn set_audio_info(&mut self, old: Option<Format>, config: AudioConfig) {
-        self.sent_audio = SentAudio::default();
+        self.sent_audio = SentPackets::default();
         self.pending[AUDIO] = None;
         let s = &mut self.streams[AUDIO];
         if s.dropped || (old.is_none() && self.prepare_called) {
@@ -973,6 +993,8 @@ impl State {
     }
 
     fn start(&mut self) {
+        self.go_to_shown_frame();
+        self.forget_video();
         log!("media: starting player");
         call("start", self.es.start());
         self.started = true;
@@ -1148,7 +1170,7 @@ impl State {
     fn drop_audio(&mut self) {
         let off = self.es.deactivate(EsStream::Audio);
         log!("media: audio dropped: deactivate {}", code(&off));
-        self.sent_audio = SentAudio::default();
+        self.sent_audio = SentPackets::default();
         self.pending[AUDIO] = None;
         let s = &mut self.streams[AUDIO];
         s.clear_outputs();
@@ -1161,6 +1183,8 @@ impl State {
     }
 
     fn resume(&mut self) {
+        self.go_to_shown_frame();
+        self.forget_video();
         call("resume", self.es.resume());
         log!("media: resumed at {} ms", self.playing_ms());
     }
@@ -1215,7 +1239,12 @@ impl State {
     pub fn seek(&mut self, ms: i64) {
         self.history.clear();
         self.preroll = Preroll::Off;
-        self.sent_audio = SentAudio::default();
+        self.sent_audio = SentPackets::default();
+        self.sent_video = SentPackets::default();
+        self.keeps_video = false;
+        self.kept_video_bytes = 0;
+        self.dropped_ms = -1;
+        self.shown_ms = None;
         self.pending = Default::default();
         self.floor_ms = -1;
         self.flush_seeked = false;
@@ -1268,6 +1297,7 @@ impl State {
         self.flush_seek = true;
         self.seek(ms);
         self.flush_seeked = true;
+        self.keeps_video = true;
         self.streams[AUDIO].eos_sent = audio_ended;
         self.sent_audio.eos = audio_ended;
         true
@@ -1304,25 +1334,116 @@ impl State {
         }
     }
 
-    fn resend_audio(&mut self) {
-        if !self.sent_audio.waiting() {
-            return;
-        }
-        self.end_flush_seek(EsStream::Audio);
-        if self.waiting_seek(EsStream::Audio) {
-            return;
-        }
-        while self.sent_audio.pending > 0 {
-            let sent = &mut self.sent_audio;
-            let SentPacket { pts, duration, data, crypto } = &sent.packets[sent.packets.len() - sent.pending];
-            let pending = &mut self.pending[AUDIO];
-            if let Sent::Later = submit(&mut *self.es, pending, EsStream::Audio, data, crypto.as_ref(), (*pts, *duration), None) {
-                return;
+    fn runs(&self) -> bool {
+        self.started && !self.paused
+    }
+
+    /// The app released an output of the video codec. After a seek it drops the frames before its target. The sound can also
+    /// begin long before the target, for example at the start of a segment of YouTube, and the player then waits there.
+    pub fn video_released(&mut self, pts_us: i64, render: bool) {
+        self.first_frame.released(pts_us, render);
+        let ms = pts_us / 1000;
+        if !render {
+            if !self.runs() {
+                self.dropped_ms = self.dropped_ms.max(ms);
             }
-            sent.pending -= 1;
+            return;
         }
-        if std::mem::take(&mut self.sent_audio.eos) {
-            call("submit_eos_packet", self.es.submit_eos(EsStream::Audio));
+        if !self.keeps_video {
+            return;
+        }
+        if self.starts_long_before(ms) {
+            self.shown_ms = Some(ms);
+            self.keeps_video = false;
+            self.go_to_shown_frame();
+        } else {
+            self.forget_video();
+        }
+    }
+
+    /// The player waits, and the app dropped the frames from the start of the player to this point.
+    fn starts_long_before(&self, ms: i64) -> bool {
+        let start = if self.started { self.position_ms } else { self.streams[AUDIO].first_pts_ms };
+        self.dropped_ms >= 0
+            && start >= 0
+            && ms - start > LATE_TARGET_MS
+            && !self.runs()
+            && self.streams[AUDIO].configured
+            && matches!(self.preroll, Preroll::Off)
+    }
+
+    fn forget_video(&mut self) {
+        self.keeps_video = false;
+        if !self.sent_video.waiting() && self.shown_ms.is_none() {
+            self.sent_video = SentPackets::default();
+        }
+    }
+
+    /// The player goes to the first frame that the app shows, and gets the packets again. It takes a seek only after its prepare.
+    fn go_to_shown_frame(&mut self) {
+        if !self.prepared() {
+            return;
+        }
+        let Some(target) = self.shown_ms.take() else { return };
+        let mut sent = [EsStream::Audio, EsStream::Video].map(|stream| (stream, std::mem::take(self.sent(stream))));
+        let history = std::mem::take(&mut self.history);
+        let ends = [AUDIO, VIDEO].map(|k| (k, self.streams[k].last_pts_ms, self.streams[k].eos_sent));
+        let (keeps, bytes, dropped) = (self.keeps_video, self.kept_video_bytes, self.dropped_ms);
+        log!("media: the app needs no frame before {target} ms");
+        self.flush_seek = true;
+        self.seek(target);
+        (self.keeps_video, self.kept_video_bytes, self.dropped_ms) = (keeps, bytes, dropped);
+        self.history = history;
+        for (k, last, eos) in ends {
+            self.streams[k].last_pts_ms = last;
+            self.streams[k].eos_sent = eos;
+        }
+        for (stream, sent) in &mut sent {
+            if *stream == EsStream::Audio {
+                sent.drop_before(target);
+            }
+            sent.pending = sent.packets.len();
+            sent.eos = self.streams[*stream as usize].eos_sent;
+            *self.sent(*stream) = std::mem::take(sent);
+        }
+    }
+
+    fn sent(&mut self, stream: EsStream) -> &mut SentPackets {
+        match stream {
+            EsStream::Audio => &mut self.sent_audio,
+            EsStream::Video => &mut self.sent_video,
+        }
+    }
+
+    fn resend(&mut self) {
+        for stream in [EsStream::Audio, EsStream::Video] {
+            if !self.sent(stream).waiting() {
+                continue;
+            }
+            self.end_flush_seek(stream);
+            if self.waiting_seek(stream) {
+                continue;
+            }
+            let mut sent = std::mem::take(self.sent(stream));
+            while sent.pending > 0 {
+                let packet = &sent.packets[sent.packets.len() - sent.pending];
+                let color = self.hdr.color.as_ref().filter(|_| stream == EsStream::Video);
+                let hdr = color.map(|color| (color, &packet.hdr10_plus[..]));
+                let (time, crypto) = ((packet.pts, packet.duration), packet.crypto.as_ref());
+                if let Sent::Later = submit(&mut *self.es, &mut self.pending[stream as usize], stream, &packet.data, crypto, time, hdr) {
+                    break;
+                }
+                sent.pending -= 1;
+            }
+            if sent.pending == 0 {
+                if std::mem::take(&mut sent.eos) {
+                    call("submit_eos_packet", self.es.submit_eos(stream));
+                }
+                if stream == EsStream::Video && !self.keeps_video {
+                    sent = SentPackets::default();
+                }
+            }
+            *self.sent(stream) = sent;
         }
     }
 
@@ -1351,7 +1472,9 @@ impl State {
         let clock =
             if self.started { self.playing_ms() } else { self.streams.iter().map(|s| s.first_pts_ms).fold(self.start_ms, i64::max) };
         // A prepared player that waits for the start needs no more packets, but a preparation can need them.
-        let running = if self.prepared() { self.started && !self.paused } else { true };
+        let running = if self.prepared() { self.runs() } else { true };
+        // The app needs the packets until its target, also when the player waits long before it.
+        let clock = if running { clock } else { clock.max(self.dropped_ms) };
         self.feed.allows(last, clock, self.speed, running, Instant::now())
     }
 
@@ -1455,8 +1578,9 @@ impl State {
             }
         }
         self.end_flush_seek(stream);
-        self.resend_audio();
-        if !self.ready(stream) || self.waiting_seek(stream) || (stream == EsStream::Audio && self.sent_audio.waiting()) {
+        self.go_to_shown_frame();
+        self.resend();
+        if !self.ready(stream) || self.waiting_seek(stream) || self.sent(stream).waiting() {
             return 1;
         }
         let Some(data) = data else {
@@ -1547,18 +1671,31 @@ impl State {
         let duration = duration_ms.max(0);
         let crypto = crypto.map(|crypto| crypto.with_header(packet.len() - data.len()));
         let status = submit(&mut *self.es, &mut self.pending[k], stream, packet, crypto.as_ref(), (display_pts, duration), hdr);
+        if stream == EsStream::Video && (self.keeps_video || self.shown_ms.is_some()) && matches!(status, Sent::Accepted) {
+            self.kept_video_bytes += packet.len();
+            let (data, hdr10_plus) = (packet.to_vec(), self.hdr.hdr10_plus.clone());
+            self.sent_video.packets.push_back(SentPacket { pts: display_pts, duration, data, crypto: crypto.clone(), hdr10_plus });
+        }
         if stream == EsStream::Video && !matches!(status, Sent::Later) {
             self.hdr.hdr10_plus.clear();
         }
         if stream == EsStream::Audio && matches!(status, Sent::Accepted) {
-            let sent = SentPacket { pts: pts_ms, duration, data: packet.to_vec(), crypto };
+            let sent = SentPacket { pts: pts_ms, duration, data: packet.to_vec(), crypto, hdr10_plus: Vec::new() };
             self.sent_audio.push(self.position_ms, sent);
+        }
+        if self.keeps_video && self.kept_video_bytes > KEPT_VIDEO_BYTES {
+            self.forget_video();
         }
         self.report_progress();
         let s = &mut self.streams[k];
         match status {
             Sent::Later => {
                 s.full += 1;
+                // A full player that waits takes no packet until it goes on.
+                if self.keeps_video && self.starts_long_before(self.dropped_ms) {
+                    self.shown_ms = Some(self.dropped_ms);
+                    self.go_to_shown_frame();
+                }
                 return 1;
             }
             Sent::Locked(code) => {
@@ -1600,6 +1737,7 @@ impl State {
     /// with its timestamp.
     pub fn dequeue(&mut self, stream: EsStream) -> Option<Output> {
         self.start_if_requested();
+        self.resend();
         let output = self.streams[stream as usize].take_output(stream)?;
         if stream == EsStream::Audio {
             self.speed_decoded += output.size as i64;
@@ -2152,6 +2290,45 @@ mod tests {
         assert_eq!(state.queue(EsStream::Audio, Some(&[2]), 31_000_000), 0);
         assert_eq!(state.queue(EsStream::Video, Some(&[2]), 30_000_000), 0);
         assert_eq!(state.playing_ms(), 31_000);
+    }
+
+    #[test]
+    fn a_seek_with_packets_from_long_before_the_target_goes_to_the_first_shown_frame() {
+        let player = playing_player();
+        let mut state = player.lock();
+        state.play(false);
+        flush_both(&mut state);
+        let queue = |state: &mut State, ms: i64| {
+            [EsStream::Audio, EsStream::Video].iter().all(|&stream| state.queue(stream, Some(&[2]), ms * 1000) == 0)
+        };
+        // The app drops the frames before its target. It needs the packets after them, but the player waits and gets full.
+        for ms in (40_000..46_900).step_by(100) {
+            assert!((0..3).any(|_| queue(&mut state, ms)), "{ms} ms");
+            state.video_released(ms * 1000, false);
+        }
+        assert!((0..3).any(|_| queue(&mut state, 46_900)));
+        state.video_released(46_900_000, true);
+        assert_eq!(state.playing_ms(), 46_900);
+        assert!((0..3).any(|_| queue(&mut state, 47_000)));
+        assert!(!state.sent_audio.waiting() && !state.sent_video.waiting());
+        assert!(state.sent_video.packets.is_empty());
+        state.play(true);
+        assert!((46_900..47_500).contains(&state.playing_ms()));
+    }
+
+    #[test]
+    fn a_seek_from_the_key_frame_before_the_target_keeps_its_position() {
+        let player = playing_player();
+        let mut state = player.lock();
+        state.play(false);
+        flush_both(&mut state);
+        assert_eq!(state.queue(EsStream::Audio, Some(&[2]), 14_000_000), 0);
+        assert_eq!(state.queue(EsStream::Video, Some(&[2]), 10_000_000), 0);
+        assert_eq!(state.queue(EsStream::Video, Some(&[2]), 14_010_000), 0);
+        state.video_released(10_000_000, false);
+        state.video_released(14_010_000, true);
+        assert_eq!(state.playing_ms(), 14_000);
+        assert!(state.sent_video.packets.is_empty());
     }
 
     #[test]
