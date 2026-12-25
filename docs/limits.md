@@ -32,7 +32,7 @@ This page lists the parts of ATL that stay as they are, with the reason, and the
 
 ### Keys, accounts and permissions
 
-- `AndroidKeyStore` keeps each entry in the app file `atl_keystore`, without hardware protection, because the TV gives the app no key store.
+- `AndroidKeyStore` keeps each entry in the app folder `atl_keystore`, without hardware protection, because the TV gives the app no key store. It makes AES and HMAC keys, but no RSA and EC key pairs.
 - `KeyguardManager` reports no secure lock. A key with user authentication fails, as on an Android device without a lock.
 - `AccountManager` keeps the accounts of each app in its own file, `atl_accounts.properties`. Apps do not share accounts, because each app is a separate Tizen package. It does not bind the `AbstractAccountAuthenticator` of an app. `getAuthToken` gives only a token that the app stored with `setAuthToken`, else it throws `AuthenticatorException`. A request with features finds no account.
 - `Context` permits more than Android on purpose, because all components run in the process of the app. An app can make world-readable files, `checkUriPermission` gives `PERMISSION_GRANTED`, and `sendBroadcast` does not check the receiver permission.
@@ -70,7 +70,7 @@ This page lists the parts of ATL that stay as they are, with the reason, and the
   - The player plays at most at speed 2. At speed 2 it cannot go faster to come to the sound, so the sound of the app stops for about 1 s. At a higher speed, the picture stays behind.
   - The time stamps of a stream must not jump. An app that jumps must flush the codec first.
   - The TV player has no DTS, TrueHD, FLAC, ALAC and Vorbis. The host decodes them on the CPU and gives PCM with at most 5.1 channels to the player. So a receiver gets no DTS or TrueHD bitstream and no Atmos or DTS:X objects.
-  - An encrypted stream of these formats gives an error. So does a stream whose first 256 packets give no sound. The FFmpeg of the TV and the private FFmpeg of ATL have version 4.4 and do not decode FLAC with 32 bits for each sample.
+  - An encrypted stream of these formats or of Opus gives an error, because the TV has no secure decoder for them. So does a stream whose first 256 packets give no sound. The FFmpeg of the TV and the private FFmpeg of ATL have version 4.4 and do not decode FLAC with 32 bits for each sample.
   - The private FFmpeg has no DTS and no TrueHD decoder. A TV without these decoders does not list the two formats.
 - The TV selects the display output rate from the video: 50 Hz for 25 and 50 frames each second, 60 Hz for other videos. The display mode and `Surface.setFrameRate` do not change it.
 - `MediaPlayer` has no DRM and reports no subtitle tracks inside a file. Two files with video cannot play at the same time, because the TV has one video decoder for each app (MP4-01). A file without video plays through FFmpeg and `audio_out`.
@@ -120,6 +120,8 @@ On 2026-12-21 these apps ran on a Samsung S90C with Tizen 7, without a login. Th
 | Firefox for Fire TV | 4.8 | tizenforge | pass | launcher, tizenforge | works, the stores do not offer the Mozilla build |
 | Aptoide TV | 5.4.2 | tizenforge | pass | tizenforge | works |
 
+On 2026-12-25 Jellyfin 0.20.2 and NewPipe 0.29.3, installed with `tizenforge install`, also played videos. [Results of the player](testing.md#results-of-the-player) has the streams of these runs.
+
 Aptoide TV searches with the Go key of the TV keyboard, and its OPEN button starts an installed app. In the table, Kodi 20.5 and Pluto TV 17.0.7 came from Aptoide TV, and VLC came from F-Droid. `tizenforge uninstall` does not remove an app that a store installed through TizenForge System, but the launcher removes it.
 
 YouTube Music reads the Google accounts through Google Play services. Without them the account check fails, and the app closes itself.
@@ -149,13 +151,35 @@ ATL leaves out the parts below, because no known app needs them.
 | Account authenticators of an app | an app cannot sign in with `AccountManager.setAuthToken` and its own accounts |
 | Calls between apps with the Android 12 classes | never. Apps start activities of other apps only through `AppControl` |
 
+## Tizen 2 and 3
+
+ATL does not support Tizen 2 and 3. The owner decided this on 2026-12-25, because no way to start the package on a TV without root access is known. The facts come from the firmware files and from qemu. No such TV ran a test.
+
+| | Tizen 3.0 (T-KTMDEUC-1410.1, T-KTSDEUC-1410.1) | Tizen 2 (T-JZMDEUC-1270.1) |
+| --- | --- | --- |
+| C# runtime | Mono 4.4.2, no CoreCLR | none |
+| start of a C# app | no app type and no loader in `/usr/share/aul` for it | none |
+| `TizenForge.Loader.dll` | Mono cannot load its entry point, because `netstandard.dll` is absent | cannot run |
+| native app | the app type `capp` exists, but the kernel has UEP | the same |
+| window system | Wayland | X11, ATL needs Wayland |
+| glibc | 2.20 | 2.20 |
+| kernel | 4.1.10 | 3.10.30 |
+| web engine | Chromium 47 | WebKit |
+| absent functions of ATL | 55, and 52 on 4.0 | 355 |
+| ART and the native code in qemu | start with a changed link, see below | start with a changed link, see below |
+
+The dynamic linker of glibc 2.20 crashes on `libtfloader.so` and `libatl_host.so`. They have the flag `BIND_NOW`, and their sections `.rel.dyn` and `.rel.plt` are not adjacent. Copies without the flag start. The glibc of 4.0 does not have this fault.
+
+Tizen 3.0 becomes possible only with another entry point, for example on a TV with root access. The work is then a loader for .NET 4.5 or a native start program, the changed link, and a check of the 3 functions that 4.0 has and 3.0 lacks. Tizen 2 also needs an X11 backend.
+
 ## Tizen before 6.5
 
 ATL is ready for Tizen 4.0 to 6.0, but no TV with these versions ran it. [Tizen versions](architecture.md#tizen-versions) has the differences and the way of ATL for each one. The checks used the firmware files in qemu and the Tizen 7 TV, see [Firmware of another TV](testing.md#firmware-of-another-tv). [Test an older TV](testing.md#test-an-older-tv) has the steps for a person with such a TV.
 
 These limits are known:
 
-- 4.0 and 5.0 play through the public player. It has no other speed than 1.0. A new sound codec takes a new player, so the picture stops for a moment. PCM with more than two channels becomes stereo. A protected video that changes its sound codec continues only at the next key frame.
+- 4.0 to 6.5 play PCM with more than two channels in stereo, because the TV has no `mmpcmsink`.
+- 4.0 to 5.5 have no Opus decoder that ATL uses, so `MediaCodecList` has no Opus. Apps then take AAC, for example SmartTube.
 - 4.0 to 6.5 have no DTS and no TrueHD. The private FFmpeg has no such decoder, by decision of the owner.
 - 4.0 to 6.5 send the request of a page to the network when more than one WebView is open, so `shouldInterceptRequest` gets no call.
 - 4.0 to 5.5 (Chromium 56 to 69) call `shouldInterceptRequest` while their IO thread waits. A request without an answer in 5 s goes to the network. `-Datltv.ewk_hide=network_service` sets this limit on Tizen 7.
@@ -166,10 +190,8 @@ These limits are known:
 These decisions apply:
 
 - One package runs on all versions. A path depends on the functions of the TV, not on its version number.
-- ATL does not copy or implement ESPlayer. 4.0 and 5.0 use the public player, which has the needed functions.
-- The driver for the ESPlayer of 5.0 is not in ATL. That library has other names and structures, and no TV can test them.
+- ATL uses one player on all versions, `EsPlayer` of `tizenforge`. It makes a GStreamer pipeline from the elements of the TV. The library `libesplusplayer.so` changes its functions between the versions, and the public media player refuses HDR colors, other speeds and PCM with more than two channels.
 - The private FFmpeg replaces the FFmpeg of the TV if a version differs, because a wrong structure can crash an app.
-- A TV without a player gives an app no codecs, so the app shows an error and does not wait for a picture.
 - Logs go to the folder `tizenforge-logs` of a USB drive, because SDB without root cannot read the files of an app. The loader writes nothing without this folder.
 - ATL does not use the emulators in `tests/run`. They run no ARM code of ATL, and their images lack the TV functions.
 
@@ -177,10 +199,9 @@ Only an old TV can prove these points:
 
 - UEP accepts the signed packages, and it permits the copies of the code in memory.
 - The C# part of the loader starts on .NET 2.0, 2.1, 3.0 and 3.1, and the TV installs a package with this manifest.
-- The public player shows the video below the surface of the app with `player_set_display_webapp`. This works on Tizen 7.
-- ESPlayer of 5.5 and 6.0 plays. Its structures and codec numbers are the ones of Tizen 7, but no code of it ran.
+- The player gets a decoder from the resource manager, plays, and shows the video below the surface of the app. In qemu, its GStreamer elements load on each version, but the decoders need the hardware.
 - The codecs, resolutions and HDR formats that the decoders really accept, and the codec list of 6.0 and 6.5.
-- Protected video. The code uses the packets of `libdrmdecrypt.so.0` with the public player, and no test played it.
+- Protected video. The code gives the packets of `libdrmdecrypt.so.0` to `tzappsrc`, and no test played it on an old TV.
 - The access of an app to the input devices, the gamepads, the mDNS daemon and the USB drive.
 - The start of the mDNS daemon by net-config, the restart with an alarm, and the Home app from vconf.
 - Web pages in Chromium 56 to 76.

@@ -14,6 +14,16 @@ An app with Media3 1.8 played the Widevine test stream "Tears of Steel" (H.264 a
 - The service does not start at boot. ATL starts it when an app needs it.
 - A 1080p stream with 20 Mbit/s works, so the TV accepts HD keys.
 
+On 2026-12-25 a test app with Media3 1.8 played three Widevine test streams on the S90C with the GStreamer player. A script read the logs, and no person judged the picture and the sound.
+
+| stream | result |
+|---|---|
+| H.264 with AAC, 854x380 to 1920x856 | the change from the clear start to encrypted packets, a seek to 60 s in 1.1 s, a pause and the release work |
+| HEVC 3840x1714 with AAC, 20 Mbit/s | the same, with a seek in 0.14 s. 40 seeks in 20 s to clear frames of 2.8 MB did not stop the playback |
+| VP9 3840x1714 without sound | the same |
+
+The VP9 stream has encrypted Vorbis sound. The CPU decodes Vorbis and cannot read encrypted packets, so the app gets an error when it selects this sound.
+
 No test covers two players at the same time or other TVs.
 
 ### Prime Video
@@ -74,7 +84,7 @@ The libraries have no public headers.
 - The virtual functions of the listener: 0 `onMessage`, 1 `onKeyStatusesChange`, 2 `onRemoveComplete`, 3 `onHostNetwork`.
 - The C functions for C# cut binary data at the first zero byte, so they cannot carry a license.
 - `eme_decryptarray` of `libdrmdecrypt.so.0` takes the decryptor, the key ID, the IV with 16 bytes and the list of clear and encrypted sizes. It replaces the output pointer with its own allocation, which the caller must free.
-- The player must get `esplusplayer_set_submit_data_type` with `TRUSTZONE_DATA` after `esplusplayer_open` and before the prepare. `esplusplayer_set_tz_use` is not enough: `esplusplayer_submit_trust_zone_packet` then gives `INVALID_PACKET`.
+- The player takes the handles through the GStreamer element `tzappsrc`, so the host calls `EsPlayer::set_secure_packets` before the prepare. The secure decoder refuses a packet without a handle. `EsPlayer` copies the clear packets of a protected stream, for example its first seconds, into the TrustZone with `libdummydrm.so.0`.
 
 ## Design
 

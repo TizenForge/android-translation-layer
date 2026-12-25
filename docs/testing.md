@@ -120,7 +120,7 @@ The log and the check answer these questions:
 | text | question |
 | --- | --- |
 | `app_main: Tizen <version>`, with the model, the memory and the free space | is the TV one of the unknown versions? |
-| `media: the player is ...` | does the TV use ESPlayer or the public media player? |
+| `media: prepare done` and `media: started` | does the player get a decoder of the TV? |
 | `media: the software decoders of ...` | does the private FFmpeg load? |
 | `code copied` or `code mapped` in `tizenforge check` | does UEP refuse the files of an app? |
 | no `<package>.log` on the drive | the loader did not start. Report the output of `tizenforge check` |
@@ -171,7 +171,7 @@ To see the log while `run.sh` runs, run `tizenforge log <package ID> --follow` i
 | `apk <apk> <session.json> <out dir> [files]` | runs an APK. It builds the ATL package and the wrapper of the APK, installs each when it changed, pushes the session and the files to the data folder of the wrapper, starts the app and waits for its end. The run replaces a wrapper of the same name that the site installed, and it leaves the app data of the wrapper |
 | `profile <app> <out dir> <profile dir>` | runs the debug wrapper of an app with its session and the profile options of ART, checks that the profile matches the APK and copies it to `<profile dir>/<app>.prof`. The profile of `framework.jar` stays in `<out dir>/framework.prof` |
 | `junit <module> <out dir> [seconds]` | runs a JUnit module of `tests/junit` and compares the result with the emulator, see [JUnit modules on the TV](#junit-modules-on-the-tv) |
-| `probe <out dir> [files]` | plays short clips on the TV, see [Probe of the player](#probe-of-the-player). `PLAYER=public` plays them with the public player |
+| `probe <out dir> [files]` | plays short clips on the TV, see [Probe of the player](#probe-of-the-player). |
 | `times <out dir>` | prints the start times of a run. `app` and `apk` print them at the end |
 | `emu <session.json> <apk or -> <out dir>` | drives the steps of a session in the Android TV emulator and saves a screen for each step with a capture name. `-` keeps the installed app |
 | `compare <session.json> <tv dir> <emu dir> <out dir>` | puts the captures of a TV run and of `emu` side by side and prints the difference of each pair. `sessions/smarttube-compare.json` has capture names. Run it with `SESSION=` on the TV and with `emu` |
@@ -310,25 +310,21 @@ Do only the rows of the area that changed.
 - The log has `media: video colors` and no `media: no ... decoder`.
 - `dmesg` on the TV shows `__dp_crtc_set_output_res framerate:5000` during the clip with 25 frames each second.
 
-### Results of the public player
+### Results of the player
 
-`PLAYER=public devtools/tv/run.sh probe <out dir>` runs the same probe with the [public player](architecture.md#two-players). On 2026-12-25 the Tizen 7 TV gave these results:
+On 2026-12-25 the S90C (Tizen 7.0) ran the probe and these apps with the GStreamer player of `tizenforge`. A script read the logs, and no person judged the picture and the sound.
 
-- All 13 `media.player` clips have two tracks, a seek at 1001 to 1019 ms and the end. They have H.264, HEVC and VP9 with AAC, AAC 5.1, DTS, TrueHD, FLAC, ALAC, Vorbis, Opus, AC-3 and E-AC-3 sound. The software decoders of the Tizen 7 TV gave the DTS and the TrueHD sound, and a TV with 4.0 or 5.0 has none for ATL.
-- All `media.codecs` lines have all packets, all outputs and the end, also HDR10 in VP9 and AV1.
-- All four `media.change` lines have the change. The new player opens in 139 to 215 ms.
-- SmartTube played a video in VP9 3840x2160 at 60 fps with Opus sound for 26 s without a full queue.
-- TizenTube Cobalt, which decodes its own sound, played 54 s. The picture stayed 4 ms from the sound of the app.
-- The run with `libesplusplayer.so` passes too.
+- All 13 `media.player` clips have two tracks, a seek at 1003 to 1019 ms and the end.
+- All `media.codecs` lines have all packets, all outputs and the end, also HDR10 in VP9 and AV1, and HDR10+.
+- All four `media.change` lines have the change, and the sound stops at 4160 to 4196 ms.
 
-Earlier tests of the public player alone gave these facts:
-
-- The start of an H.264 clip with AAC took 326 ms, and a seek 453 ms.
-- HEVC with HDR10, a start at 60 s, a pause, and PCM with 16 and 32 bits in stereo work.
-- PCM with 5.1 channels, a speed of 1.5 and a new stream format after the prepare give an error.
-- The deactivation and activation of a stream take about 150 ms.
-
-These results are for the public player of Tizen 7. The library of 4.0 and 5.0 has the same functions with nearly the same size, but no TV with these versions ran it. A script cannot judge the picture and the sound. A screenshot of the TV has only the views of the app, and the area of the video is white.
+| App | Version | Stream | Result |
+| --- | --- | --- | --- |
+| SmartTube | 32.97 | VP9 3840x2160 at 60 fps, Opus | the start takes 0.36 s. A pause and four seeks work |
+| TizenTube Cobalt | 2.0.3 | VP9 480p, AV1 720p | plays, also after a close and a new start of the player |
+| VLC | 3.7.2 | H.264 | a pause, seeks and other speeds work |
+| Jellyfin | 0.20.2 | H.264, AAC | a start in the middle, a pause and three seeks of 0.12 to 0.7 s work |
+| NewPipe | 0.29.3 | H.264 1280x720 at 60 fps, AAC | a pause and three seeks work, 95 s without a stop |
 
 ## Tools
 

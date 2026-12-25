@@ -43,7 +43,7 @@ The C++ code loads no Tizen C API, vconf or PulseAudio itself. It loads only EGL
 
 | Android part | TV part |
 |---|---|
-| the codecs of `MediaCodec` and `AMediaCodec`, the audio clock of `AudioTrack` | `EsPlayer` of `tizenforge` on `libesplusplayer.so` |
+| the codecs of `MediaCodec` and `AMediaCodec`, the audio clock of `AudioTrack` | `EsPlayer` of `tizenforge`, a GStreamer pipeline with the decoders of the TV |
 | the PCM output of `AudioTrack` and OpenSL ES | `AudioPlayback` of `tizenforge` |
 | `MediaMetadataRetriever` | `MetadataExtractor` of `tizenforge` |
 | `WebView` | the Chromium engine of the TV (EWK) through `tizenforge-webview`, on its own EFL thread. The cookies stay in `app_webview/Cookies` in the data folder of the app |
@@ -60,7 +60,7 @@ On the S90C the default PulseAudio sink runs at 44100 Hz, and `AudioManager` giv
 
 `AudioManager.getDevices` reads the device list of the Tizen sound manager through `multimedia::AudioManager` of the platform. `registerAudioDeviceCallback` reports the added and removed devices when the sound manager reports a connection change (`AudioManager::watch_devices`). The first output is the device of the Samsung Sound Output setting. ATL reads its `SOUND_TV_OUTPUT_*` route from the vconf key `file/private/sound/feature/SpeakerSelection`, which `sound_manager_get_speaker_selection` of `libcapi-media-sound-manager-tv.so` also reads. The public `sound_manager_get_current_media_playback_device_type` gives the TV speaker while the setting selects USB, so ATL uses it only when the key is not readable. On the S90C an app reads the key. With USB selected, the first output is `TYPE_USB_DEVICE` while idle and during playback. ATL watches the key with `Vconf::watch`. A change of the setting calls `onRoutingChanged` of the playing tracks with routing listeners, and the next device list has the new order.
 
-The main loop of a hidden app sleeps for up to 10 s, and each event of the TV, the remote or a thread wakes it at once. The system fonts load on a second thread from `register_natives`, and `libesplusplayer.so` loads after the first app frame.
+The main loop of a hidden app sleeps for up to 10 s, and each event of the TV, the remote or a thread wakes it at once. The system fonts load on a second thread from `register_natives`, and GStreamer starts after the first app frame.
 
 The host reads its start values from `res/app/session.json` of the wrapper and adds the keys of `session.json` in the data folder. It deletes the file in the data folder when it reads it, so a test run changes one start only. [Session file](testing.md#session-file) lists the fields.
 
@@ -261,31 +261,32 @@ These facts came from the study of dex2oat on the TV:
 
 ## Player
 
-The host closes ESPlayer on its own thread, so the exit from a video does not stop the main thread of the app. ExoPlayer sends the video from the keyframe before a seek target and the audio from the target, so the host starts ESPlayer at the first audio packet. A flush before the first video packet keeps the skip from the keyframe to the pause position. When a return loses this skip, `art.log` shows `media: the return does not skip to the pause position`.
+The host plays with `EsPlayer` of `tizenforge` on each version of Tizen. [EsPlayer](https://github.com/TizenForge/platform/blob/main/docs/tizenforge-media.md#sound-and-video) has its GStreamer elements. The trait `Es` in `src/host/src/es.rs` has the calls that the host needs. The desktop build implements it with a player that only counts the frames.
 
-`libesplusplayer.so` logs 14 GLib and GStreamer assertions for each H.264 stream without a subtitle track. Each one is a fault in the library and does not depend on the input of ATL. `src/host/src/backend.rs` and `src/backend/media_host.cpp` hide exactly these messages and write their number to the "player closed" line.
+The host closes the player on its own thread, so the exit from a video does not stop the main thread of the app. ExoPlayer sends the video from the keyframe before a seek target and the audio from the target, so the host starts the player at the first audio packet. A flush before the first video packet keeps the skip from the keyframe to the pause position. When a return loses this skip, `art.log` shows `media: the return does not skip to the pause position`.
 
-- `gst_structure_new_empty`, `gst_event_new_caps` and `gst_pad_push_event` (3): `TrackRenderer::CreateSubtitlePipeline_` always builds a subtitle bin, and without a track the caps have an empty name.
-- `g_str_has_prefix` (5): `gst_wayland_sink_set_videocodec_info` reads the optional caps string `3Dformat` without a NULL check.
-- `gst_caps_get_structure` and `gst_structure_get_int` (3): `gst_wayland_sink_set_caps` reads the current caps of a pad that has none yet.
-- `is_repeated_pts` and `gst_clock_get_time` (3): `gst_wayland_sink_send_meta_and_buf` reads the clock before PLAYING.
+The video sink of the TV logs GLib and GStreamer assertions when a stream starts. Each one is a fault in the sink and does not depend on the input of ATL. `src/host/src/backend.rs` hides exactly these messages and writes their number to the "player closed" line.
 
-To see the player log, make the file `player-log` in `app-data` on the TV. To repeat the analysis, disassemble the player and GStreamer libraries of the TV with REA.
+- `g_str_has_prefix`: `gst_wayland_sink_set_videocodec_info` reads the optional caps string `3Dformat` without a NULL check.
+- `gst_caps_get_structure` and `gst_structure_get_int`: `gst_wayland_sink_set_caps` reads the current caps of a pad that has none yet.
+- `is_repeated_pts` and `gst_clock_get_time`: `gst_wayland_sink_send_meta_and_buf` reads the clock before PLAYING.
+
+To repeat the analysis, disassemble the GStreamer libraries of the TV with REA.
 
 ## Tizen versions
 
 One ATL package runs on all versions. ATL looks at the libraries and functions of the TV and never at the version number. The way of Tizen 7 is always the first choice. Only Tizen 7.0 ran on a real TV. The other values come from unpacked firmware, and [Firmware of another TV](testing.md#firmware-of-another-tv) lists what ran on it in qemu.
 
-| Tizen | firmware | glibc | .NET | web engine (Chromium) | player | AV1 decoder |
-| --- | --- | --- | --- | --- | --- | --- |
-| 4.0 | T-KTM2DEUC-1400.2 | 2.24 | 2.0.0 | 56 | public, no ESPlayer | no |
-| 5.0 | T-MSLDEUC-1510.0 | 2.24 | 2.1.4 | 63 | public, ESPlayer lacks functions | no |
-| 5.5 | T-KTSU2DEUC-2743.0, T-NKLDEUC-2743.0 | 2.24 | 3.0.0 | 69 | ESPlayer | yes |
-| 6.0 | T-NKLADEUC-2310.0 | 2.30 | 3.1.3 | 76 | ESPlayer | not known |
-| 6.5 | T-PTMDEUC-1720.7 | 2.30 | 3.1.3 | 85 | ESPlayer | not known |
-| 7.0 | T-PTMCDEUC-2000.2 | 2.30 | 6.0.9 | 94 | ESPlayer | yes |
-| 8.0, 9.0 | T-PTMDAKUC-1400.1, T-PTMFDEUC-0090 | 2.30 | 6.0.9 | 108, 120 | ESPlayer | not known |
-| 10.0 | T-RSMFAKUC-0090 | 2.40 | 8.0.11 | 130 | ESPlayer | not known |
+| Tizen | firmware | glibc | .NET | web engine (Chromium) | AV1 decoder |
+| --- | --- | --- | --- | --- | --- |
+| 4.0 | T-KTM2DEUC-1400.2 | 2.24 | 2.0.0 | 56 | no |
+| 5.0 | T-MSLDEUC-1510.0 | 2.24 | 2.1.4 | 63 | no |
+| 5.5 | T-KTSU2DEUC-2743.0, T-NKLDEUC-2743.0 | 2.24 | 3.0.0 | 69 | yes |
+| 6.0 | T-NKLADEUC-2310.0 | 2.30 | 3.1.3 | 76 | not known |
+| 6.5 | T-PTMDEUC-1720.7 | 2.30 | 3.1.3 | 85 | not known |
+| 7.0 | T-PTMCDEUC-2000.2 | 2.30 | 6.0.9 | 94 | yes |
+| 8.0, 9.0 | T-PTMDAKUC-1400.1, T-PTMFDEUC-0090 | 2.30 | 6.0.9 | 108, 120 | not known |
+| 10.0 | T-RSMFAKUC-0090 | 2.40 | 8.0.11 | 130 | not known |
 
 The .NET files of T-KTSU2DEUC-2743.0 are not in its image, so 3.0.0 comes from the other firmware with 5.5.
 
@@ -293,8 +294,8 @@ These functions are absent on some versions. `devtools/tv/functions.txt` has the
 
 | absent | versions | effect |
 | --- | --- | --- |
-| `libesplusplayer.so`, or its function `esplusplayer_set_surface_display` | 4.0, 5.0 | ATL uses the [public media player](#two-players) |
-| `esplusplayer_switch_audio_stream_onthefly` | 5.5 | ATL deactivates the sound, sets the new format and activates it |
+| the GStreamer element `mmpcmsink` | 4.0 to 6.5 | PCM with more than two channels becomes stereo |
+| the GStreamer element `opusdec` | 4.0 to 5.5 | `MediaCodecList` has no Opus |
 | `libavcodec.so.58`, `libavformat.so.58`, `libavutil.so.56` in the version of Tizen 7 | all except 7.0 | ATL uses its [private FFmpeg](#ffmpeg) |
 | the decode functions of `libavcodec_common.so.55`, for example `avcodec_send_packet` | 4.0 to 6.5 | no DTS and no TrueHD. The private FFmpeg decodes FLAC, ALAC and Vorbis |
 | `ri_get_video_decoder_list` | 4.0 to 5.5 | the codecs come from `ri_get_video_category_id` |
@@ -305,31 +306,9 @@ These functions are absent on some versions. `devtools/tv/functions.txt` has the
 | `libcapi-media-sound-pool.so.0` | 4.0 | `SoundPool` plays no sound |
 | `libsec-video-capture.so.0` | 8.0 to 10.0 | no picture of the video |
 
-The host opens each library at its first use, so an absent one does not stop the start of an app. Without both players, apps get no codecs, and the log says so.
+The host opens each library at its first use, so an absent one does not stop the start of an app.
 
 The mDNS daemon of 5.0 does not run until net-config starts it. The host asks net-config for it when the first request fails.
-
-### Two players
-
-The trait `Es` in `src/host/src/es.rs` has the calls that the host needs. Two drivers implement it.
-
-- `EsPlayer` of `tizenforge` uses `libesplusplayer.so`. ATL takes it on each TV where the library has all functions that the driver needs.
-- `Packets` in `src/host/src/packets.rs` uses `PacketPlayer` of `tizenforge`, that is the public player `libcapi-media-player.so.0`. ATL takes it only when the first driver is not possible.
-
-ATL does not implement ESPlayer again. The public player exists in all firmware from 4.0 to 7.0 with the functions that ATL needs. The layer below it, `libmmfplayer.so.0`, is also stable: 333 of its 340 `mm_player_*` functions of 4.0 are in each firmware up to 10.0. It has no advantage for ATL that is known, and the public headers describe only 88 of its functions.
-
-The public player has other rules, and the driver hides them from ATL:
-
-- It takes a stream format only before its prepare. For a new sound codec, the driver opens a new player at the same position. It keeps the video from the last key frame, up to 48 MiB, and gives it to the new player.
-- It shows the frames before the start position. The driver gives these frames times close together, so they pass quickly.
-- It takes the configuration of Opus only in a private structure of the format, `media_format_set_extra`. Without it, the player gives the error "audio codec not supported". The structure is the same in 4.0, 5.0 and 7.0.
-- It refuses PCM with more than two channels. The driver mixes such sound to stereo.
-- It refuses the end of a stream while its queue is full. The driver gives the end again later.
-- Its queue is small by default. The driver sets 32 MiB for the video and 4 MiB for the sound.
-- It refuses another playback speed than 1.0.
-- It has no function for the HDR data of a packet. HEVC has these data in its stream. VP9 and AV1 with HDR data only in the container can have wrong colors.
-
-To use the public player on a TV with ESPlayer, make the file `packet-player` in `app-data`, or run `run.sh` with `PLAYER=public`.
 
 ### FFmpeg
 

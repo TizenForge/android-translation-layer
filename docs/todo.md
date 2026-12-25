@@ -19,7 +19,7 @@ This is the one list of open work. Remove an item when it is done. [limits.md](l
 ## Backend
 
 - TV check of `MediaMetadataRetriever` on `MetadataExtractor` of `tizenforge`. The desktop JUnit tests pass, but no TV run has read a file yet. One Jellyfin thumbnail or one duration of a local file must come from the extractor.
-- Quality switch with a new audio codec (J53-02). A new AAC or Dolby codec switches the started player with `esplusplayer_switch_audio_stream_onthefly`, and other codecs with a deactivate and an activate of the audio stream. A flush of the audio codec alone continues the audio stream without a seek. On 2026-12-13, a run on the TV started SmartTube with audio off and then selected AAC 5.1 (AAC-LC), AC-3 and E-AC-3. The audio packets went up after each switch, and the position went from 0.6 s to 70.3 s in 70 s. A second run dropped the audio during an E-AC-3 playback. Only the desktop build has run the HE-AAC output size of `608ad87f`.
+- Quality switch with a new audio codec (J53-02). `EsPlayer::switch_audio_stream` replaces the sound elements of the started player if the new codec needs other ones. A flush of the audio codec alone continues the audio stream without a seek. On 2026-12-13, a run on the TV started SmartTube with audio off and then selected AAC 5.1 (AAC-LC), AC-3 and E-AC-3. The audio packets went up after each switch, and the position went from 0.6 s to 70.3 s in 70 s. A second run dropped the audio during an E-AC-3 playback. Only the desktop build has run the HE-AAC output size of `608ad87f`.
 - `MediaDrm` needs persistent licenses, the scheme `cbcs` and PlayReady. [drm.md](drm.md) has the parts that no test covers.
 
 ## Compile on the TV
