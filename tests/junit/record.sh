@@ -36,6 +36,8 @@ package=test.conf.${name//-/_}
   timeout 60 bash -c 'while pgrep -u "$UID" -f -- "$1" >/dev/null; do sleep 0.5; done' wait "$process" || { echo "the old emulator does not stop" >&2; exit 1; }
   setsid "$emu" start </dev/null >"$lock-emu-$api.log" 2>&1 9>&- &
   timeout 240 bash -c 'until [ "$("$1" adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 1; done' wait "$emu" || { echo "the emulator does not start, see $lock-emu-$api.log" >&2; exit 1; }
+  # The network comes a few seconds after the boot, and the tests of the network need it.
+  timeout 60 bash -c 'until "$1" adb shell dumpsys connectivity </dev/null | grep -q "Active default network: [0-9]"; do sleep 0.5; done' wait "$emu" || { echo "the emulator has no network" >&2; exit 1; }
   "$emu" adb push -q "$apk" /data/local/tmp/junit.apk
   "$emu" adb shell settings put global package_verifier_enable 0
   "$emu" adb shell settings put global verifier_verify_adb_installs 0

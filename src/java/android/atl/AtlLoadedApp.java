@@ -27,6 +27,7 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.renderscript.RenderScriptCacheDir;
+import android.security.keystore.AndroidKeyStore;
 import android.security.net.config.NetworkSecurityConfigProvider;
 import android.util.DisplayMetrics;
 import android.util.Slog;
@@ -323,6 +324,7 @@ public final class AtlLoadedApp {
 				NetworkSecurityPolicy permissive = NetworkSecurityPolicy.getInstance();
 				NetworkSecurityConfigProvider.install(appContext);
 				NetworkSecurityPolicy.setInstance(permissive);
+				AndroidKeyStore.install();
 			}
 			if (applicationClassName != null) {
 				Class<? extends Application> cls =

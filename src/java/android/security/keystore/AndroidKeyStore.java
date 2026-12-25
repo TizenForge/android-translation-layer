@@ -14,6 +14,8 @@ import java.security.Key;
 import java.security.KeyStoreException;
 import java.security.KeyStoreSpi;
 import java.security.NoSuchAlgorithmException;
+import java.security.Provider;
+import java.security.Security;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
@@ -26,6 +28,16 @@ import javax.crypto.spec.SecretKeySpec;
 public class AndroidKeyStore extends KeyStoreSpi {
 
 	private final static String TAG = "AndroidKeyStore";
+
+	/** Makes {@link java.security.KeyStore} and {@link javax.crypto.KeyGenerator} find this store. */
+	public static void install() {
+		Provider provider = new Provider(TAG, 1.0, "Android KeyStore security provider") {};
+		provider.put("KeyStore.AndroidKeyStore", AndroidKeyStore.class.getName());
+		provider.put("KeyGenerator.AES", KeyGenerator.AES.class.getName());
+		provider.put("KeyGenerator.HmacSHA256", KeyGenerator.HmacSHA256.class.getName());
+		provider.put("KeyGenerator.HmacSHA512", KeyGenerator.HmacSHA512.class.getName());
+		Security.addProvider(provider);
+	}
 
 	/* The TV has no keystore that apps can use, so the keys stay in a folder of the app data, where only the app can
 	   read them. Each file holds the length of the algorithm name, the name and the encoded key. */
