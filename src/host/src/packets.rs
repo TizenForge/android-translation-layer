@@ -28,13 +28,20 @@ const AUDIO_QUEUE_BYTES: u64 = 4 << 20;
 struct Opened {
     ready: [AtomicBool; 2],
     prepared: AtomicBool,
+    seeking: AtomicBool,
 }
 
 impl Opened {
+    /// The player refuses a start during a seek.
+    fn can_start(&self) -> bool {
+        self.prepared.load(Ordering::SeqCst) && !self.seeking.load(Ordering::SeqCst)
+    }
+
     fn event(&self, event: &EsPlayerEvent) {
         match event {
             EsPlayerEvent::ReadyToPrepare(stream) => self.ready[*stream as usize].store(true, Ordering::SeqCst),
             EsPlayerEvent::Prepared { success: true } => self.prepared.store(true, Ordering::SeqCst),
+            EsPlayerEvent::SeekDone => self.seeking.store(false, Ordering::SeqCst),
             _ => {}
         }
     }
@@ -166,6 +173,8 @@ pub struct Packets {
     running: bool,
     started: bool,
     paused: bool,
+    /// The player refused the last start. The next call starts it again.
+    refused: bool,
     kept: Kept,
     /// The frames before the next key frame have no picture that they refer to.
     needs_key: bool,
@@ -193,6 +202,7 @@ impl Packets {
             running: false,
             started: false,
             paused: false,
+            refused: false,
             kept: Kept::default(),
             needs_key: false,
             ends: Ends::default(),
@@ -279,11 +289,18 @@ impl Packets {
                 self.ends.give(stream, || text(player.submit_end_of_stream(stream)))?;
             }
         }
-        if self.started && !self.running && self.opened.prepared.load(Ordering::SeqCst) {
+        if self.started && !self.running && self.opened.can_start() {
             text(self.player()?.set_volume(self.volume))?;
             if !self.paused {
-                text(self.player()?.start())?;
-                self.running = true;
+                // An error here must not stop a submit, because the app does not give the packet again.
+                let answer = text(self.player()?.start());
+                self.running = answer.is_ok();
+                if let Err(error) = &answer
+                    && !self.refused
+                {
+                    log!("media: the player starts later: {error}");
+                }
+                self.refused = answer.is_err();
             }
         }
         Ok(())
@@ -421,7 +438,12 @@ impl Es for Packets {
         }
         if self.opened.prepared.load(Ordering::SeqCst) {
             self.start_ms = 0;
-            return text(self.player()?.seek(Duration::from_millis(ms)));
+            self.opened.seeking.store(true, Ordering::SeqCst);
+            let answer = text(self.player()?.seek(Duration::from_millis(ms)));
+            if answer.is_err() {
+                self.opened.seeking.store(false, Ordering::SeqCst);
+            }
+            return answer;
         }
         // The player refuses a seek during its prepare, and a new player takes the packets from the target.
         self.reopen()?;
@@ -435,7 +457,8 @@ impl Es for Packets {
     }
     fn playing_ms(&mut self) -> Result<u64> {
         self.advance()?;
-        if self.running || (self.paused && self.opened.prepared.load(Ordering::SeqCst)) {
+        // A paused player gives no valid position during a seek.
+        if self.running || (self.paused && self.opened.can_start()) {
             self.clock_ms = text(self.player()?.playing_time())?.as_millis() as u64;
         }
         Ok(self.clock_ms.max(self.start_ms))
@@ -511,6 +534,18 @@ mod tests {
         assert_eq!(hurry(1000, 40, 1000), (1000, 40));
         assert_eq!(hurry(0, 40, 1600), (1500, 1));
         assert_eq!(hurry(1599, 40, 1600), (1599, 1));
+    }
+
+    #[test]
+    fn a_player_starts_only_after_its_seek() {
+        let opened = Opened::default();
+        assert!(!opened.can_start());
+        opened.event(&EsPlayerEvent::Prepared { success: true });
+        assert!(opened.can_start());
+        opened.seeking.store(true, Ordering::SeqCst);
+        assert!(!opened.can_start());
+        opened.event(&EsPlayerEvent::SeekDone);
+        assert!(opened.can_start());
     }
 
     #[test]

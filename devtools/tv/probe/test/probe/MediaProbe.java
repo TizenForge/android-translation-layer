@@ -51,8 +51,8 @@ class MediaProbe {
 		return file;
 	}
 
-	/** Plays a file from 0 to 1 s and from 2 s to its end. */
-	String player(String name) throws Exception {
+	/** Plays a file from 0 to 1 s and from 2 s to its end. With paused, the seek and the start come during a pause, as in NewPipe. */
+	String player(String name, boolean paused) throws Exception {
 		File file = clip(name);
 		MediaPlayer player = new MediaPlayer();
 		final CountDownLatch ended = new CountDownLatch(1);
@@ -88,7 +88,11 @@ class MediaProbe {
 			while (player.getCurrentPosition() < 1000 && error[0] == null && SystemClock.uptimeMillis() < limit)
 				Thread.sleep(20);
 			int before = player.getCurrentPosition();
+			if (paused)
+				player.pause();
 			player.seekTo(2000);
+			if (paused)
+				player.start();
 			boolean seek = sought.await(5, TimeUnit.SECONDS);
 			long start = SystemClock.uptimeMillis();
 			boolean end = ended.await(LIMIT_MS, TimeUnit.MILLISECONDS);

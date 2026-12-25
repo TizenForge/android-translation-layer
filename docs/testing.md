@@ -304,6 +304,7 @@ Do only the rows of the area that changed.
 - Each `media.player` line has two tracks, a seek at 1000 to 1100 ms and the end of the clip. The clips have AAC, AAC 5.1, VP9 with AAC, DTS, TrueHD, FLAC, ALAC, Vorbis, Opus, AC-3 and E-AC-3 sound, and HEVC with AAC and E-AC-3. The `vp9-aac` clip ends after about 2000 ms.
 - Each `media.codecs` line has all packets, all outputs and the end. The clips are AAC with 5.1 channels, VP9 1080p60 with AAC, DTS, TrueHD, HDR10 in VP9 and AV1, and the VP9 clip again with an HDR10+ message.
 - Each `media.change` line has the change, all outputs and a sound that stops at about 4000 ms. The test changes the codec of the sound during the video, as ExoPlayer does.
+- The `media.paused aac` line has the result of `media.player aac`. Its seek and its start come during a pause.
 - Each `media.after` line and the `media.after_leave` line have the result of `media.player aac`. DTS and TrueHD sound goes to the TV as PCM with 5.1 channels. A player of such sound that closes before its start must not stop the next AAC video. `media.codecs` never starts the player, and `media.leave` closes it while it prepares.
 - `display.pal_mode` is 50, and `display.pal_video` gives 100 outputs.
 - The log has `media: video colors` and no `media: no ... decoder`.

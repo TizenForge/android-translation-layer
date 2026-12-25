@@ -308,17 +308,22 @@ public class ProbeActivity extends Activity {
 				for (final String clip : new String[] {"aac", "aac51", "vp9-aac", "dts", "truehd", "flac", "alac", "vorbis", "opus", "ac3", "eac3", "hevc-aac", "hevc-eac3"}) {
 					check("media.player " + clip, new Check() {
 						public void run() throws Exception {
-							line("media.player " + clip, media.player(clip + ".mkv"), "expect 2 tracks, a seek at 1000 to 1100 ms, and the end after about 3000 ms, or 2000 ms for vp9-aac");
+							line("media.player " + clip, media.player(clip + ".mkv", false), "expect 2 tracks, a seek at 1000 to 1100 ms, and the end after about 3000 ms, or 2000 ms for vp9-aac");
 						}
 					});
 				}
+				check("media.paused aac", new Check() {
+					public void run() throws Exception {
+						line("media.paused aac", media.player("aac.mkv", true), "expect the result of media.player aac");
+					}
+				});
 				final String codecs = "expect as many outputs as packets for each codec, and the end";
 				for (final String clip : new String[] {"aac51.mkv", "vp9-aac.mkv", "dts.mkv", "truehd.mkv", "hdr-vp9.webm", "hdr-av1.mkv"}) {
 					check("media.codecs " + clip, new Check() {
 						public void run() throws Exception {
 							line("media.codecs " + clip, media.codecs(clip, false), codecs);
 							if (clip.equals("dts.mkv") || clip.equals("truehd.mkv"))
-								line("media.after " + clip, media.player("aac.mkv"), "expect the result of media.player aac");
+								line("media.after " + clip, media.player("aac.mkv", false), "expect the result of media.player aac");
 						}
 					});
 				}
@@ -333,7 +338,7 @@ public class ProbeActivity extends Activity {
 				check("media.leave dts.mkv", new Check() {
 					public void run() throws Exception {
 						line("media.leave dts.mkv", media.leave("dts.mkv"), "expect more than 0 packets");
-						line("media.after_leave dts.mkv", media.player("aac.mkv"), "expect the result of media.player aac");
+						line("media.after_leave dts.mkv", media.player("aac.mkv", false), "expect the result of media.player aac");
 					}
 				});
 				check("media.codecs hdr10+", new Check() {
