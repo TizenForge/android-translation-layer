@@ -86,7 +86,7 @@ devtools/tv/functions.py io.github.tizenforge.atl.tpk /path/to/tizen-7 /path/to/
 tests/firmware/run "$(nix build .#default --no-link --print-out-paths)" /path/to/rootfs
 ```
 
-`tests/firmware/run` of the platform repository calls the functions of the same firmware that give the codecs, the Home app and other values. On 2026-12-25, both passed with the firmware of ten TVs, see the table in [Tizen versions](architecture.md#tizen-versions). qemu has no decoder, no compositor, no UEP and no TV services, so a pass proves only that the libraries fit.
+`tests/firmware/run` of the platform repository calls the functions of the same firmware that give the codecs, the Home app and other values. On 2026-12-25, both passed with the firmware of eleven TVs with Tizen 3.0 to 10.0, see the table in [Tizen versions](architecture.md#tizen-versions). `kernel.py` refuses each system call that Linux 4.1 does not have, because the oldest TVs have this kernel. For Tizen 3.0 the script removes the flag `BIND_NOW` from a copy of the loader, see [Tizen 3 and 2](limits.md#tizen-3-and-2). qemu has no decoder, no compositor, no UEP and no TV services, so a pass proves only that the libraries fit.
 
 ### Emulators of old versions
 

@@ -54,7 +54,7 @@ The C++ code loads no Tizen C API, vconf or PulseAudio itself. It loads only EGL
 | the display, the locale, `MediaCodecList` | the panel, the menu language and the video decoders of the TV |
 | `Build`, `PackageManager.hasSystemFeature`, the OpenGL ES version of `ActivityManager` | the Tizen system information (`atltv_system_info`) |
 | the signer of a Tizen package in `PackageManager` | the first `X509Certificate` of `author-signature.xml` of the package (`atltv_app_signer`) |
-| `Process.killProcess` of the own process by a component of another process, as ProcessPhoenix does it | the automatic restart of the app manager (`atltv_restart`), or an alarm of the app manager on a TV without `aul_set_auto_restart`. All components run in one process, so the app ends and the app manager starts it again with the intent of the last activity |
+| `Process.killProcess` of the own process by a component of another process, as ProcessPhoenix does it | an alarm of the app manager (`atltv_restart`), because its automatic restart refuses an app without a platform privilege. All components run in one process, so the app ends and the app manager starts it again with the intent of the last activity |
 
 On the S90C the default PulseAudio sink runs at 44100 Hz, and `AudioManager` gives this rate as the output rate. The desktop build uses a fake player that only counts the frames.
 
@@ -279,6 +279,7 @@ One ATL package runs on all versions. ATL looks at the libraries and functions o
 
 | Tizen | firmware | glibc | .NET | web engine (Chromium) | AV1 decoder |
 | --- | --- | --- | --- | --- | --- |
+| 3.0 | T-KTMDEUC-1410.1, T-KTSDEUC-1410.1 | 2.20 | Mono 4.4.2 | 47 | no |
 | 4.0 | T-KTM2DEUC-1400.2 | 2.24 | 2.0.0 | 56 | no |
 | 5.0 | T-MSLDEUC-1510.0 | 2.24 | 2.1.4 | 63 | no |
 | 5.5 | T-KTSU2DEUC-2743.0, T-NKLDEUC-2743.0 | 2.24 | 3.0.0 | 69 | yes |
@@ -294,16 +295,17 @@ These functions are absent on some versions. `devtools/tv/functions.txt` has the
 
 | absent | versions | effect |
 | --- | --- | --- |
-| the GStreamer element `mmpcmsink` | 4.0 to 6.5 | PCM with more than two channels becomes stereo |
-| the GStreamer element `opusdec` | 4.0 to 5.5 | `MediaCodecList` has no Opus |
+| the GStreamer element `mmpcmsink` | 3.0 to 6.5 | PCM with more than two channels becomes stereo |
+| the GStreamer element `opusdec` | 3.0 to 5.5 | `MediaCodecList` has no Opus |
 | `libavcodec.so.58`, `libavformat.so.58`, `libavutil.so.56` in the version of Tizen 7 | all except 7.0 | ATL uses its [private FFmpeg](#ffmpeg) |
-| the decode functions of `libavcodec_common.so.55`, for example `avcodec_send_packet` | 4.0 to 6.5 | no DTS and no TrueHD. The private FFmpeg decodes FLAC, ALAC and Vorbis |
-| `ri_get_video_decoder_list` | 4.0 to 5.5 | the codecs come from `ri_get_video_category_id` |
-| `ewk_intercept_request_view_get` | 4.0 to 6.5 | with one open WebView, the host takes that view for `shouldInterceptRequest`. With more than one, the request goes to the network |
-| `ewk_view_offscreen_rendering_enabled_set` | 4.0 | the WebView shows its own window below the app |
-| `aul_set_auto_restart`, `aul_unset_auto_restart` | 4.0 to 6.5 | the host starts the app again with `alarm_create_appsvc` |
-| `aul_get_default_app` | 4.0 to 6.0 | the host reads the Home app with `app_operation_get_current_app`, and then from vconf |
-| `libcapi-media-sound-pool.so.0` | 4.0 | `SoundPool` plays no sound |
+| the decode functions of `libavcodec_common.so.55`, for example `avcodec_send_packet` | 3.0 to 6.5 | no DTS and no TrueHD. The private FFmpeg decodes FLAC, ALAC and Vorbis |
+| `ri_get_video_decoder_list` | 3.0 to 5.5 | the codecs come from `ri_get_video_category_id` |
+| `ewk_intercept_request_view_get` | 3.0 to 6.5 | with one open WebView, the host takes that view for `shouldInterceptRequest`. With more than one, the request goes to the network |
+| `ewk_view_offscreen_rendering_enabled_set` | 3.0, 4.0 | the WebView shows its own window below the app |
+| `aul_get_default_app` | 3.0 to 6.0 | the host reads the Home app with `app_operation_get_current_app`, and then from vconf |
+| `libcapi-media-sound-pool.so.0` | 3.0, 4.0 | `SoundPool` plays no sound |
+| the property `playback-rate` of `mmaudiosink` | 3.0 | a compressed sound plays only with the speed 1 |
+| the interface `tizen_tv_screensaver` of the compositor | 3.0 | the host keeps the screen on with `libcapi-screensaver.so` |
 | `libsec-video-capture.so.0` | 8.0 to 10.0 | no picture of the video |
 
 The host opens each library at its first use, so an absent one does not stop the start of an app.
@@ -322,7 +324,7 @@ The backend uses FFmpeg for the containers that the MP4 parser of `MediaExtracto
 - It has the demuxers, parsers and audio decoders that ATL uses. The decoders of H.264 and HEVC are there only because FFmpeg reads the picture size of a transport stream with them. It has no DTS and no TrueHD decoder, by decision of the owner.
 - It is one library of 2.2 MB. `nix/runtime/ffmpeg.map` lists its public functions, and its own calls stay in the library. So it does not mix with the FFmpeg that `libmmfile_formats.so.0` of the TV loads.
 
-`AudioDecoder` of `tizenforge` decodes the sound for `MediaCodec`. It takes each decoder from `libavcodec_common.so.55` of the TV, and from the private FFmpeg if the TV does not have it. The library of Tizen 4.0 to 6.5 has the same name but lacks functions, so the file name tells nothing. `MediaCodecList` lists only the decoders that one of the two libraries really has. `src/host/src/software.rs` asks the library of the TV once and keeps the answer in the file `software-decoders` in the data folder of the app. It asks again when the size or the time of the library changes, that is after a firmware update.
+`AudioDecoder` of `tizenforge` decodes the sound for `MediaCodec`. It takes each decoder from `libavcodec_common.so.55` of the TV, and from the private FFmpeg if the TV does not have it. The library of Tizen 3.0 to 6.5 has the same name but lacks functions, so the file name tells nothing. `MediaCodecList` lists only the decoders that one of the two libraries really has. `src/host/src/software.rs` asks the library of the TV once and keeps the answer in the file `software-decoders` in the data folder of the app. It asks again when the size or the time of the library changes, that is after a firmware update.
 
 ### Code from files
 

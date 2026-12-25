@@ -12,6 +12,7 @@ X509_CRL_get_lastUpdate	none, only a text in the static BoringSSL of libjavacryp
 X509_CRL_get_nextUpdate	none, only a text in the static BoringSSL of libjavacrypto.so
 X509_CRL_get_version	none, only a text in the static BoringSSL of libjavacrypto.so
 X509_get_version	none, only a text in the static BoringSSL of libjavacrypto.so
+app_info_get_app_component_type	none, the host asks pkgmgrinfo_appinfo_get_component_type
 app_operation_get_current_app	none, the host reads the Home app from vconf
 aul_get_default_app	none, the host asks app_operation_get_current_app and vconf
 aul_set_auto_restart	none, the host starts the app again with an alarm
@@ -72,3 +73,5 @@ sound_pool_stream_set_volume	no sound from SoundPool
 sound_pool_stream_stop	no sound from SoundPool
 sound_pool_unload_source	no sound from SoundPool
 statx	none, the Rust standard library has another way
+system_settings_add_changed_cb	none, the host uses system_settings_set_changed_cb
+system_settings_remove_changed_cb	none, the host uses system_settings_unset_changed_cb

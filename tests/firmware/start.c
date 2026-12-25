@@ -59,6 +59,8 @@ __attribute__((visibility("default"))) int tizenforge_app_main(const void *host)
         return 1;
     }
     load("libtranslation_layer_main.so");
+    load("libatl_ffmpeg.so");
+    load("libatl_host.so");
     printf("PASS\n");
     _exit(0);
 }

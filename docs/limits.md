@@ -32,7 +32,7 @@ This page lists the parts of ATL that stay as they are, with the reason, and the
 
 ### Keys, accounts and permissions
 
-- `AndroidKeyStore` keeps each entry in the app folder `atl_keystore`, without hardware protection, because the TV gives the app no key store. It makes AES and HMAC keys, but no RSA and EC key pairs.
+- `AndroidKeyStore` keeps each entry in the app folder `atl_keystore`, without hardware protection, because the TV gives the app no key store. It makes AES and HMAC keys, but no RSA and EC key pairs. An alias of more than 125 bytes fails, because it becomes a file name with two characters for each byte.
 - `KeyguardManager` reports no secure lock. A key with user authentication fails, as on an Android device without a lock.
 - `AccountManager` keeps the accounts of each app in its own file, `atl_accounts.properties`. Apps do not share accounts, because each app is a separate Tizen package. It does not bind the `AbstractAccountAuthenticator` of an app. `getAuthToken` gives only a token that the app stored with `setAuthToken`, else it throws `AuthenticatorException`. A request with features finds no account.
 - `Context` permits more than Android on purpose, because all components run in the process of the app. An app can make world-readable files, `checkUriPermission` gives `PERMISSION_GRANTED`, and `sendBroadcast` does not check the receiver permission.
@@ -152,26 +152,28 @@ ATL leaves out the parts below, because no known app needs them.
 | Account authenticators of an app | an app cannot sign in with `AccountManager.setAuthToken` and its own accounts |
 | Calls between apps with the Android 12 classes | never. Apps start activities of other apps only through `AppControl` |
 
-## Tizen 2 and 3
+## Tizen 3 and 2
 
-ATL does not support Tizen 2 and 3. The owner decided this on 2026-12-25, because no way to start the package on a TV without root access is known. The facts come from the firmware files and from qemu. No such TV ran a test.
+The libraries of Tizen 3.0 have what ATL needs, and each check that needs no TV passes with the firmware files. No TV with Tizen 3.0 ran ATL. The .NET entry of the package cannot start there, because Mono 4.4.2 has no `netstandard.dll`. A start program in native code is separate work. UEP of such a TV refuses unsigned files on a writable mount, so the start needs root access.
+
+ATL does not support Tizen 2. It has X11 and no Wayland, and 355 functions of ATL are absent. No way to start the package is known.
 
 | | Tizen 3.0 (T-KTMDEUC-1410.1, T-KTSDEUC-1410.1) | Tizen 2 (T-JZMDEUC-1270.1) |
 | --- | --- | --- |
 | C# runtime | Mono 4.4.2, no CoreCLR | none |
-| start of a C# app | no app type and no loader in `/usr/share/aul` for it | none |
-| `TizenForge.Loader.dll` | Mono cannot load its entry point, because `netstandard.dll` is absent | cannot run |
-| native app | the app type `capp` exists, but the kernel has UEP | the same |
-| window system | Wayland | X11, ATL needs Wayland |
+| native app | the app type `capp`, with files that UEP accepts | the same |
+| window system | Wayland | X11 |
 | glibc | 2.20 | 2.20 |
 | kernel | 4.1.10 | 3.10.30 |
 | web engine | Chromium 47 | WebKit |
-| absent functions of ATL | 55, and 52 on 4.0 | 355 |
-| ART and the native code in qemu | start with a changed link, see below | start with a changed link, see below |
+| absent functions of ATL | 49, and 46 on 4.0 | 355 |
 
-The dynamic linker of glibc 2.20 crashes on `libtfloader.so` and `libatl_host.so`. They have the flag `BIND_NOW`, and their sections `.rel.dyn` and `.rel.plt` are not adjacent. Copies without the flag start. The glibc of 4.0 does not have this fault.
+The dynamic linker of glibc 2.20 crashes on a library with the flag `BIND_NOW` when its sections `.rel.dyn` and `.rel.plt` are not adjacent. `libtfloader.so` and `libatl_host.so` are such libraries. A start program that opens them with the linker of the TV needs libraries that were linked with `-z lazy`. The loader of TizenForge does not have this fault. The glibc of 4.0 does not have it either.
 
-Tizen 3.0 becomes possible only with another entry point, for example on a TV with root access. The work is then a loader for .NET 4.5 or a native start program, the changed link, and a check of the 3 functions that 4.0 has and 3.0 lacks. Tizen 2 also needs an X11 backend.
+These limits come in addition to the ones of 4.0 in the next section:
+
+- `MediaCodec` plays AC-3, E-AC-3 and AAC only with the speed 1, because the sound driver has no other speed. PCM plays with each speed.
+- The log has no number of the shown and dropped frames.
 
 ## Tizen before 6.5
 
