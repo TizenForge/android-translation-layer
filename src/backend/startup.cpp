@@ -86,7 +86,15 @@ static void start_instrumentation(JNIEnv *env, const std::string &name, const st
 // The main executable of ATL sets this for the bionic linker of bionic-translation, which crashes in dlopen without it.
 static std::string font_dir;
 
+// The rest of a path in the folder, or null. The folder itself gives "" or "/".
+static const char *in_folder(const char *path, const char *folder)
+{
+	size_t size = strlen(folder);
+	return !strncmp(path, folder, size) && (!path[size] || path[size] == '/') ? path + size : nullptr;
+}
+
 // Native code of apps, such as Skia in Cobalt, opens the Android fonts and their list in /system; ATL has them in its font folder.
+// GnuTLS in VLC reads the CA certificates in /system, and ATL has them beside its font folder.
 static bool override_system_path(char **path)
 {
 	static const char fonts[] = "/system/fonts/";
@@ -98,6 +106,8 @@ static bool override_system_path(char **path)
 		real = font_dir + (*path + sizeof(fonts) - 1);
 	else if (!strcmp(*path, "/system/etc/fonts.xml"))
 		real = font_dir + "fonts.xml";
+	else if (const char *rest = in_folder(*path, "/system/etc/security/cacerts"); rest)
+		real = font_dir + "../etc/security/cacerts" + rest;
 	else
 		return false;
 	// libc_bio frees the new path with free.
