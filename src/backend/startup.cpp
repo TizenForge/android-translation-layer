@@ -270,7 +270,6 @@ const atltv_backend backend_calls = {
 	media_composite,
 	media_started,
 	media_muted,
-	media_hook_player_log,
 	web_load_changed,
 	web_invalidate,
 	web_unhandled_key,

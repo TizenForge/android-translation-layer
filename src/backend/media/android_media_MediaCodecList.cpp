@@ -90,9 +90,13 @@ EXPORT jboolean Java_android_media_MediaCodecList_native_1hasSoftwareCodec(JNIEn
 	return found;
 }
 
-EXPORT jboolean Java_android_media_MediaCodecList_native_1hasPlayer(JNIEnv *, jclass) { return atltv_media_codecs(); }
-
-EXPORT jboolean Java_android_media_MediaCodecList_native_1hasAv1(JNIEnv *, jclass) { return atltv_av1_decoder(); }
+EXPORT jboolean Java_android_media_MediaCodecList_native_1hasCodec(JNIEnv *env, jclass, jstring name)
+{
+	const char *chars = env->GetStringUTFChars(name, nullptr);
+	bool found = atltv_has_codec(chars);
+	env->ReleaseStringUTFChars(name, chars);
+	return found;
+}
 
 // The HDR profiles of the decoders follow the panel: 1 for HDR10 and 2 for HDR10+.
 EXPORT jint Java_android_media_MediaCodecList_native_1getHdrSupport(JNIEnv *, jclass)

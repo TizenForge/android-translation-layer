@@ -115,7 +115,7 @@ impl Preroll {
     }
 
     // ExoPlayer sends video from the preceding keyframe, but audio from
-    // the resume point. ESPlayer starts its clock at the first video PTS.
+    // the resume point. The player starts its clock at the first video PTS.
     // Keep every reference frame and compress only its hardware presentation
     // interval. The codec outputs and the audio clock retain their original PTS.
     fn video(&mut self, pts: i64, audio: i64, duration: i64) -> Option<(i64, i64)> {
@@ -451,20 +451,13 @@ impl Stream {
 
 struct AudioConfig {
     format: Format,
-    codec_data: Vec<u8>,
     channels: i32,
     sample_rate: i32,
 }
 
 impl AudioConfig {
-    fn info(&self) -> Option<AudioStreamInfo<'_>> {
-        Some(AudioStreamInfo {
-            codec: self.format.audio()?,
-            codec_data: &self.codec_data,
-            bitrate: 0,
-            channels: self.channels as u32,
-            sample_rate: self.sample_rate as u32,
-        })
+    fn info(&self) -> Option<AudioStreamInfo> {
+        Some(AudioStreamInfo { codec: self.format.audio()?, channels: self.channels as u32, sample_rate: self.sample_rate as u32 })
     }
 }
 
@@ -476,10 +469,9 @@ struct VideoConfig {
 }
 
 impl VideoConfig {
-    fn info(&self) -> Option<VideoStreamInfo<'_>> {
+    fn info(&self) -> Option<VideoStreamInfo> {
         Some(VideoStreamInfo {
             codec: self.format.video()?,
-            codec_data: &[],
             width: self.width as u32,
             height: self.height as u32,
             max_width: self.width as u32,
@@ -635,10 +627,9 @@ fn open() -> Option<Arc<Player>> {
             return None;
         }
     };
-    let real = es::tv_player();
+    let real = es::TV;
     if real {
         backend::mute_known_asserts();
-        backend::hook_player_log();
         log!("media: app ID {}", backend::app_id());
         if backend::muted() {
             let set = es.set_volume(0);
@@ -880,17 +871,14 @@ impl State {
             }
         }
         let config_bytes = s.config.len();
-        let codec_data = if matches!(format, Format::Opus | Format::Aac) { s.config.clone() } else { Vec::new() };
         // The software decoder gives at most 5.1.
         let player_channels = if format.software().is_some() { channels.min(6) } else { channels };
-        self.set_audio_info(old, AudioConfig { format, codec_data, channels: player_channels, sample_rate });
+        self.set_audio_info(old, AudioConfig { format, channels: player_channels, sample_rate });
         self.streams[AUDIO].configured = true;
         let config = if matches!(format, Format::Opus | Format::Aac) { format!(", {config_bytes} config bytes") } else { String::new() };
         log!("media: audio {} {sample_rate} Hz, {channels} channels{config}", format.name());
     }
 
-    /// A prepared player blocks in set_audio_stream_info, so a new audio codec during playback (a quality switch) goes
-    /// through a switch.
     fn set_audio_info(&mut self, old: Option<Format>, config: AudioConfig) {
         self.sent_audio = SentPackets::default();
         self.pending[AUDIO] = None;
@@ -903,23 +891,13 @@ impl State {
             return;
         }
         let Some(info) = config.info() else { return };
-        let Some(old) = old.filter(|_| self.prepare_called && self.real) else {
+        if old.is_some() && self.prepare_called {
+            // A new audio codec during the playback, for example a change of the quality.
+            call("switch_audio_stream", self.es.switch_audio(&info));
+            self.streams[AUDIO].last_pts_ms = -1;
+        } else {
             call("set_audio_stream_info", self.es.set_audio(&info));
-            return;
-        };
-        if old.switches_on_the_fly() && config.format.switches_on_the_fly() {
-            let switched = self.es.switch_audio(&info);
-            log!("media: audio switched on the fly: {}", code(&switched));
-            if switched.is_ok() {
-                self.streams[AUDIO].last_pts_ms = -1;
-                return;
-            }
         }
-        let off = self.es.deactivate(EsStream::Audio);
-        let set = self.es.set_audio(&info);
-        let on = self.es.activate(EsStream::Audio);
-        self.streams[AUDIO].last_pts_ms = -1;
-        log!("media: audio switched with deactivate {}, set_audio_stream_info {}, activate {}", code(&off), code(&set), code(&on));
     }
 
     pub fn configure_video(&mut self, format: Format, config: &[u8]) {
@@ -966,7 +944,7 @@ impl State {
         }
         log!("media: the decoder gives {} Hz, {} channels", pcm.0, pcm.1);
         self.streams[AUDIO].sample_rate = pcm.0;
-        self.set_audio_info(Some(format), AudioConfig { format, codec_data: Vec::new(), channels: pcm.1, sample_rate: pcm.0 });
+        self.set_audio_info(Some(format), AudioConfig { format, channels: pcm.1, sample_rate: pcm.0 });
     }
 
     /// The player prepares only with sound, so a stream that never decodes must give an error, as a codec of Android does.
@@ -1454,10 +1432,10 @@ impl State {
         }
         self.last_report = Some(Instant::now());
         let playing = self.es.playing_ms().unwrap_or(0);
-        let frames = self.es.decoded_video_frames();
+        let frames = self.es.shown_video_frames();
         let (a, v) = (&self.streams[AUDIO], &self.streams[VIDEO]);
         log!(
-            "media: progress playing {playing} ms, video {} packets to {} ms ({} full), audio {} packets to {} ms ({} full), decoded video frames {} ({})",
+            "media: progress playing {playing} ms, video {} packets to {} ms ({} full), audio {} packets to {} ms ({} full), shown video frames {} ({})",
             v.submitted,
             v.last_pts_ms,
             v.full,

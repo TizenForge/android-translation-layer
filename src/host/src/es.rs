@@ -1,5 +1,4 @@
-//! The players under a [`Player`](crate::player::Player): the elementary stream player of the TV, the public media player
-//! for a TV whose elementary stream player has other functions, and a stand-in for the desktop build.
+//! The players under a [`Player`](crate::player::Player): the player of the TV and a stand-in for the desktop build.
 
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -7,15 +6,14 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
 use tizenforge_media::{
-    AudioStreamInfo, EsPlayer, EsPlayerEvent, EsStream, PacketPlayer, PlayerDisplayMode, SecurePacket, Submit, SubmitSecure, VideoColor,
-    VideoStreamInfo,
+    AudioStreamInfo, EsPlayer, EsPlayerEvent, EsStream, PlayerDisplayMode, SecurePacket, Submit, SubmitSecure, VideoColor, VideoStreamInfo,
 };
 
 use crate::backend::log;
 
 pub type Result<T> = std::result::Result<T, String>;
 
-/// The state that the events of the player change. The player library sends its events on its own thread, which must
+/// The state that the events of the player change. The player sends its events on its own threads, which must
 /// not wait for the lock of the player.
 #[derive(Default)]
 pub struct Signals {
@@ -86,6 +84,10 @@ impl Signals {
                 log!("media: seek done");
                 self.seek_done.store(true, Ordering::SeqCst);
             }
+            EsPlayerEvent::Interrupted => {
+                log!("media: another app took the video decoder");
+                self.error.store(-5, Ordering::SeqCst);
+            }
             EsPlayerEvent::BufferStatus { .. } => {}
         }
     }
@@ -116,76 +118,29 @@ pub trait Es: Send {
     fn resume(&mut self) -> Result<()>;
     fn seek(&mut self, ms: u64) -> Result<()>;
     fn playing_ms(&mut self) -> Result<u64>;
-    fn decoded_video_frames(&mut self) -> Result<u64>;
+    fn shown_video_frames(&mut self) -> Result<u64>;
     fn set_rate(&mut self, rate: f64) -> Result<()>;
     fn set_volume(&mut self, volume: u32) -> Result<()>;
     fn volume(&mut self) -> Result<u32>;
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Driver {
-    /// `libesplusplayer.so` with the functions of Tizen 6.5 and later.
-    Elementary,
-    /// The public media player, which takes packets on each TV since Tizen 3.0.
-    Packets,
-    /// A TV without a player that ATL can use.
-    Missing,
-    /// The desktop build.
-    Fake,
-}
-
-/// `force_packets` selects the public media player on a TV that has both, for a test of it.
-fn choose(tv: bool, elementary: bool, packets: bool, force_packets: bool) -> Driver {
-    match () {
-        _ if packets && force_packets => Driver::Packets,
-        _ if elementary => Driver::Elementary,
-        _ if packets => Driver::Packets,
-        _ if tv => Driver::Missing,
-        _ => Driver::Fake,
-    }
-}
-
-fn driver() -> Driver {
-    static DRIVER: std::sync::OnceLock<Driver> = std::sync::OnceLock::new();
-    *DRIVER.get_or_init(|| {
-        // The library of Tizen 5.0 has other names and structures, for example esplusplayer_set_display.
-        let elementary = tizenforge_app::ffi::esplusplayer::LIBRARY.has("esplusplayer_set_surface_display");
-        let force = crate::backend::has_data_file("packet-player");
-        let driver = choose(cfg!(target_arch = "arm"), elementary, PacketPlayer::is_available(), force);
-        log!(
-            "media: the player is {}",
-            match driver {
-                Driver::Elementary => "libesplusplayer.so",
-                Driver::Packets => "the public media player",
-                Driver::Missing => "missing: this TV has no player that ATL can use, so apps get no hardware codecs",
-                Driver::Fake => "the fake player",
-            }
-        );
-        driver
-    })
-}
+/// True for the TV, and false for the desktop build with its fake player.
+pub const TV: bool = cfg!(target_arch = "arm");
 
 /// Opens the player of the TV, or the fake player of the desktop build.
 pub fn open(signals: &Arc<Signals>) -> Result<Box<dyn Es>> {
-    Ok(match driver() {
-        Driver::Elementary => {
-            let signals = signals.clone();
-            Box::new(Tv(text(EsPlayer::with_listener(crate::backend::app_id(), move |event| signals.event(event)))?))
-        }
-        Driver::Packets => Box::new(crate::packets::Packets::open(signals)?),
-        Driver::Missing => return Err("the TV has no player that ATL can use".to_owned()),
-        Driver::Fake => Box::new(Fake::new(signals.clone())),
-    })
+    let signals = signals.clone();
+    if !TV {
+        return Ok(Box::new(Fake::new(signals)));
+    }
+    Ok(Box::new(Tv(text(EsPlayer::with_listener(crate::backend::app_id(), move |event| signals.event(event)))?)))
 }
 
-pub fn tv_player() -> bool {
-    matches!(driver(), Driver::Elementary | Driver::Packets)
-}
-
-/// False on a TV without a player that ATL can use. The apps then get no codec that needs it. The variable
-/// `ATLTV_NO_PLAYER` simulates such a TV in the desktop build.
-pub fn has_codecs() -> bool {
-    driver() != Driver::Missing && (cfg!(target_arch = "arm") || std::env::var_os("ATLTV_NO_PLAYER").is_none())
+/// Starts GStreamer, so that the first video of the app starts faster.
+pub fn prewarm() {
+    if TV && let Err(e) = EsPlayer::with_listener(crate::backend::app_id(), |_| {}) {
+        log!("media: the TV has no player: {e}");
+    }
 }
 
 struct Tv(EsPlayer);
@@ -254,8 +209,8 @@ impl Es for Tv {
     fn playing_ms(&mut self) -> Result<u64> {
         text(self.0.playing_time()).map(|time| time.as_millis() as u64)
     }
-    fn decoded_video_frames(&mut self) -> Result<u64> {
-        text(self.0.decoded_video_frames())
+    fn shown_video_frames(&mut self) -> Result<u64> {
+        text(self.0.shown_video_frames())
     }
     fn set_rate(&mut self, rate: f64) -> Result<()> {
         text(self.0.set_playback_rate(rate))
@@ -264,7 +219,7 @@ impl Es for Tv {
         text(self.0.set_volume(volume))
     }
     fn volume(&mut self) -> Result<u32> {
-        text(self.0.volume())
+        Ok(self.0.volume())
     }
 }
 
@@ -300,7 +255,7 @@ refuse! {
     resume() -> ();
     seek(u64) -> ();
     playing_ms() -> u64;
-    decoded_video_frames() -> u64;
+    shown_video_frames() -> u64;
     set_rate(f64) -> ();
     set_volume(u32) -> ();
     volume() -> u32;
@@ -382,7 +337,7 @@ impl Es for Fake {
         self.set_stream(EsStream::Audio)
     }
     fn switch_audio(&mut self, _: &AudioStreamInfo) -> Result<()> {
-        Err("the fake player has no audio switch".to_owned())
+        Ok(())
     }
     fn activate(&mut self, stream: EsStream) -> Result<()> {
         self.present[stream as usize] = true;
@@ -494,7 +449,7 @@ impl Es for Fake {
         }
         Ok(now.max(0) as u64)
     }
-    fn decoded_video_frames(&mut self) -> Result<u64> {
+    fn shown_video_frames(&mut self) -> Result<u64> {
         Err("the fake player decodes nothing".to_owned())
     }
     fn set_rate(&mut self, rate: f64) -> Result<()> {
@@ -508,22 +463,5 @@ impl Es for Fake {
     }
     fn volume(&mut self) -> Result<u32> {
         Ok(100)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_functions_of_the_tv_select_the_player() {
-        // Tizen 6.5 and later have both players.
-        assert_eq!(choose(true, true, true, false), Driver::Elementary);
-        assert_eq!(choose(true, true, true, true), Driver::Packets);
-        assert_eq!(choose(true, true, false, true), Driver::Elementary);
-        assert_eq!(choose(true, false, true, false), Driver::Packets);
-        // The fake player would show an empty picture on a TV.
-        assert_eq!(choose(true, false, false, false), Driver::Missing);
-        assert_eq!(choose(false, false, false, false), Driver::Fake);
     }
 }

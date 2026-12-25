@@ -61,7 +61,6 @@ void media_surface(uint32_t *surface, int *width, int *height);
 void media_composite();
 void media_started();
 bool media_muted();
-void media_hook_player_log();
 void web_load_changed(void *java, int state, const char *url);
 void web_invalidate(void *java);
 void web_unhandled_key(void *java, int code);

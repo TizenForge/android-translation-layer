@@ -16,7 +16,6 @@ pub struct Backend {
     pub media_composite: unsafe extern "C" fn(),
     pub media_started: unsafe extern "C" fn(),
     pub media_muted: unsafe extern "C" fn() -> bool,
-    pub media_hook_player_log: unsafe extern "C" fn(),
     pub web_load_changed: unsafe extern "C" fn(java: *mut c_void, state: c_int, url: *const c_char),
     pub web_invalidate: unsafe extern "C" fn(java: *mut c_void),
     pub web_unhandled_key: unsafe extern "C" fn(java: *mut c_void, code: c_int),
@@ -121,20 +120,6 @@ pub fn muted() -> bool {
     unsafe { (backend().media_muted)() }
 }
 
-/// True if the app data folder has the file `name`, which turns on a test mode.
-pub fn has_data_file(name: &str) -> bool {
-    let folder = unsafe { text_of((backend().media_data_dir)()) };
-    std::path::Path::new(&(folder + name)).exists()
-}
-
-/// The TV drops platform logs (plog=0 in dlog.conf). A player-log file in the app data folder sends the player messages to
-/// the log of the backend.
-pub fn hook_player_log() {
-    if has_data_file("player-log") {
-        unsafe { (backend().media_hook_player_log)() }
-    }
-}
-
 /// The player and GStreamer read the app ID and the GLib program name. Without them they log assertions.
 pub fn app_id() -> &'static str {
     static ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -158,11 +143,8 @@ pub fn app_id() -> &'static str {
 
 pub static MUTED_ASSERTS: AtomicUsize = AtomicUsize::new(0);
 
-/// Samsung player bugs that fire on every H.264 stream without a subtitle track. The README gives the cause of each.
-const KNOWN_ASSERTS: [&[u8]; 8] = [
-    b"gst_structure_new_empty: assertion 'gst_structure_validate_name (name)' failed",
-    b"gst_event_new_caps: assertion 'gst_caps_is_fixed (caps)' failed",
-    b"gst_pad_push_event: assertion 'GST_IS_EVENT (event)' failed",
+/// Faults of the video sink of the TV with each video. docs/architecture.md gives the cause of each.
+const KNOWN_ASSERTS: [&[u8]; 5] = [
     b"g_str_has_prefix: assertion 'str != NULL' failed",
     b"gst_caps_get_structure: assertion 'GST_IS_CAPS (caps)' failed",
     b"gst_structure_get_int: assertion 'structure != NULL' failed",
@@ -226,7 +208,6 @@ mod stubs {
         media_composite: nothing,
         media_started: nothing,
         media_muted,
-        media_hook_player_log: nothing,
         web_load_changed,
         web_invalidate: web_java,
         web_unhandled_key: web_number,

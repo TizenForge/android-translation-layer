@@ -105,11 +105,6 @@ impl Format {
         }
     }
 
-    /// The player switches between these audio formats without a stop.
-    pub fn switches_on_the_fly(self) -> bool {
-        matches!(self, Format::Aac | Format::Ac3 | Format::Eac3)
-    }
-
     fn has_start_codes(self) -> bool {
         matches!(self, Format::H264 | Format::Hevc)
     }

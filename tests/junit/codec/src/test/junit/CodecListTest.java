@@ -15,38 +15,26 @@ public class CodecListTest extends TestCase {
 		return types;
 	}
 
-	/** The variable simulates a TV without an AV1 decoder in the desktop build. The emulator cannot simulate one. */
-	public void testATvWithoutAv1KeepsTheOtherCodecs() throws Exception {
+	/** The variable simulates a TV without one decoder in the desktop build. The emulator cannot simulate one. */
+	public void testATvWithoutACodecKeepsTheOthers() throws Exception {
 		try {
 			Class.forName("android.atl.AtlPaths");
 		} catch (ClassNotFoundException e) {
 			return;
 		}
-		List<String> expected = types();
-		assertTrue(expected.remove(MediaFormat.MIMETYPE_VIDEO_AV1));
-		Os.setenv("ATLTV_NO_AV1", "1", true);
-		try {
-			assertEquals(expected, types());
-			MediaFormat av1 = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AV1, 1280, 720);
-			assertNull(new MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(av1));
-		} finally {
-			Os.unsetenv("ATLTV_NO_AV1");
-		}
+		checkWithout("av1", MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AV1, 1280, 720));
+		checkWithout("opus", MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 48000, 2));
 	}
 
-	/** The variable simulates a TV without a player in the desktop build. */
-	public void testATvWithoutAPlayerHasNoCodecs() throws Exception {
+	private static void checkWithout(String codec, MediaFormat format) throws Exception {
+		List<String> expected = types();
+		assertTrue(expected.remove(format.getString(MediaFormat.KEY_MIME)));
+		Os.setenv("ATLTV_NO_CODEC", codec, true);
 		try {
-			Class.forName("android.atl.AtlPaths");
-		} catch (ClassNotFoundException e) {
-			return;
-		}
-		Os.setenv("ATLTV_NO_PLAYER", "1", true);
-		try {
-			assertEquals(0, MediaCodecList.getCodecCount());
-			assertNull(MediaCodecList.getCodecInfoAt(0));
+			assertEquals(expected, types());
+			assertNull(new MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format));
 		} finally {
-			Os.unsetenv("ATLTV_NO_PLAYER");
+			Os.unsetenv("ATLTV_NO_CODEC");
 		}
 	}
 }

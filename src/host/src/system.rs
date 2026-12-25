@@ -318,18 +318,27 @@ fn decoders() -> &'static [VideoDecoderCodec] {
     })
 }
 
-/// Gives false when no video decoder of the TV has AV1.
+/// Gives false for a codec of `MediaCodecList` that this TV does not have.
 #[cfg(target_arch = "arm")]
-#[unsafe(no_mangle)]
-extern "C" fn atltv_av1_decoder() -> bool {
-    decoders().iter().any(|codec| codec.name.eq_ignore_ascii_case("AV1"))
+fn has_codec(name: &str) -> bool {
+    match name {
+        "av1" => decoders().iter().any(|codec| codec.name.eq_ignore_ascii_case("AV1")),
+        "opus" => tizenforge_media::EsPlayer::has_opus(),
+        _ => true,
+    }
 }
 
-/// The desktop build has AV1. The variable `ATLTV_NO_AV1` simulates a TV without it.
+/// The desktop build has each codec. The variable `ATLTV_NO_CODEC` simulates a TV without one of them.
 #[cfg(not(target_arch = "arm"))]
+fn has_codec(name: &str) -> bool {
+    std::env::var("ATLTV_NO_CODEC").as_deref() != Ok(name)
+}
+
+/// # Safety
+/// `name` is a C string.
 #[unsafe(no_mangle)]
-extern "C" fn atltv_av1_decoder() -> bool {
-    std::env::var_os("ATLTV_NO_AV1").is_none()
+unsafe extern "C" fn atltv_has_codec(name: *const c_char) -> bool {
+    has_codec(&unsafe { text_of(name) })
 }
 
 /// Writes up to `capacity` codecs of the video decoders of the TV into `out` and gives their total number.

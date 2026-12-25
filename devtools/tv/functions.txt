@@ -36,42 +36,6 @@ avformat_version	no software audio decoder and no FFmpeg demuxer, if the package
 avio_alloc_context	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
 avio_context_free	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
 copy_file_range	none, the Rust standard library has another way
-esplusplayer_activate	none, the host uses the public media player
-esplusplayer_close	none, the host uses the public media player
-esplusplayer_create	none, the host uses the public media player
-esplusplayer_deactivate	none, the host uses the public media player
-esplusplayer_destroy	none, the host uses the public media player
-esplusplayer_get_playing_time	none, the host uses the public media player
-esplusplayer_get_state	none, the host uses the public media player
-esplusplayer_get_volume	none, the host uses the public media player
-esplusplayer_open	none, the host uses the public media player
-esplusplayer_pause	none, the host uses the public media player
-esplusplayer_prepare_async	none, the host uses the public media player
-esplusplayer_resume	none, the host uses the public media player
-esplusplayer_seek	none, the host uses the public media player
-esplusplayer_set_app_info	none, the host uses the public media player
-esplusplayer_set_audio_stream_info	none, the host uses the public media player
-esplusplayer_set_buffer_status_cb	none, the host uses the public media player
-esplusplayer_set_display_mode	none, the host uses the public media player
-esplusplayer_set_display_visible	none, the host uses the public media player
-esplusplayer_set_eos_cb	none, the host uses the public media player
-esplusplayer_set_error_cb	none, the host uses the public media player
-esplusplayer_set_low_latency_mode	none, the host uses the public media player
-esplusplayer_set_playback_rate	none, the host uses the public media player
-esplusplayer_set_prepare_async_done_cb	none, the host uses the public media player
-esplusplayer_set_ready_to_prepare_cb	none, the host uses the public media player
-esplusplayer_set_ready_to_seek_cb	none, the host uses the public media player
-esplusplayer_set_seek_done_cb	none, the host uses the public media player
-esplusplayer_set_submit_data_type	none, the host uses the public media player
-esplusplayer_set_surface_display	none, the host uses the public media player
-esplusplayer_set_video_stream_info	none, the host uses the public media player
-esplusplayer_set_volume	none, the host uses the public media player
-esplusplayer_start	none, the host uses the public media player
-esplusplayer_stop	none, the host uses the public media player
-esplusplayer_submit_eos_packet	none, the host uses the public media player
-esplusplayer_submit_packet	none, the host uses the public media player
-esplusplayer_submit_trust_zone_packet	none, the host uses the public media player
-esplusplayer_switch_audio_stream_onthefly	none, the host sets the audio stream again
 ewk_intercept_request_view_get	a request is given to the app only when one WebView is open
 ewk_view_offscreen_rendering_enabled_set	the WebView shows its own window
 getrandom	none, the Rust standard library has another way
@@ -80,7 +44,6 @@ libavformat.so.58	no software audio decoder and no FFmpeg demuxer, if the packag
 libavutil.so.56	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
 libcapi-appfw-app-operation-tv.so.0	none, the host reads the Home app from vconf
 libcapi-media-sound-pool.so.0	no sound from SoundPool
-libesplusplayer.so	none, the host uses the public media player
 libsec-video-capture.so.0	no picture of the video
 memfd_create	none, libcore uses the system call
 posix_spawn_file_actions_addchdir_np	none, the Rust standard library has another way

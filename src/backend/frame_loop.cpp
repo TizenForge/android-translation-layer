@@ -112,8 +112,8 @@ void draw_frame(JNIEnv *env)
 	surface::vsync_swapped();
 	if (static bool app_frame; backend.app_shown && !std::exchange(app_frame, true)) {
 		LOG("first app frame");
-		// The load of the player library takes 130 ms on the TV. The loader lock then stops the main thread, so the load waits for the end of the start.
-		std::thread([] { atltv_media_tv_player(); }).detach();
+		// The start of GStreamer loads libraries, and the loader lock then stops the main thread. So it waits for the end of the start.
+		std::thread(atltv_media_prewarm).detach();
 		webview_prewarm(env);
 	}
 	log_frame(start, drawn, submitted, swapping, swapped, now_us());

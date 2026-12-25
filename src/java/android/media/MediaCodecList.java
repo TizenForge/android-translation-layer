@@ -14,8 +14,7 @@ public class MediaCodecList {
 	static native String[] native_getCodecLimits(String name);
 	static native int native_getHdrSupport();
 	private static native boolean native_hasSoftwareCodec(String name);
-	private static native boolean native_hasAv1();
-	private static native boolean native_hasPlayer();
+	private static native boolean native_hasCodec(String name);
 
 	// The formats that the player of the TV does not have, and that ATL decodes on the CPU.
 	private static final String[][] SOFTWARE = {
@@ -77,11 +76,8 @@ public class MediaCodecList {
 
 	private static List<String[]> codecs() {
 		List<String[]> codecs = new ArrayList<>();
-		// The software decoders also give their sound to the player.
-		if (!native_hasPlayer())
-			return codecs;
 		for (String[] codec : CODECS)
-			if (!codec[0].equals("av1") || native_hasAv1())
+			if (native_hasCodec(codec[0]))
 				codecs.add(codec);
 		codecs.addAll(Arrays.asList(software()));
 		if (hasSecureDecoders())

@@ -182,11 +182,11 @@ typedef struct {
 	int32_t height;
 } atltv_codec_output;
 
-/* Gives true when the TV has a player that ATL can use. The first call takes about 130 ms on the TV. */
+/* Gives false in the desktop build, which has a fake player. */
 bool atltv_media_tv_player(void);
 
-/* Gives false on a TV without a player that ATL can use. The desktop build has the fake player. */
-bool atltv_media_codecs(void);
+/* Starts the player libraries of the TV, so that the first video starts faster. */
+void atltv_media_prewarm(void);
 
 /* Gives true while a player shows video on the display. */
 bool atltv_media_active(void);
@@ -520,7 +520,9 @@ typedef struct {
 /* Writes up to capacity codecs into out and gives the number of codecs of the TV. A TV that does not list its
    decoders gives careful limits without AV1. */
 size_t atltv_video_decoders(atltv_video_decoder *out, size_t capacity);
-bool atltv_av1_decoder(void);
+
+/* Gives false for a codec of MediaCodecList that the TV does not have, for example "opus" before Tizen 6.0. */
+bool atltv_has_codec(const char *name);
 
 /* The metadata extractor of the TV for MediaMetadataRetriever. open gives NULL when the file has no audio and no video
    stream. open_fd maps up to 128 MiB of a descriptor without a path. */
@@ -629,8 +631,6 @@ struct atltv_backend {
 	void (*media_composite)(void);
 	void (*media_started)(void);
 	bool (*media_muted)(void);
-	/* Sends the dlog messages of the player libraries to the log of the backend. */
-	void (*media_hook_player_log)(void);
 	/* The WebView functions run on any thread and call Java on the main thread. web_should_override calls
 	   atltv_web_question_started and atltv_web_question_answer there. */
 	void (*web_load_changed)(void *java, int state, const char *url);

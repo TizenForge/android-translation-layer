@@ -13,7 +13,6 @@
 # ATLTV_SITE optionally names a flake with these values, see "Site" in docs/testing.md. The files go to the data folder of the app.
 # SESSION=<file> runs another session than sessions/<app>.json.
 # MUTE=1 plays no sound. DEBUG=1 runs the debug wrapper: no files of dex2oat, and CheckJNI.
-# PLAYER=public plays with the public media player also on a TV with libesplusplayer.so.
 # PROFILE=<file> compiles the APK with speed-profile and this profile of ART, see the session key profile.
 # It needs tizenforge on PATH, or the field tizenforge of the site. tizenforge does the install, the signature, the file copies and the log reads.
 set -euo pipefail
@@ -198,8 +197,7 @@ run_apk() {
   fi
 
   prepare=$(python3 -I "$tools/session.py" prepare "$session")
-  if [ "${PLAYER:-}" = public ]; then player="touch app-data/packet-player"; else player="rm -f app-data/packet-player"; fi
-  tv "cd $data && mkdir -p app-data && $prepare && $player && chown -R owner:users app-data"
+  tv "cd $data && mkdir -p app-data && $prepare && chown -R owner:users app-data"
   tv "cd $data && rm -f $package.log art.log && cut -d' ' -f1 /proc/uptime > launch.uptime && app_launcher -s $package" | tail -1
   timeout 900 "$tizenforge" exec "sleep 2; for i in \$(seq 1600); do app_launcher -r $package | grep -q 'result: running' || break; sleep 0.5 || sleep 1; done"
   tv "rm -f $data/session.json"
