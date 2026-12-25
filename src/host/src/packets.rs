@@ -157,6 +157,7 @@ pub struct Packets {
     secure: bool,
     video: Option<(VideoStreamInfo<'static>, Option<Format>)>,
     audio: Option<AudioStreamInfo<'static>>,
+    audio_config: Vec<u8>,
     /// The channels of the PCM that ATL gives, if the player gets a stereo mix of it.
     mixed: Option<usize>,
     /// `audio` or `video` is not the one that the player has.
@@ -185,6 +186,7 @@ impl Packets {
             secure: false,
             video: None,
             audio: None,
+            audio_config: Vec::new(),
             mixed: None,
             changed: false,
             prepare_called: false,
@@ -242,7 +244,7 @@ impl Packets {
             text(player.set_video_stream_info(video))?;
         }
         if let Some(audio) = &self.audio {
-            text(player.set_audio_stream_info(audio))?;
+            text(player.set_audio_stream_info(&AudioStreamInfo { codec_data: &self.audio_config, ..audio.clone() }))?;
         }
         text(player.prepare_async())?;
         self.changed = false;
@@ -318,10 +320,11 @@ impl Es for Packets {
     fn set_audio(&mut self, info: &AudioStreamInfo) -> Result<()> {
         let pcm = matches!(info.codec, AudioCodec::PcmS32) && info.channels > 2;
         self.mixed = pcm.then_some(info.channels as usize);
+        self.audio_config = info.codec_data.to_vec();
         let info = AudioStreamInfo { codec_data: &[], channels: if pcm { 2 } else { info.channels }, ..*info };
         self.changed = self.prepare_called;
         if !self.changed {
-            text(self.player()?.set_audio_stream_info(&info))?;
+            text(self.player()?.set_audio_stream_info(&AudioStreamInfo { codec_data: &self.audio_config, ..info.clone() }))?;
         }
         self.audio = Some(info);
         self.ends.reached[EsStream::Audio as usize] = false;

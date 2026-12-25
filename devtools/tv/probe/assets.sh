@@ -11,6 +11,7 @@ sound truehd -af "pan=5.1(side)|c0=c0|c1=c1|c2=c0|c3=c1|c4=c0|c5=c1" -c:a truehd
 sound flac -c:a flac -sample_fmt s16
 sound alac -c:a alac
 sound vorbis -c:a libvorbis
+sound opus -c:a libopus
 sound aac -c:a aac
 sound aac51 -af "pan=5.1|c0=c0|c1=c1|c2=c0|c3=c1|c4=c0|c5=c1" -c:a aac -b:a 384k
 sound ac3 -c:a ac3

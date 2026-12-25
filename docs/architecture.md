@@ -322,6 +322,7 @@ The public player has other rules, and the driver hides them from ATL:
 
 - It takes a stream format only before its prepare. For a new sound codec, the driver opens a new player at the same position. It keeps the video from the last key frame, up to 48 MiB, and gives it to the new player.
 - It shows the frames before the start position. The driver gives these frames times close together, so they pass quickly.
+- It takes the configuration of Opus only in a private structure of the format, `media_format_set_extra`. Without it, the player gives the error "audio codec not supported". The structure is the same in 4.0, 5.0 and 7.0.
 - It refuses PCM with more than two channels. The driver mixes such sound to stereo.
 - It refuses the end of a stream while its queue is full. The driver gives the end again later.
 - Its queue is small by default. The driver sets 32 MiB for the video and 4 MiB for the sound.

@@ -301,7 +301,7 @@ Do only the rows of the area that changed.
 
 `devtools/tv/run.sh probe <out dir>` makes short clips of sound formats, HDR and 25 frames each second. It plays them on the TV and writes the results to `art.log`. Use it after a change of the player, the codecs or the FFmpeg headers. It passes with these results:
 
-- Each `media.player` line has two tracks, a seek at 1000 to 1100 ms and the end of the clip. The clips have AAC, AAC 5.1, VP9 with AAC, DTS, TrueHD, FLAC, ALAC, Vorbis, AC-3 and E-AC-3 sound, and HEVC with AAC and E-AC-3. The `vp9-aac` clip ends after about 2000 ms.
+- Each `media.player` line has two tracks, a seek at 1000 to 1100 ms and the end of the clip. The clips have AAC, AAC 5.1, VP9 with AAC, DTS, TrueHD, FLAC, ALAC, Vorbis, Opus, AC-3 and E-AC-3 sound, and HEVC with AAC and E-AC-3. The `vp9-aac` clip ends after about 2000 ms.
 - Each `media.codecs` line has all packets, all outputs and the end. The clips are AAC with 5.1 channels, VP9 1080p60 with AAC, DTS, TrueHD, HDR10 in VP9 and AV1, and the VP9 clip again with an HDR10+ message.
 - Each `media.change` line has the change, all outputs and a sound that stops at about 4000 ms. The test changes the codec of the sound during the video, as ExoPlayer does.
 - Each `media.after` line and the `media.after_leave` line have the result of `media.player aac`. DTS and TrueHD sound goes to the TV as PCM with 5.1 channels. A player of such sound that closes before its start must not stop the next AAC video. `media.codecs` never starts the player, and `media.leave` closes it while it prepares.
@@ -311,12 +311,13 @@ Do only the rows of the area that changed.
 
 ### Results of the public player
 
-`PLAYER=public devtools/tv/run.sh probe <out dir>` runs the same probe with the [public player](architecture.md#two-players). On 2026-12-25 the Tizen 7 TV gave these results with ATL `1c0b80fe`:
+`PLAYER=public devtools/tv/run.sh probe <out dir>` runs the same probe with the [public player](architecture.md#two-players). On 2026-12-25 the Tizen 7 TV gave these results:
 
-- All 12 `media.player` clips have two tracks, a seek at 1001 to 1019 ms and the end. They have H.264, HEVC and VP9 with AAC, AAC 5.1, DTS, TrueHD, FLAC, ALAC, Vorbis, AC-3 and E-AC-3 sound. The software decoders of the Tizen 7 TV gave the DTS and the TrueHD sound, and a TV with 4.0 or 5.0 has none for ATL.
+- All 13 `media.player` clips have two tracks, a seek at 1001 to 1019 ms and the end. They have H.264, HEVC and VP9 with AAC, AAC 5.1, DTS, TrueHD, FLAC, ALAC, Vorbis, Opus, AC-3 and E-AC-3 sound. The software decoders of the Tizen 7 TV gave the DTS and the TrueHD sound, and a TV with 4.0 or 5.0 has none for ATL.
 - All `media.codecs` lines have all packets, all outputs and the end, also HDR10 in VP9 and AV1.
-- All three `media.change` lines have the change. The new player opens in 139 to 215 ms.
-- The run with `libesplusplayer.so` passes with the same build.
+- All four `media.change` lines have the change. The new player opens in 139 to 215 ms.
+- SmartTube played a video in VP9 3840x2160 at 60 fps with Opus sound for 26 s without a full queue.
+- The run with `libesplusplayer.so` passes too.
 
 Earlier tests of the public player alone gave these facts:
 
