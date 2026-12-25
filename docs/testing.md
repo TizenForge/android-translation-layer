@@ -312,15 +312,15 @@ Do only the rows of the area that changed.
 
 ### Results of the player
 
-On 2026-12-25 the S90C (Tizen 7.0) ran the probe and these apps with the GStreamer player of `tizenforge`. A script read the logs, and no person judged the picture and the sound.
+On 2026-12-25 the S90C (Tizen 7.0) ran the probe and these apps with the GStreamer player of `tizenforge`. A script read the logs, and no person judged the picture and the sound. `checks` of `tizenforge` records the sound output of the TV, and it heard each format, also after a change of the codec, with the speed 2 and with half of the volume.
 
-- All 13 `media.player` clips have two tracks, a seek at 1003 to 1019 ms and the end.
+- All 13 `media.player` clips have two tracks, a seek at 1003 to 1016 ms and the end.
 - All `media.codecs` lines have all packets, all outputs and the end, also HDR10 in VP9 and AV1, and HDR10+.
-- All four `media.change` lines have the change, and the sound stops at 4160 to 4196 ms.
+- All four `media.change` lines have the change, and the sound stops at 4160 to 4213 ms.
 
 | App | Version | Stream | Result |
 | --- | --- | --- | --- |
-| SmartTube | 32.97 | VP9 3840x2160 at 60 fps, Opus | the start takes 0.36 s. A pause and four seeks work |
+| SmartTube | 32.97 | VP9 3840x2160 at 60 fps, Opus | the start takes 0.36 s. A pause and four seeks work. The sound changes from Opus to E-AC-3, AAC 5.1, AC-3 and AAC 5.1, and a recording of the sound output has each part |
 | TizenTube Cobalt | 2.0.3 | VP9 480p, AV1 720p | plays, also after a close and a new start of the player |
 | VLC | 3.7.2 | H.264 | a pause, seeks and other speeds work |
 | Jellyfin | 0.20.2 | H.264, AAC | a start in the middle, a pause and three seeks of 0.12 to 0.7 s work |
