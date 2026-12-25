@@ -49,7 +49,7 @@ case ${INSTRUMENT:-} in
 esac
 cd "$out"
 EGL_PLATFORM=surfaceless __EGL_VENDOR_LIBRARY_FILENAMES=$mesa/share/glvnd/egl_vendor.d/50_mesa.json \
-  LD_LIBRARY_PATH=$bionic/lib:$backend/lib XDG_DATA_DIRS=$bionic/share:$backend/share BIONIC_LD_LIBRARY_PATH=$out/lib ANDROID_TZDATA_ROOT=$backend/share/atltv/tzdata ACTIONS=$actions FONT_DIR=$fonts DUMP_DIR=$out/frames ANDROID_APP_DATA_DIR=$out/data \
+  LD_LIBRARY_PATH=$bionic/lib:$backend/lib XDG_DATA_DIRS=$backend/share:$bionic/share BIONIC_LD_LIBRARY_PATH=$out/lib ANDROID_TZDATA_ROOT=$backend/share/atltv/tzdata ACTIONS=$actions FONT_DIR=$fonts DUMP_DIR=$out/frames ANDROID_APP_DATA_DIR=$out/data \
   ATLTV_INSTALLER=${ATLTV_INSTALLER:-$installer/bin/apk-install} ATLTV_INSTALLED=${ATLTV_INSTALLED:-$out/installed} \
   timeout -k 10 $((seconds + 30)) "$backend/bin/atltv-desktop" \
   "$classpath" "$app" "$out/data" "$backend/lib:$out/lib:$art/lib/art" "$seconds" 2>&1 | tee "$out/log.txt" || true

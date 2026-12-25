@@ -135,7 +135,6 @@ host.runCommand "android-runtime"
       cp -r --no-preserve=mode $dir/share/bionic_translation/. $out_atl/share/bionic_translation/
     fi
   done
-  install -Dm644 ${./bionic-tv.cfg} $out_atl/share/bionic_translation/cfg.d/atltv-tv.cfg
   ${host.lib.optionalString (!symbols) ''
     find $out -type f \( -name "*.so" -o -name "*.so.*" -o -name dex2oat \) -exec ${host.llvm}/bin/llvm-strip --strip-unneeded {} +
   ''}

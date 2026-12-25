@@ -10,6 +10,13 @@ android/hardware/camera2/CameraManager *
 android/bluetooth/BluetoothAdapter *
 android/bluetooth/BluetoothClass *
 android/bluetooth/BluetoothDevice *
+android/bluetooth/BluetoothGatt *
+android/bluetooth/BluetoothGattCallback *
+android/bluetooth/BluetoothGattCharacteristic *
+android/bluetooth/BluetoothGattDescriptor *
+android/bluetooth/BluetoothGattService *
+android/bluetooth/BluetoothManager getConnectedDevices(I)Ljava/util/List;
+android/bluetooth/BluetoothManager getConnectionState(Landroid/bluetooth/BluetoothDevice;I)I
 android/bluetooth/BluetoothServerSocket *
 android/bluetooth/BluetoothSocket *
 # Tizen gives an app no USB host access.
@@ -67,6 +74,9 @@ android/app/Notification$Builder createContentView()Landroid/widget/RemoteViews;
 android/app/Notification$Builder createHeadsUpContentView()Landroid/widget/RemoteViews;
 # The TV has no backup service, so nothing makes a BackupAgent.
 android/app/backup/BackupAgent *
+android/app/backup/BackupAgentHelper *
+android/app/backup/BackupDataInputStream *
+android/app/backup/BackupDataOutput *
 # Android 12 gives an app no access to these objects: ATL reports no exit and no size.
 android/app/ApplicationExitInfo *
 android/content/pm/PackageStats *
@@ -77,3 +87,9 @@ android/media/MediaParser$SeekPoint *
 android/media/MediaParser$TrackData *
 # Tizen gives an app no samples of the sound output.
 android/media/audiofx/Visualizer *
+# The TV has no infrared transmitter.
+android/hardware/ConsumerIrManager *
+android/hardware/ConsumerIrManager$CarrierFrequencyRange *
+# ATL has no video encoder, so an app has nothing to write to a video file.
+android/media/ImageWriter *
+android/media/MediaMuxer *

@@ -12,6 +12,7 @@ let
   apps = import ./apps/apks.nix { inherit (pkgs) fetchurl; };
   # These APKs have only 32-bit ARM code.
   armOnly = [
+    "kodi"
     "smarttube"
     "wholphin"
   ];
