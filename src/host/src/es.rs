@@ -49,7 +49,28 @@ impl SeekTarget {
     }
 }
 
+/// The errors of a player. An app reads them with `CodecException.getErrorCode`. The player can also give a code of
+/// GStreamer.
+pub mod error {
+    pub const UNKNOWN: i32 = -1;
+    pub const PREPARE: i32 = -2;
+    pub const NO_VIDEO_STREAM: i32 = -3;
+    /// The TV has no software decoder for the format.
+    pub const NO_DECODER: i32 = -4;
+    /// The packets of a stream gave no sound.
+    pub const NO_SOUND: i32 = -5;
+    pub const NO_AUDIO_STREAM: i32 = -6;
+    pub const SEEK: i32 = -7;
+    /// `CodecException.ERROR_RECLAIMED`: another player took a decoder.
+    pub const RECLAIMED: i32 = 1101;
+}
+
 impl Signals {
+    /// Keeps the first error, because the next ones are its results.
+    pub fn fail(&self, code: i32) {
+        let _ = self.error.compare_exchange(0, code, Ordering::SeqCst, Ordering::SeqCst);
+    }
+
     pub fn new() -> Signals {
         Signals::default()
     }
@@ -58,7 +79,7 @@ impl Signals {
         match event {
             EsPlayerEvent::Error(code) => {
                 log!("media: player error {code}");
-                self.error.store(if code != 0 { code } else { -1 }, Ordering::SeqCst);
+                self.fail(if code != 0 { code } else { error::UNKNOWN });
             }
             EsPlayerEvent::EndOfStream => {
                 log!("media: eos");
@@ -68,13 +89,9 @@ impl Signals {
                 log!("media: ready to prepare stream {}", stream as i32);
                 self.ready[stream as usize].store(true, Ordering::SeqCst);
             }
-            EsPlayerEvent::Prepared { success } => {
-                log!("media: prepare done {}", success as i32);
-                if success {
-                    self.prepared.store(true, Ordering::SeqCst);
-                } else {
-                    self.error.store(-2, Ordering::SeqCst);
-                }
+            EsPlayerEvent::Prepared => {
+                log!("media: prepared");
+                self.prepared.store(true, Ordering::SeqCst);
             }
             EsPlayerEvent::ReadyToSeek { stream, position } => {
                 log!("media: ready to seek stream {} at {} ms", stream as i32, position.as_millis());
@@ -86,7 +103,7 @@ impl Signals {
             }
             EsPlayerEvent::Interrupted => {
                 log!("media: another player took a decoder");
-                self.error.store(-5, Ordering::SeqCst);
+                self.fail(error::RECLAIMED);
             }
             EsPlayerEvent::BufferStatus { .. } => {}
         }
@@ -102,9 +119,6 @@ pub trait Es: Send {
     fn switch_audio(&mut self, info: &AudioStreamInfo) -> Result<()>;
     fn activate(&mut self, stream: EsStream) -> Result<()>;
     fn deactivate(&mut self, stream: EsStream) -> Result<()>;
-    fn disable_preroll(&mut self) -> Result<()> {
-        Ok(())
-    }
     fn prepare_async(&mut self) -> Result<()>;
     /// The player then also takes packets in the TrustZone. Call it before the prepare.
     fn set_secure(&mut self) -> Result<()>;
@@ -171,9 +185,6 @@ impl Es for Tv {
     }
     fn deactivate(&mut self, stream: EsStream) -> Result<()> {
         text(self.0.deactivate(stream))
-    }
-    fn disable_preroll(&mut self) -> Result<()> {
-        text(self.0.set_low_latency_mode(tizenforge_media::LowLatency::DISABLE_PREROLL))
     }
     fn prepare_async(&mut self) -> Result<()> {
         text(self.0.prepare_async())
@@ -264,7 +275,7 @@ refuse! {
 /// How far the fake player takes packets ahead of its clock.
 const FEED_AHEAD_MS: i64 = 2000;
 
-/// A stand-in for the TV player. It keeps a clock and the buffer limits, but decodes nothing.
+/// A stand-in for the TV player. It keeps a clock, the buffer limits and the refusals, but decodes nothing.
 pub struct Fake {
     signals: Arc<Signals>,
     present: [bool; 2],
@@ -280,6 +291,8 @@ pub struct Fake {
     base_ms: i64,
     base_at: Instant,
     rate: f64,
+    /// The names of the calls that fail in a test.
+    pub fails: &'static [&'static str],
 }
 
 impl Fake {
@@ -299,6 +312,7 @@ impl Fake {
             base_ms: 0,
             base_at: Instant::now(),
             rate: 1.0,
+            fails: &[],
         }
     }
 
@@ -309,17 +323,23 @@ impl Fake {
         self.base_ms + (self.base_at.elapsed().as_micros() as f64 * self.rate) as i64 / 1000
     }
 
-    /// The TV player waits in a set of a stream during its prepare, and adds a stream after its prepare as an inactive
-    /// track.
+    fn check(&self, name: &str) -> Result<()> {
+        if self.fails.contains(&name) { Err(format!("{name} fails")) } else { Ok(()) }
+    }
+
+    /// A stream that comes after the start of the preparation stays inactive until `activate`.
     fn set_stream(&mut self, stream: EsStream) -> Result<()> {
-        if self.prepare_called && !self.prepare_done {
-            log!("media: fake player: a stream set during the prepare blocks the TV player");
-            return Err("blocked".to_owned());
-        }
-        if !self.prepare_called {
-            self.present[stream as usize] = true;
-        }
+        self.present[stream as usize] |= !self.prepare_called;
         Ok(())
+    }
+
+    fn takes(&self, stream: EsStream) -> Result<()> {
+        let i = stream as usize;
+        match (self.present[i], self.eos_sent[i]) {
+            (false, _) => Err("the player does not have this stream".to_owned()),
+            (_, true) => Err("the stream ended".to_owned()),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -337,10 +357,14 @@ impl Es for Fake {
         self.set_stream(EsStream::Audio)
     }
     fn switch_audio(&mut self, _: &AudioStreamInfo) -> Result<()> {
+        self.check("switch_audio")?;
+        self.eos_sent[EsStream::Audio as usize] = false;
         Ok(())
     }
     fn activate(&mut self, stream: EsStream) -> Result<()> {
+        self.check("activate")?;
         self.present[stream as usize] = true;
+        (self.fed[stream as usize], self.eos_sent[stream as usize]) = (false, false);
         Ok(())
     }
     fn deactivate(&mut self, stream: EsStream) -> Result<()> {
@@ -348,6 +372,7 @@ impl Es for Fake {
         Ok(())
     }
     fn prepare_async(&mut self) -> Result<()> {
+        self.check("prepare_async")?;
         self.prepare_called = true;
         for stream in [EsStream::Audio, EsStream::Video] {
             if self.present[stream as usize] {
@@ -357,6 +382,7 @@ impl Es for Fake {
         Ok(())
     }
     fn submit(&mut self, stream: EsStream, _: &[u8], pts_ms: u64, _: u64) -> Result<Submit> {
+        self.takes(stream)?;
         if pts_ms as i64 > self.now_ms() + FEED_AHEAD_MS {
             return Ok(Submit::Full);
         }
@@ -365,7 +391,7 @@ impl Es for Fake {
         let all = (0..2).all(|i| !self.present[i] || self.fed[i]);
         if all && self.prepare_called && !self.prepare_done {
             self.prepare_done = true;
-            self.signals.event(EsPlayerEvent::Prepared { success: true });
+            self.signals.event(EsPlayerEvent::Prepared);
         }
         // After a seek, the TV player plays only when each stream has a packet near the target.
         if all && self.seeking {
@@ -390,6 +416,7 @@ impl Es for Fake {
         })
     }
     fn submit_eos(&mut self, stream: EsStream) -> Result<()> {
+        self.takes(stream)?;
         self.eos_sent[stream as usize] = true;
         Ok(())
     }
@@ -410,6 +437,7 @@ impl Es for Fake {
         Ok(())
     }
     fn seek(&mut self, ms: u64) -> Result<()> {
+        self.check("seek")?;
         self.base_ms = ms as i64;
         self.base_at = Instant::now();
         self.eos_done = false;

@@ -337,12 +337,6 @@ public final class AtlLoadedApp {
 			}
 			application.attach(appContext);
 			appContext.setOuterContext(application);
-			// HACK: Set WhatsApp's custom logging mechanism to verbose for easier debugging.
-			// Should be removed again once WhatsApp is fully supported
-			try {
-				this.loadClass("com.whatsapp.util.Log").getField("level").setInt(null, 5);
-			} catch (Exception ignore) {
-			}
 		}
 		return application;
 	}

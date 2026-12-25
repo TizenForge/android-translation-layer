@@ -1,7 +1,3 @@
-#ifdef ATLTV_FFMPEG_DIR
-extern "C" {
-}
-#endif
 #include <utility>
 
 #include <algorithm>

@@ -322,7 +322,7 @@ fn decoders() -> &'static [VideoDecoderCodec] {
 #[cfg(target_arch = "arm")]
 fn has_codec(name: &str) -> bool {
     match name {
-        "av1" => decoders().iter().any(|codec| codec.name.eq_ignore_ascii_case("AV1")),
+        "h264" | "hevc" | "vp9" | "av1" => decoders().iter().any(|codec| codec.name.eq_ignore_ascii_case(name)),
         "opus" => tizenforge_media::EsPlayer::has_opus(),
         _ => true,
     }

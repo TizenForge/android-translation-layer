@@ -460,6 +460,7 @@ fn read_pads(service: &GamepadService, shared: &Shared) {
     let mut pads: Vec<Pad> = Vec::new();
     let mut scanned: Option<Instant> = None;
     let mut paused = false;
+    let mut failed = false;
     while !shared.stop.load(Ordering::Relaxed) {
         if !shared.active.load(Ordering::Relaxed) {
             if !std::mem::replace(&mut paused, true) {
@@ -485,7 +486,12 @@ fn read_pads(service: &GamepadService, shared: &Shared) {
         let mut idle = true;
         for pad in &pads {
             let Some(connection) = &pad.service else { continue };
-            let inputs = connection.inputs().unwrap_or_default();
+            let inputs = connection.inputs().unwrap_or_else(|e| {
+                if !std::mem::replace(&mut failed, true) {
+                    log!("input: a game pad gives no input: {e}");
+                }
+                Vec::new()
+            });
             if inputs.is_empty() || !shared.active.load(Ordering::Relaxed) {
                 continue;
             }

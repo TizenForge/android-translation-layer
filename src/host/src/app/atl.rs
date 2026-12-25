@@ -766,9 +766,6 @@ fn first_events(app: &Application) -> (Vec<Event>, Option<String>) {
             }
         }
     }
-    if events.iter().any(crate::apps::is_restart) {
-        crate::restart::clear();
-    }
     let intent = events.iter().find_map(crate::apps::intent_of).map(String::from);
     log!("atl: the launch request came after {} ms, with an intent: {}", start.elapsed().as_millis(), intent.is_some());
     // The first activity takes this intent, so the event must not start it again.

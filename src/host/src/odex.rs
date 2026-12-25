@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use crate::backend::log;
+
 /// A run of this length shows that the app works with its odex files.
 const GOOD_RUN: Duration = Duration::from_secs(20);
 /// After this number of starts in a row without a good run, the odex files can be the cause.
@@ -102,8 +104,11 @@ impl Odex {
         let apk_hash = format!("{hash:016x}");
         let key = format!("{apk_hash}-{stamp}");
         let profile = folder.join(format!("{apk_hash}.prof"));
-        if !profile.exists() {
-            let _ = fs::copy(seed, &profile);
+        if !profile.exists()
+            && let Err(e) = fs::copy(seed, &profile)
+            && e.kind() != io::ErrorKind::NotFound
+        {
+            log!("odex: no first profile: {e}");
         }
         let mut odex = Self {
             apk: None,

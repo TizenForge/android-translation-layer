@@ -21,7 +21,7 @@ let
   inherit (host) lib;
   inherit (app) name apk;
   # The Tizen package ID is the Android package name, so that an update from each route replaces the installed wrapper.
-  id = lib.warnIf (app ? id) "lib.wrap ignores app.id: the ID is app.package" app.package;
+  id = app.package;
   packageId = id;
   # Other apps can read this folder, as Android lets them read the APK of each app.
   sharedFolder = "shared/res/app";

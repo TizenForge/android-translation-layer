@@ -405,9 +405,16 @@ public class MediaCodec {
 		}
 	}
 
-	private int dequeueOutputLocked(BufferInfo info) {
+	private void checkErrorLocked() {
 		if (native_codec == 0)
 			throw new IllegalStateException();
+		int error = native_error(native_codec);
+		if (error != 0)
+			throw new CodecException(error, 0, "Error 0x" + Integer.toHexString(error));
+	}
+
+	private int dequeueOutputLocked(BufferInfo info) {
+		checkErrorLocked();
 		if (pendingOutput >= 0) {
 			int index = pendingOutput;
 			pendingOutput = -1;
@@ -610,8 +617,7 @@ public class MediaCodec {
 			if (async)
 				throw new IllegalStateException();
 			while (true) {
-				if (native_codec == 0)
-					throw new IllegalStateException();
+				checkErrorLocked();
 				tryProcessInputBuffer();
 				Integer index = freeInputBuffers.poll();
 				if (index != null)

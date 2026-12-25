@@ -15,6 +15,7 @@ tizenforge-gamepad = { git = "https://github.com/TizenForge/platform.git" }
 tizenforge-media = { git = "https://github.com/TizenForge/platform.git" }
 tizenforge-packages = { git = "https://github.com/TizenForge/platform.git" }
 tizenforge-speech = { git = "https://github.com/TizenForge/platform.git" }
+tizenforge-sys = { git = "https://github.com/TizenForge/platform.git", default-features = false, features = ["dns-sd"] }
 tizenforge-system = { git = "https://github.com/TizenForge/platform.git" }
 tizenforge-system-drm = { git = "https://github.com/TizenForge/system.git" }
 tizenforge-webview = { git = "https://github.com/TizenForge/platform.git" }

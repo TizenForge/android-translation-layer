@@ -25,7 +25,6 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.HttpCookie;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -166,6 +165,35 @@ public class MediaPlayer extends PlayerBase implements SubtitleController.Listen
 
 		int state() {
 			return soft != null ? soft.state() : codec.atlPlayerState();
+		}
+
+		// Goes to the position from which the player needs packets after a seek.
+		boolean followSeek() {
+			long target = soft != null ? -1 : codec.atlPlayerTakeSeek();
+			if (target < 0)
+				return false;
+			codec.flush();
+			extractor.seekTo(target * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+			eos = false;
+			return true;
+		}
+
+		// Gives one packet to the player. Gives false when the player takes none.
+		boolean step() {
+			if (soft != null)
+				return soft.step();
+			int index = eos ? -1 : codec.dequeueInputBuffer(0);
+			if (index < 0)
+				return false;
+			int size = extractor.readSampleData(codec.getInputBuffer(index), 0);
+			if (size < 0) {
+				codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+				eos = true;
+			} else {
+				codec.queueInputBuffer(index, 0, size, extractor.getSampleTime(), 0);
+				extractor.advance();
+			}
+			return true;
 		}
 
 		void play(boolean play) {
@@ -770,34 +798,18 @@ public class MediaPlayer extends PlayerBase implements SubtitleController.Listen
 				syncSeek = null;
 				seekToSync(list[0], sync[0], (int)sync[1]);
 			}
-			for (Feed feed : list) {
-				if (feed.soft != null) {
-					if (feed.soft.step())
-						idle = false;
-					continue;
+			// A failed player takes no more packets.
+			if (!failed) {
+				try {
+					for (Feed feed : list) {
+						if (feed.followSeek())
+							completed = false;
+						if (feed.step())
+							idle = false;
+					}
+				} catch (MediaCodec.CodecException e) {
+					Log.e(TAG, "the player failed", e);
 				}
-				long target = feed.codec.atlPlayerTakeSeek();
-				if (target >= 0) {
-					feed.codec.flush();
-					feed.extractor.seekTo(target * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
-					feed.eos = false;
-					completed = false;
-				}
-				if (feed.eos)
-					continue;
-				int index = feed.codec.dequeueInputBuffer(0);
-				if (index < 0)
-					continue;
-				ByteBuffer buffer = feed.codec.getInputBuffer(index);
-				int size = feed.extractor.readSampleData(buffer, 0);
-				if (size < 0) {
-					feed.codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-					feed.eos = true;
-				} else {
-					feed.codec.queueInputBuffer(index, 0, size, feed.extractor.getSampleTime(), 0);
-					feed.extractor.advance();
-				}
-				idle = false;
 			}
 			int state = list[0].state();
 			if (source != null && source.failed)

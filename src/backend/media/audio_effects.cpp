@@ -1,7 +1,3 @@
-#ifdef ATLTV_FFMPEG_DIR
-extern "C" {
-}
-#endif
 #include "media/audio_effects.h"
 
 namespace media_impl __attribute__((visibility("hidden"))) {

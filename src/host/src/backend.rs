@@ -97,6 +97,11 @@ pub unsafe fn text_of(value: *const c_char) -> String {
 }
 
 pub fn write_log(line: &str) {
+    // The host prepares the odex files before the backend gives its table.
+    #[cfg(target_arch = "arm")]
+    if BACKEND.load(Ordering::Acquire).is_null() {
+        return log::info!("{line}");
+    }
     let line = c_text(line);
     unsafe { (backend().media_log)(line.as_ptr()) }
 }
@@ -128,7 +133,11 @@ pub fn app_id() -> &'static str {
         let by_pid = unsafe { ffi::aul::aul_app_get_appid_bypid(std::process::id() as c_int, id.as_mut_ptr(), id.len() as c_int) };
         let id = match by_pid {
             Ok(returned) if returned.value == 0 => unsafe { CStr::from_ptr(id.as_ptr()) }.to_string_lossy().into_owned(),
-            _ => "io.github.tizenforge.atl".to_owned(),
+            _ => {
+                let id = crate::speech::application().map_or("io.github.tizenforge.atl", |app| app.application_id());
+                log!("host: the app manager gives no app ID, so it is {id}");
+                id.to_owned()
+            }
         };
         if let Ok(name) = CString::new(id.as_str())
             && let Ok(current) = unsafe { ffi::glib::g_get_prgname() }

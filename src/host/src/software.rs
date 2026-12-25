@@ -39,9 +39,8 @@ fn decoders<E: std::fmt::Display>(owner: &str, found: Result<Vec<AudioDecoderCod
 }
 
 fn tv() -> Vec<AudioDecoderCodec> {
-    let Some(library) =
-        ["/usr/lib", "/usr/lib64"].iter().map(|dir| Path::new(dir).join("libavcodec_common.so.55")).find(|path| path.exists())
-    else {
+    let Some(library) = AudioDecoder::tv_library() else {
+        log!("media: the TV has no library with software decoders");
         return Vec::new();
     };
     let cache = unsafe { text_of((backend().media_data_dir)()) } + "software-decoders";

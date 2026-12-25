@@ -7,69 +7,14 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
+use tizenforge_sys::dns_sd::{self as sys, DNSServiceErrorType as Status, DNSServiceRef as Ref};
+use tizenforge_sys::{Error, Returned};
 use tizenforge_system::bus::{Argument, Bus, Service};
 
 use crate::backend::log;
 
-type Ref = *mut c_void;
-type Error = i32;
-type BrowseReply = unsafe extern "C" fn(Ref, u32, u32, Error, *const c_char, *const c_char, *const c_char, *mut c_void);
-type ResolveReply = unsafe extern "C" fn(Ref, u32, u32, Error, *const c_char, *const c_char, u16, u16, *const c_uchar, *mut c_void);
-type AddressReply = unsafe extern "C" fn(Ref, u32, u32, Error, *const c_char, *const libc::sockaddr, u32, *mut c_void);
-type RegisterReply = unsafe extern "C" fn(Ref, u32, Error, *const c_char, *const c_char, *const c_char, *mut c_void);
-
-const FLAG_ADD: u32 = 0x2;
-const IPV4: u32 = 0x1;
-
-type Browse = unsafe extern "C" fn(*mut Ref, u32, u32, *const c_char, *const c_char, BrowseReply, *mut c_void) -> Error;
-type Resolve = unsafe extern "C" fn(*mut Ref, u32, u32, *const c_char, *const c_char, *const c_char, ResolveReply, *mut c_void) -> Error;
-type Address = unsafe extern "C" fn(*mut Ref, u32, u32, u32, *const c_char, AddressReply, *mut c_void) -> Error;
-#[rustfmt::skip]
-type Register = unsafe extern "C" fn(*mut Ref, u32, u32, *const c_char, *const c_char, *const c_char, *const c_char, u16, u16,
-    *const c_void, RegisterReply, *mut c_void) -> Error;
-
-struct DnsSd {
-    browse: Browse,
-    resolve: Resolve,
-    address: Address,
-    register: Register,
-    socket: unsafe extern "C" fn(Ref) -> c_int,
-    process: unsafe extern "C" fn(Ref) -> Error,
-    free: unsafe extern "C" fn(Ref),
-}
-
-fn dns_sd() -> Option<&'static DnsSd> {
-    static DNS_SD: OnceLock<Option<DnsSd>> = OnceLock::new();
-    DNS_SD
-        .get_or_init(|| {
-            let library = [c"libdns_sd.so", c"libdns_sd.so.1"].iter().find_map(|name| {
-                // SAFETY: the name is a C string, and the runtime never unloads the library.
-                let library = unsafe { libc::dlopen(name.as_ptr(), libc::RTLD_NOW) };
-                (!library.is_null()).then_some(library)
-            })?;
-            let symbol = |name: &CStr| {
-                // SAFETY: the handle comes from dlopen, and the name is a C string.
-                let address = unsafe { libc::dlsym(library, name.as_ptr()) };
-                (!address.is_null()).then_some(address)
-            };
-            // SAFETY: the symbols have the types of dns_sd.h.
-            unsafe {
-                Some(DnsSd {
-                    browse: std::mem::transmute::<*mut c_void, Browse>(symbol(c"DNSServiceBrowse")?),
-                    resolve: std::mem::transmute::<*mut c_void, Resolve>(symbol(c"DNSServiceResolve")?),
-                    address: std::mem::transmute::<*mut c_void, Address>(symbol(c"DNSServiceGetAddrInfo")?),
-                    register: std::mem::transmute::<*mut c_void, Register>(symbol(c"DNSServiceRegister")?),
-                    socket: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Ref) -> c_int>(symbol(c"DNSServiceRefSockFD")?),
-                    process: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Ref) -> Error>(symbol(c"DNSServiceProcessResult")?),
-                    free: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Ref)>(symbol(c"DNSServiceRefDeallocate")?),
-                })
-            }
-        })
-        .as_ref()
-}
-
-// kDNSServiceErr_ServiceNotRunning. libdns_sd gives it after three seconds of its own attempts.
-const NOT_RUNNING: Error = -65563;
+// libdns_sd gives it after three seconds of its own attempts.
+const NOT_RUNNING: Status = sys::kDNSServiceErr_ServiceNotRunning;
 const DAEMON_WAIT: Duration = Duration::from_secs(3);
 const DAEMON_RETRY: Duration = Duration::from_millis(200);
 
@@ -95,8 +40,19 @@ fn launch_daemon() -> bool {
     launched.is_ok()
 }
 
+/// The status of a call. The desktop can have no libdns_sd.
+fn status(result: Result<Returned<Status>, Error>) -> Status {
+    result.map_or_else(
+        |e| {
+            log!("nsd: {e}");
+            sys::kDNSServiceErr_Unsupported
+        },
+        |returned| returned.value,
+    )
+}
+
 /// Starts the daemon when `call` does not find it, and calls again for a short time.
-fn with_daemon(mut call: impl FnMut() -> Error, launch: impl FnOnce() -> bool) -> Error {
+fn with_daemon(mut call: impl FnMut() -> Status, launch: impl FnOnce() -> bool) -> Status {
     let status = call();
     if status != NOT_RUNNING || !launch() {
         return status;
@@ -112,8 +68,8 @@ fn with_daemon(mut call: impl FnMut() -> Error, launch: impl FnOnce() -> bool) -
 }
 
 /// An operation with its replies. Each reply is an event: its kind and its fields, each with a NUL after it.
+#[derive(Default)]
 pub struct Operation {
-    api: &'static DnsSd,
     refs: Vec<Ref>,
     events: VecDeque<Vec<u8>>,
     // The port and the TXT record of a resolve, until the address comes.
@@ -122,28 +78,25 @@ pub struct Operation {
 }
 
 impl Operation {
-    fn new(api: &'static DnsSd) -> Box<Operation> {
-        Box::new(Operation { api, refs: Vec::new(), events: VecDeque::new(), record: None, resolved: false })
-    }
-
     fn push(&mut self, fields: &[&[u8]]) {
         self.events.push_back(event(fields));
     }
 
-    fn failed(&mut self, code: Error) {
+    fn failed(&mut self, code: Status) {
         self.push(&[b"error", code.to_string().as_bytes()]);
     }
 
-    fn start(mut self: Box<Operation>, call: impl Fn(&DnsSd, *mut Ref, *mut c_void) -> Error) -> *mut Operation {
-        let context = (&mut *self as *mut Operation).cast();
+    fn start(call: impl Fn(*mut Ref, *mut c_void) -> Result<Returned<Status>, Error>) -> *mut Operation {
+        let mut operation = Box::<Operation>::default();
+        let context = (&raw mut *operation).cast();
         let mut service = std::ptr::null_mut();
-        let status = with_daemon(|| call(self.api, &mut service, context), launch_daemon);
+        let status = with_daemon(|| status(call(&mut service, context)), launch_daemon);
         if status != 0 {
             log!("nsd: start: {status}");
             return std::ptr::null_mut();
         }
-        self.refs.push(service);
-        Box::into_raw(self)
+        operation.refs.push(service);
+        Box::into_raw(operation)
     }
 }
 
@@ -151,7 +104,7 @@ impl Drop for Operation {
     fn drop(&mut self) {
         for service in self.refs.drain(..) {
             // SAFETY: each ref comes from a successful call of libdns_sd and is freed once.
-            unsafe { (self.api.free)(service) };
+            let _ = unsafe { sys::DNSServiceRefDeallocate(service) };
         }
     }
 }
@@ -186,7 +139,7 @@ unsafe extern "C" fn browsed(
     _: Ref,
     flags: u32,
     _: u32,
-    error: Error,
+    error: Status,
     name: *const c_char,
     kind: *const c_char,
     domain: *const c_char,
@@ -195,7 +148,7 @@ unsafe extern "C" fn browsed(
     // SAFETY: libdns_sd gives the context of the call and C strings.
     let (operation, name, kind, domain) = unsafe { (operation(context), bytes(name), bytes(kind), bytes(domain)) };
     match error {
-        0 => operation.push(&[if flags & FLAG_ADD != 0 { b"found" } else { b"lost" }, name, kind, domain]),
+        0 => operation.push(&[if flags & sys::kDNSServiceFlagsAdd != 0 { b"found" } else { b"lost" }, name, kind, domain]),
         code => operation.failed(code),
     }
 }
@@ -204,7 +157,7 @@ unsafe extern "C" fn resolved(
     _: Ref,
     _: u32,
     interface: u32,
-    error: Error,
+    error: Status,
     _: *const c_char,
     host: *const c_char,
     port: u16,
@@ -231,7 +184,9 @@ unsafe extern "C" fn resolved(
     operation.record = Some(record);
     let mut service = std::ptr::null_mut();
     // SAFETY: the host is a C string, and the operation outlives the new ref.
-    let status = unsafe { (operation.api.address)(&mut service, 0, interface, IPV4, host, addressed, context) };
+    let status = status(unsafe {
+        sys::DNSServiceGetAddrInfo(&mut service, 0, interface, sys::kDNSServiceProtocol_IPv4, host, Some(addressed), context)
+    });
     if status != 0 {
         return operation.failed(status);
     }
@@ -242,9 +197,9 @@ unsafe extern "C" fn addressed(
     _: Ref,
     flags: u32,
     _: u32,
-    error: Error,
+    error: Status,
     _: *const c_char,
-    address: *const libc::sockaddr,
+    address: *const sys::sockaddr,
     _: u32,
     context: *mut c_void,
 ) {
@@ -253,7 +208,7 @@ unsafe extern "C" fn addressed(
     if error != 0 {
         return operation.failed(error);
     }
-    if flags & FLAG_ADD == 0 || address.is_null() {
+    if flags & sys::kDNSServiceFlagsAdd == 0 || address.is_null() {
         return;
     }
     // SAFETY: libdns_sd gives a socket address of its family.
@@ -281,7 +236,7 @@ unsafe extern "C" fn addressed(
 unsafe extern "C" fn registered(
     _: Ref,
     _: u32,
-    error: Error,
+    error: Status,
     name: *const c_char,
     kind: *const c_char,
     domain: *const c_char,
@@ -299,10 +254,9 @@ unsafe extern "C" fn registered(
 /// `kind` is a C string.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_nsd_browse(kind: *const c_char) -> *mut Operation {
-    let Some(api) = dns_sd() else { return std::ptr::null_mut() };
-    Operation::new(api).start(|api, service, context| {
+    Operation::start(|service, context| {
         // SAFETY: the caller gives a C string, and the operation outlives its ref.
-        unsafe { (api.browse)(service, 0, 0, kind, std::ptr::null(), browsed, context) }
+        unsafe { sys::DNSServiceBrowse(service, 0, 0, kind, std::ptr::null(), Some(browsed), context) }
     })
 }
 
@@ -310,11 +264,10 @@ unsafe extern "C" fn atltv_nsd_browse(kind: *const c_char) -> *mut Operation {
 /// `name`, `kind` and `domain` are C strings, and `domain` can be null.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_nsd_resolve(name: *const c_char, kind: *const c_char, domain: *const c_char) -> *mut Operation {
-    let Some(api) = dns_sd() else { return std::ptr::null_mut() };
     let domain = if domain.is_null() { c"local.".as_ptr() } else { domain };
-    Operation::new(api).start(|api, service, context| {
+    Operation::start(|service, context| {
         // SAFETY: the caller gives C strings, and the operation outlives its ref.
-        unsafe { (api.resolve)(service, 0, 0, name, kind, domain, resolved, context) }
+        unsafe { sys::DNSServiceResolve(service, 0, 0, name, kind, domain, Some(resolved), context) }
     })
 }
 
@@ -328,11 +281,10 @@ unsafe extern "C" fn atltv_nsd_register(
     txt: *const c_void,
     txt_length: u16,
 ) -> *mut Operation {
-    let Some(api) = dns_sd() else { return std::ptr::null_mut() };
     let null = std::ptr::null();
-    Operation::new(api).start(|api, service, context| {
+    Operation::start(|service, context| {
         // SAFETY: the caller gives C strings and the record, and the operation outlives its ref.
-        unsafe { (api.register)(service, 0, 0, name, kind, null, null, port.to_be(), txt_length, txt, registered, context) }
+        unsafe { sys::DNSServiceRegister(service, 0, 0, name, kind, null, null, port.to_be(), txt_length, txt, Some(registered), context) }
     })
 }
 
@@ -350,7 +302,11 @@ unsafe extern "C" fn atltv_nsd_next(operation: *mut Operation, out: *mut u8, siz
             .refs
             .iter()
             // SAFETY: each ref is live.
-            .map(|service| libc::pollfd { fd: unsafe { (operation.api.socket)(*service) }, events: libc::POLLIN, revents: 0 })
+            .map(|service| libc::pollfd {
+                fd: unsafe { sys::DNSServiceRefSockFD(*service) }.map_or(-1, |fd| fd.value),
+                events: libc::POLLIN,
+                revents: 0,
+            })
             .collect();
         // SAFETY: the array has one entry for each ref.
         let ready = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, timeout) };
@@ -360,7 +316,7 @@ unsafe extern "C" fn atltv_nsd_next(operation: *mut Operation, out: *mut u8, siz
         let ready: Vec<Ref> = fds.iter().zip(&operation.refs).filter(|(fd, _)| fd.revents != 0).map(|(_, service)| *service).collect();
         for service in ready {
             // SAFETY: the ref is live, and the replies run on this thread.
-            let status = unsafe { (operation.api.process)(service) };
+            let status = status(unsafe { sys::DNSServiceProcessResult(service) });
             if status != 0 {
                 operation.failed(status);
             }
@@ -397,7 +353,7 @@ mod tests {
     }
 
     /// Gives the status, and the numbers of the calls and of the starts. The daemon answers from the call `ready` on.
-    fn discover(ready: u32, launched: bool, failure: Error) -> (Error, u32, u32) {
+    fn discover(ready: u32, launched: bool, failure: Status) -> (Status, u32, u32) {
         let (mut calls, mut starts) = (0, 0);
         let status = with_daemon(
             || {

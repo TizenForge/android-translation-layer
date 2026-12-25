@@ -156,11 +156,6 @@ mod tv {
         }
     }
 
-    /// The app manager started the app again after `atltv_restart`.
-    pub fn is_restart(event: &Event) -> bool {
-        matches!(event, Event::AppControl(control) if control.extra_data.get(crate::restart::RESTART).is_some())
-    }
-
     /// Asks the System service, because the TV does not let an app select the Home app.
     pub fn select_home(own: bool) -> Result<(), String> {
         let home = if own { Home::Launcher } else { Home::Samsung };
@@ -323,7 +318,7 @@ mod tv {
 }
 
 #[cfg(target_arch = "arm")]
-pub use tv::{ask_installer, intent_of, is_restart, on_launch, on_package_event, on_system_event, package_of, set_visible};
+pub use tv::{ask_installer, intent_of, on_launch, on_package_event, on_system_event, package_of, set_visible};
 #[cfg(target_arch = "arm")]
 use tv::{home_app, installed, is_home, launch, open_home_page, raise, select_home, start_activity, watch};
 

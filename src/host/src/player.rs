@@ -15,7 +15,7 @@ use tizenforge_system_drm::code as drm_code;
 
 use crate::backend::{self, lock, log};
 use crate::drm::Crypto;
-use crate::es::{self, Closed, Es, Result, Signals};
+use crate::es::{self, Closed, Es, Result, Signals, error};
 use crate::first_frame::{self, FirstFrame};
 use crate::format::{self, ADTS_RATES, Format};
 use crate::pace::{self, CatchUp, MAX_RATE, Pace};
@@ -53,36 +53,16 @@ const LATE_FRAME: Duration = Duration::from_millis(300);
 
 static SHARED: Mutex<Option<Arc<Player>>> = Mutex::new(None);
 static CLOSING: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
-// Only the shared codec player released behind Home can supply a resume point.
-// The next foreground codec group consumes it once.
-static HOME: Mutex<Home> = Mutex::new(Home { hidden: false, resume: None, pending: None });
-
-// The player can queue tens of seconds ahead of the displayed frame. Keep
-// bounded packet signatures, not compressed video or application identifiers.
-const VIDEO_HISTORY: usize = 4096;
-type History = VecDeque<(i64, u64)>;
-
-fn signature(data: &[u8]) -> u64 {
-    let mut hash = DefaultHasher::new();
-    hash.write_usize(data.len());
-    for start in [0, data.len() / 2, data.len().saturating_sub(32)] {
-        hash.write(&data[start..data.len().min(start + 32)]);
-    }
-    hash.finish()
-}
+static HOME: Mutex<Home> = Mutex::new(Home { hidden: false, pending: None });
 
 struct Home {
     pending: Option<Weak<Player>>,
     hidden: bool,
-    resume: Option<(i64, History)>,
 }
 
 #[cfg(target_arch = "arm")]
 pub fn host_visibility(visible: bool) {
     let mut home = lock(&HOME);
-    if !visible && !home.hidden {
-        home.resume = None;
-    }
     home.hidden = !visible;
     let pending = if visible { home.pending.take() } else { None };
     drop(home);
@@ -92,53 +72,21 @@ pub fn host_visibility(visible: bool) {
     }
 }
 
+/// The frames of a rejoined video before this position pass at once. The decoder needs them, but nobody waits for them.
 #[derive(Default)]
-enum Preroll {
-    #[default]
-    Off,
-    Check {
-        paused: i64,
-        history: History,
-        since: Option<Instant>,
-    },
-    Until(i64),
-}
+struct Rejoin(Option<i64>);
 
-impl Preroll {
-    fn check_source(&mut self, pts: i64, data: &[u8]) {
-        if let Self::Check { history, .. } = self {
-            let hash = signature(data);
-            if data.is_empty() || !history.iter().any(|&(old, id)| old.abs_diff(pts) <= 1 && id == hash) {
-                *self = Self::Off;
+impl Rejoin {
+    /// The time and the duration that a frame has in the player. The outputs of the codec keep their own time.
+    fn timing(&mut self, pts: i64, duration: i64) -> (i64, i64) {
+        match self.0 {
+            // One millisecond for each frame of 60 Hz, rounded to an earlier time.
+            Some(target) if pts < target => (target - (target - pts + 15) / 16, 1),
+            _ => {
+                self.0 = None;
+                (pts, duration)
             }
         }
-    }
-
-    // ExoPlayer sends video from the preceding keyframe, but audio from
-    // the resume point. The player starts its clock at the first video PTS.
-    // Keep every reference frame and compress only its hardware presentation
-    // interval. The codec outputs and the audio clock retain their original PTS.
-    fn video(&mut self, pts: i64, audio: i64, duration: i64) -> Option<(i64, i64)> {
-        if let Self::Check { paused, since, .. } = self {
-            if audio < 0 && since.get_or_insert_with(Instant::now).elapsed() < Duration::from_millis(100) {
-                return None;
-            }
-            // Require a matching audio packet within 100 ms of the old clock.
-            // Ignore small A/V offsets and discontinuities larger than a GOP.
-            *self = if audio >= 0 && paused.abs_diff(audio) <= 100 && (500..=10_000).contains(&(audio - pts)) {
-                Self::Until(audio)
-            } else {
-                Self::Off
-            };
-        }
-        if let Self::Until(target) = *self {
-            if pts < target {
-                // One millisecond per 60 Hz frame, rounded toward earlier presentation.
-                return Some((target - (target - pts + 15) / 16, 1));
-            }
-            *self = Self::Off;
-        }
-        Some((pts, duration))
     }
 }
 
@@ -245,9 +193,12 @@ impl Software {
         }
     }
 
+    /// The codec gives a packet again when the player is full, so the last sound stays.
     /// The sound is empty for a damaged packet, as the sound of a decoder that conceals nothing.
     fn decode(&mut self, pts_us: i64, data: &[u8]) -> &DecodedAudio {
-        let hash = signature(data);
+        let mut hash = DefaultHasher::new();
+        hash.write(data);
+        let hash = hash.finish();
         if !self.sound.as_ref().is_some_and(|(pts, old, _)| (*pts, *old) == (pts_us, hash)) {
             let sound = self.decoder.decode(data).unwrap_or_else(|e| {
                 self.failed += 1;
@@ -447,6 +398,12 @@ impl Stream {
         self.outputs.clear();
         self.recent_pts.clear();
     }
+
+    /// A new codec takes the stream. A seek that the flush of the last codec asked for is still due.
+    fn restart(&mut self) {
+        self.clear_outputs();
+        (self.last_pts_ms, self.resent_until_ms, self.eos_sent) = (-1, -1, false);
+    }
 }
 
 struct AudioConfig {
@@ -491,9 +448,9 @@ pub struct Player {
 }
 
 impl Player {
-    fn new(es: Box<dyn Es>, real: bool, signals: Arc<Signals>) -> Arc<Player> {
+    fn new(es: Box<dyn Es>, signals: Arc<Signals>) -> Arc<Player> {
         Arc::new_cyclic(|player| {
-            let mut state = State::new(es, real, signals.clone());
+            let mut state = State::new(es, signals.clone());
             state.player = player.clone();
             Player { signals, state: Mutex::new(state) }
         })
@@ -540,17 +497,11 @@ pub fn acquire(join: Option<&Arc<Player>>, own: bool) -> Option<Arc<Player>> {
     let mut shared = lock(&SHARED);
     let player = match join {
         Some(player) => player.clone(),
-        None => match shared.as_ref().filter(|_| !own) {
+        None => match shared.as_ref().filter(|player| !own && player.error() == 0) {
             Some(player) => player.clone(),
             None => {
                 let player = open()?;
                 if !own {
-                    let mut home = lock(&HOME);
-                    if !home.hidden
-                        && let Some((paused, history)) = home.resume.take()
-                    {
-                        player.lock().preroll = Preroll::Check { paused, history, since: None };
-                    }
                     *shared = Some(player.clone());
                 }
                 player
@@ -569,10 +520,6 @@ pub fn release(player: &Arc<Player>) {
         return;
     }
     if shared.as_ref().is_some_and(|open| Arc::ptr_eq(open, player)) {
-        let mut home = lock(&HOME);
-        if home.hidden && state.real && state.started && state.paused && state.streams[VIDEO].submitted > 0 {
-            home.resume = Some((state.position_ms, std::mem::take(&mut state.history)));
-        }
         *shared = None;
     }
     close(std::mem::replace(&mut state.es, Box::new(Closed)));
@@ -588,7 +535,7 @@ pub fn release(player: &Arc<Player>) {
     backend::composite();
 }
 
-/// The TV player needs 130 to 350 ms to stop, close and destroy, and the main thread of ExoPlayer waits for a release.
+/// The end of the player waits for its decoders, and the main thread of ExoPlayer waits for a release.
 fn close(es: Box<dyn Es>) {
     let thread = std::thread::spawn(move || {
         let start = Instant::now();
@@ -627,8 +574,7 @@ fn open() -> Option<Arc<Player>> {
             return None;
         }
     };
-    let real = es::TV;
-    if real {
+    if es::TV {
         backend::mute_known_asserts();
         log!("media: app ID {}", backend::app_id());
         if backend::muted() {
@@ -641,14 +587,13 @@ fn open() -> Option<Arc<Player>> {
     log!("media: player opened on surface {surface}");
     OPEN_PLAYERS.fetch_add(1, Ordering::SeqCst);
     backend::composite();
-    Some(Player::new(es, real, signals))
+    Some(Player::new(es, signals))
 }
 
 pub struct State {
     es: Box<dyn Es>,
     player: Weak<Player>,
     signals: Arc<Signals>,
-    real: bool,
     pub(crate) codecs: i32,
     pub(crate) audio_codecs: i32,
     pub(crate) streams: [Stream; 2],
@@ -666,17 +611,17 @@ pub struct State {
     pub(crate) started: bool,
     paused: bool,
     deferred: bool,
-    pub(crate) video_only: bool,
     flush_seek: bool,
     flush_seeked: bool,
     seek_wait: Option<Instant>,
     first_queue: Option<Instant>,
     late_video: Option<VideoConfig>,
     late_audio: Option<AudioConfig>,
+    /// The sound stream that the player has.
+    audio_info: Option<AudioStreamInfo>,
     position_ms: i64,
     audio_reached: bool,
-    history: History,
-    preroll: Preroll,
+    rejoin: Rejoin,
     feed: Feed,
     sent_audio: SentPackets,
     /// The video packets since the open or the last seek. The app shows its first frame, or it starts the player, and they go.
@@ -720,12 +665,11 @@ pub struct State {
 }
 
 impl State {
-    fn new(es: Box<dyn Es>, real: bool, signals: Arc<Signals>) -> State {
+    fn new(es: Box<dyn Es>, signals: Arc<Signals>) -> State {
         State {
             es,
             player: Weak::new(),
             signals,
-            real,
             codecs: 0,
             audio_codecs: 0,
             streams: Default::default(),
@@ -741,7 +685,6 @@ impl State {
             started: false,
             paused: false,
             deferred: false,
-            video_only: false,
             flush_seek: false,
             flush_seeked: false,
             seek_wait: None,
@@ -750,8 +693,8 @@ impl State {
             late_audio: None,
             position_ms: 0,
             audio_reached: false,
-            history: History::new(),
-            preroll: Preroll::Off,
+            rejoin: Rejoin::default(),
+            audio_info: None,
             feed: Feed::default(),
             sent_audio: SentPackets::default(),
             sent_video: SentPackets::default(),
@@ -833,6 +776,7 @@ impl State {
         }
         let s = &mut self.streams[AUDIO];
         let old = if s.configured { s.format } else { None };
+        s.restart();
         s.format = Some(format);
         s.sample_rate = sample_rate;
         let frame_bytes = channels.min(2) * 2;
@@ -861,7 +805,7 @@ impl State {
                 s.output_size = 0;
                 self.software = Software::open(format, csd);
                 if self.software.is_none() {
-                    self.signals.error.store(-4, Ordering::SeqCst);
+                    self.signals.fail(error::NO_DECODER);
                 }
             }
             _ => {
@@ -885,7 +829,7 @@ impl State {
         let s = &mut self.streams[AUDIO];
         if s.dropped || (old.is_none() && self.prepare_called) {
             s.dropped = false;
-            s.last_pts_ms = -1;
+            (s.last_pts_ms, s.eos_sent) = (-1, false);
             self.late_audio = Some(config);
             self.add_late_streams();
             return;
@@ -893,23 +837,41 @@ impl State {
         let Some(info) = config.info() else { return };
         if old.is_some() && self.prepare_called {
             // A new audio codec during the playback, for example a change of the quality.
-            call("switch_audio_stream", self.es.switch_audio(&info));
-            self.streams[AUDIO].last_pts_ms = -1;
+            self.switch_audio(&info);
+            let s = &mut self.streams[AUDIO];
+            (s.last_pts_ms, s.eos_sent) = (-1, false);
         } else {
             call("set_audio_stream_info", self.es.set_audio(&info));
+        }
+        self.audio_info = Some(info);
+    }
+
+    /// The player drops its sound and takes new packets from the playing time.
+    fn switch_audio(&mut self, info: &AudioStreamInfo) {
+        if let Err(e) = self.es.switch_audio(info) {
+            log!("media: switch_audio_stream -> {e}");
+            self.signals.fail(error::NO_AUDIO_STREAM);
         }
     }
 
     pub fn configure_video(&mut self, format: Format, config: &[u8]) {
         let s = &mut self.streams[VIDEO];
+        s.restart();
         s.format = Some(format);
         s.config = config.to_vec();
         s.picture = video_size(format, config).unwrap_or((s.width, s.height));
         s.duration_ms = (1000.0 / s.fps) as i64;
         let video = VideoConfig { format, width: s.width, height: s.height, fps: s.fps };
         log!("media: video {} {}x{} at {} fps, {} config bytes", format.name(), s.width, s.height, s.fps, s.config.len());
-        if self.prepare_called && !s.configured {
-            s.configured = true;
+        if self.prepare_called {
+            if std::mem::replace(&mut s.configured, true) {
+                // The decoder of the player belongs to the old codec.
+                call("deactivate", self.es.deactivate(EsStream::Video));
+                self.signals.ready[VIDEO].store(false, Ordering::SeqCst);
+                self.pending[VIDEO] = None;
+                self.sent_video = SentPackets::default();
+                (self.kept_video_bytes, self.shown_ms) = (0, None);
+            }
             self.late_video = Some(video);
             self.add_late_streams();
             return;
@@ -922,6 +884,7 @@ impl State {
     /// The NDK gives the codec configuration later, as packets.
     pub fn configure_ndk_video(&mut self, format: Format, width: i32, height: i32, fps: i32) {
         let s = &mut self.streams[VIDEO];
+        s.restart();
         s.width = width;
         s.height = height;
         s.fps = fps.max(1) as f32;
@@ -955,7 +918,7 @@ impl State {
         self.silent += 1;
         if self.silent == SILENT_LIMIT {
             log!("media: {SILENT_LIMIT} packets gave no sound");
-            self.signals.error.store(-5, Ordering::SeqCst);
+            self.signals.fail(error::NO_SOUND);
         }
     }
 
@@ -1100,14 +1063,19 @@ impl State {
             if on.is_ok() {
                 self.signals.ready[VIDEO].store(true, Ordering::SeqCst);
             } else {
-                self.signals.error.store(-3, Ordering::SeqCst);
+                self.signals.fail(error::NO_VIDEO_STREAM);
             }
         }
         if let Some(audio) = self.late_audio.take() {
             let set = audio.info().map_or_else(no_codec, |info| self.es.set_audio(&info));
             let on = if set.is_ok() { self.es.activate(EsStream::Audio) } else { Err("not set".to_owned()) };
             log!("media: audio added after the prepare: set_audio_stream_info {}, activate {}", code(&set), code(&on));
-            self.signals.ready[AUDIO].store(on.is_ok(), Ordering::SeqCst);
+            if on.is_ok() {
+                self.audio_info = audio.info();
+                self.signals.ready[AUDIO].store(true, Ordering::SeqCst);
+            } else {
+                self.signals.fail(error::NO_AUDIO_STREAM);
+            }
         }
     }
 
@@ -1152,11 +1120,10 @@ impl State {
         self.sent_audio = SentPackets::default();
         self.pending[AUDIO] = None;
         let s = &mut self.streams[AUDIO];
-        s.clear_outputs();
+        s.restart();
         s.configured = false;
         s.dropped = true;
         s.first_pts_ms = -1;
-        s.eos_sent = false;
         s.flushed = false;
         self.signals.waiting_seek[AUDIO].store(false, Ordering::SeqCst);
     }
@@ -1194,8 +1161,7 @@ impl State {
         self.start_if_requested();
     }
 
-    /// The player blocks in set_audio_stream_info after prepare_async, and ExoPlayer can queue video before it configures
-    /// audio.
+    /// The player starts when each stream has a packet, and ExoPlayer can queue video before it configures audio.
     fn ready_to_prepare(&mut self) -> bool {
         let configured = self.streams.iter().filter(|s| s.configured).count() as i32;
         let first = *self.first_queue.get_or_insert_with(Instant::now);
@@ -1206,18 +1172,11 @@ impl State {
         if configured == 2 {
             return true;
         }
-        configured == self.codecs && (self.video_only || self.own_sound || first.elapsed() > Duration::from_secs(2))
-    }
-
-    fn fast_prepare(&self) -> bool {
-        matches!(self.preroll, Preroll::Check { .. })
-            && self.streams[VIDEO].format == Some(Format::Vp9)
-            && self.streams[AUDIO].format == Some(Format::Aac)
+        configured == self.codecs && (self.own_sound || first.elapsed() > Duration::from_secs(2))
     }
 
     pub fn seek(&mut self, ms: i64) {
-        self.history.clear();
-        self.preroll = Preroll::Off;
+        self.rejoin = Rejoin::default();
         self.sent_audio = SentPackets::default();
         self.sent_video = SentPackets::default();
         self.keeps_video = false;
@@ -1242,7 +1201,10 @@ impl State {
         self.signals.seek_done.store(false, Ordering::SeqCst);
         self.position_ms = ms;
         log!("media: seek to {ms} ms");
-        call("seek", self.es.seek(ms as u64));
+        if let Err(e) = self.es.seek(ms as u64) {
+            log!("media: seek -> {e}");
+            self.signals.fail(error::SEEK);
+        }
     }
 
     /// ExoPlayer seeks with a flush of each codec. Its audio then starts at the target, but its video starts at the keyframe
@@ -1301,7 +1263,7 @@ impl State {
         log!("media: video from {pts_ms} ms joins {} audio packets", sent.pending);
         self.sent_audio = sent;
         self.floor_ms = target;
-        self.preroll = Preroll::Until(target);
+        self.rejoin = Rejoin(Some(target));
     }
 
     fn end_flush_seek(&mut self, stream: EsStream) {
@@ -1348,7 +1310,7 @@ impl State {
             && ms - start > LATE_TARGET_MS
             && !self.runs()
             && self.streams[AUDIO].configured
-            && matches!(self.preroll, Preroll::Off)
+            && self.rejoin.0.is_none()
     }
 
     fn forget_video(&mut self) {
@@ -1365,14 +1327,12 @@ impl State {
         }
         let Some(target) = self.shown_ms.take() else { return };
         let mut sent = [EsStream::Audio, EsStream::Video].map(|stream| (stream, std::mem::take(self.sent(stream))));
-        let history = std::mem::take(&mut self.history);
         let ends = [AUDIO, VIDEO].map(|k| (k, self.streams[k].last_pts_ms, self.streams[k].eos_sent));
         let (keeps, bytes, dropped) = (self.keeps_video, self.kept_video_bytes, self.dropped_ms);
         log!("media: the app needs no frame before {target} ms");
         self.flush_seek = true;
         self.seek(target);
         (self.keeps_video, self.kept_video_bytes, self.dropped_ms) = (keeps, bytes, dropped);
-        self.history = history;
         for (k, last, eos) in ends {
             self.streams[k].last_pts_ms = last;
             self.streams[k].eos_sent = eos;
@@ -1515,13 +1475,11 @@ impl State {
                 return 1;
             }
             self.prepare_called = true;
-            // Keep hardware A/V sync and reference frames. Skip only the initial
-            // firmware buffering delay on the tested shared Home return path.
-            if self.fast_prepare() {
-                call("disable preroll", self.es.disable_preroll());
-            }
             log!("media: requesting prepare");
-            call("prepare_async", self.es.prepare_async());
+            if let Err(e) = self.es.prepare_async() {
+                log!("media: prepare_async -> {e}");
+                self.signals.fail(error::PREPARE);
+            }
             self.watch_prepare();
         }
         if self.streams[k].flushed && data.is_some() {
@@ -1543,6 +1501,14 @@ impl State {
                 s.flushed = false;
                 s.first_pts_ms = -1;
                 s.resent_until_ms = s.last_pts_ms;
+                if s.eos_sent {
+                    // The player takes no more packets of a stream after its end.
+                    s.restart();
+                    self.sent_audio = SentPackets::default();
+                    if let Some(info) = self.audio_info.clone() {
+                        self.switch_audio(&info);
+                    }
+                }
             } else if stream == EsStream::Video
                 && self.started
                 && other_stream.configured
@@ -1575,16 +1541,7 @@ impl State {
         let mut display_pts = pts_ms;
         let mut duration_ms = self.streams[k].duration_ms;
         if stream == EsStream::Video && self.streams[AUDIO].configured {
-            let paused = if let Preroll::Check { paused, .. } = self.preroll { Some(paused) } else { None };
-            let audio = self.streams[AUDIO].first_pts_ms;
-            self.preroll.check_source(pts_ms, data);
-            let Some(timing) = self.preroll.video(pts_ms, audio, duration_ms) else {
-                return 1;
-            };
-            if let (Some(paused), Preroll::Off) = (paused, &self.preroll) {
-                log!("media: the return does not skip to the pause position {paused}, video {pts_ms}, audio {audio}");
-            }
-            (display_pts, duration_ms) = timing;
+            (display_pts, duration_ms) = self.rejoin.timing(pts_ms, duration_ms);
         }
         // Only the clear start of an encrypted packet has a readable header. Without it, the functions give one frame.
         let header = crypto.map_or(data, |crypto| &data[..data.len().min(crypto.clear_start())]);
@@ -1686,12 +1643,6 @@ impl State {
             }
             _ => {}
         }
-        if self.real && stream == EsStream::Video && matches!(status, Sent::Accepted) {
-            if self.history.len() == VIDEO_HISTORY {
-                self.history.pop_front();
-            }
-            self.history.push_back((pts_ms, signature(data)));
-        }
         s.submitted += 1;
         s.last_pts_ms = pts_ms;
         if let Sent::Failed(e) = &status {
@@ -1734,11 +1685,7 @@ impl State {
     }
 
     pub fn flush(&mut self, stream: EsStream) {
-        // A slow return seeks to the pause position after the codecs open, which flushes them before the first video packet.
-        match &mut self.preroll {
-            Preroll::Check { since, .. } if self.streams[VIDEO].first_pts_ms < 0 => *since = None,
-            preroll => *preroll = Preroll::Off,
-        }
+        self.rejoin = Rejoin::default();
         self.streams[stream as usize].clear_outputs();
         if stream == EsStream::Audio {
             self.speed_window_decoded = self.speed_decoded;
@@ -1888,7 +1835,7 @@ impl State {
     }
 
     pub fn set_gain(&mut self, gain: f32) {
-        if !self.real || self.closed || backend::muted() {
+        if !es::TV || self.closed || backend::muted() {
             return;
         }
         let volume = (gain.clamp(0.0, 1.0) * 100.0).round() as u32;
@@ -2006,68 +1953,12 @@ mod tests {
     }
 
     #[test]
-    fn unrelated_packets_at_the_same_position_do_not_change_timing() {
-        let packet = [1; 512];
-        let mut other = packet;
-        other[256] = 2;
-        for (pts, bytes, matches) in
-            [(1000, &packet[..], true), (1000, &other[..], false), (1003, &packet[..], false), (1000, &[][..], false)]
-        {
-            let history = History::from([(1000, signature(&packet))]);
-            let mut p = Preroll::Check { paused: 3000, history, since: None };
-            p.check_source(pts, bytes);
-            let timing = p.video(pts, 3000, 40);
-            assert_eq!(timing, Some(if matches { (2875, 1) } else { (pts, 40) }));
-        }
-    }
-
-    #[test]
-    fn seeks_and_codec_flushes_cancel_pending_resume_timing() {
-        let player = player();
-        let mut state = player.lock();
-        state.preroll = Preroll::Until(42_000);
-        state.flush(EsStream::Video);
-        assert!(matches!(state.preroll, Preroll::Off));
-        state.streams[VIDEO].first_pts_ms = 41_000;
-        state.preroll = Preroll::Check { paused: 42_000, history: History::new(), since: None };
-        state.flush(EsStream::Audio);
-        assert!(matches!(state.preroll, Preroll::Off));
-        state.history.push_back((41_000, 1));
-        state.preroll = Preroll::Check { paused: 42_000, history: History::new(), since: None };
-        state.seek(200);
-        assert!(matches!(state.preroll, Preroll::Off));
-        assert!(state.history.is_empty());
-    }
-
-    #[test]
-    fn a_flush_before_the_first_video_packet_keeps_the_resume_timing() {
-        let player = player();
-        let mut state = player.lock();
-        state.preroll = Preroll::Check { paused: 36_836, history: History::new(), since: Some(Instant::now()) };
-        state.flush(EsStream::Audio);
-        assert!(matches!(state.preroll, Preroll::Check { since: None, .. }));
-        assert_eq!(state.preroll.video(34_433, 36_821, 16), Some((36_671, 1)));
-    }
-
-    #[test]
-    fn only_a_matching_resume_compresses_video_before_the_audio() {
-        let mut p = Preroll::Check { paused: 46_029, history: History::new(), since: None };
-        assert_eq!(p.video(41_233, -1, 16), None);
-        assert_eq!(p.video(41_233, 45_994, 16), Some((45_696, 1)));
-        assert_eq!(p.video(45_993, 45_994, 16), Some((45_993, 1)));
-        assert_eq!(p.video(45_994, 45_994, 16), Some((45_994, 16)));
-        assert_eq!(p.video(41_233, 45_994, 16), Some((41_233, 16)));
-    }
-
-    #[test]
-    fn startup_unrelated_audio_and_missing_audio_keep_video_timing() {
-        assert_eq!(Preroll::Off.video(1000, 4000, 40), Some((1000, 40)));
-        for audio in [-1, 4000, 1000, 1499, 11_001] {
-            let paused = if audio == 4000 { 9000 } else { audio };
-            let mut p = Preroll::Check { paused, history: History::new(), since: Some(Instant::now() - Duration::from_secs(1)) };
-            assert_eq!(p.video(1000, audio, 40), Some((1000, 40)));
-            assert!(matches!(p, Preroll::Off));
-        }
+    fn a_rejoined_video_passes_the_frames_before_its_target() {
+        let mut rejoin = Rejoin(Some(45_994));
+        assert_eq!(rejoin.timing(41_233, 16), (45_696, 1));
+        assert_eq!(rejoin.timing(45_993, 16), (45_993, 1));
+        assert_eq!(rejoin.timing(45_994, 16), (45_994, 16));
+        assert_eq!(rejoin.timing(41_233, 16), (41_233, 16));
     }
 
     fn video_output(pts_us: i64) -> Output {
@@ -2094,7 +1985,7 @@ mod tests {
     fn player() -> Arc<Player> {
         let signals = Arc::new(Signals::new());
         let es = Box::new(es::Fake::new(signals.clone()));
-        Player::new(es, false, signals)
+        Player::new(es, signals)
     }
 
     #[test]
@@ -2107,7 +1998,7 @@ mod tests {
         }
         assert_eq!(player.error(), 0);
         s.silent_packet();
-        assert_eq!(player.error(), -5);
+        assert_eq!(player.error(), error::NO_SOUND);
         player.signals.error.store(0, Ordering::SeqCst);
         s.configure_audio(Format::Aac, &[0x12, 0x10], 44100, 2);
         s.know_pcm((44100, 2));
@@ -2141,19 +2032,6 @@ mod tests {
         assert_eq!(s.queue(EsStream::Video, Some(&[0, 0, 0, 1, 0x65]), 0), 0);
         assert_eq!(s.queue(EsStream::Audio, Some(&[1, 2, 3]), 0), 0);
         assert_eq!(s.late_prepare(), None);
-    }
-
-    #[test]
-    fn fast_prepare_requires_home_and_the_tested_codecs() {
-        let player = player();
-        let mut s = player.lock();
-        s.streams[VIDEO].format = Some(Format::Vp9);
-        s.streams[AUDIO].format = Some(Format::Aac);
-        assert!(!s.fast_prepare());
-        s.preroll = Preroll::Check { paused: 1000, history: History::new(), since: None };
-        assert!(s.fast_prepare());
-        s.streams[VIDEO].format = Some(Format::H264);
-        assert!(!s.fast_prepare());
     }
 
     #[test]
@@ -2228,7 +2106,7 @@ mod tests {
         let outputs = state.streams[AUDIO].outputs.len();
         state.flush(EsStream::Video);
         assert_eq!(state.queue(EsStream::Video, Some(&[2]), 0), 0);
-        assert!(matches!(state.preroll, Preroll::Until(target) if target >= before));
+        assert!(state.rejoin.0.is_some_and(|target| target >= before));
         assert!(!state.sent_audio.waiting());
         assert!(state.playing_ms() >= before);
         let audio = &state.streams[AUDIO];
@@ -2328,6 +2206,19 @@ mod tests {
         state.flush(EsStream::Video);
         assert_eq!(state.queue(EsStream::Video, Some(&[2]), 10_000_000), 0);
         assert_eq!(state.playing_ms(), 14_000);
+    }
+
+    #[test]
+    fn a_new_audio_codec_after_the_end_of_the_first_also_ends() {
+        let player = playing_player();
+        let mut state = player.lock();
+        assert_eq!(state.queue(EsStream::Audio, None, 0), 0);
+        while state.dequeue(EsStream::Audio).is_some() {}
+        state.configure_audio(Format::Ac3, &[], 48_000, 2);
+        assert_eq!(state.queue(EsStream::Audio, Some(&[2]), 40_000), 0);
+        assert_eq!(state.queue(EsStream::Audio, None, 0), 0);
+        let last = std::iter::from_fn(|| state.dequeue(EsStream::Audio)).last();
+        assert_eq!(last.map(|output| output.flags), Some(END_OF_STREAM));
     }
 
     #[test]
@@ -2438,6 +2329,87 @@ mod tests {
         assert!(!state.catching_up);
     }
 
+    fn failing_player(fails: &'static [&'static str]) -> Arc<Player> {
+        let signals = Arc::new(Signals::new());
+        let mut es = es::Fake::new(signals.clone());
+        es.fails = fails;
+        Player::new(Box::new(es), signals)
+    }
+
+    #[test]
+    fn a_call_that_fails_gives_the_app_an_error() {
+        let start = |state: &mut State| {
+            state.codecs = 2;
+            state.configure_video(Format::H264, &[]);
+            state.configure_audio(Format::Aac, &[0x12, 0x10], 44100, 2);
+            state.queue(EsStream::Video, Some(&[1]), 0);
+            state.queue(EsStream::Audio, Some(&[1]), 0);
+        };
+        let player = failing_player(&["prepare_async"]);
+        start(&mut player.lock());
+        assert_eq!(player.error(), error::PREPARE);
+        let player = failing_player(&["seek"]);
+        start(&mut player.lock());
+        assert_eq!(player.error(), 0);
+        player.lock().seek(1000);
+        assert_eq!(player.error(), error::SEEK);
+        let player = failing_player(&["switch_audio", "seek"]);
+        start(&mut player.lock());
+        player.lock().configure_audio(Format::Ac3, &[], 48_000, 2);
+        player.lock().seek(1000);
+        // The first error is the reason of the next ones.
+        assert_eq!(player.error(), error::NO_AUDIO_STREAM);
+    }
+
+    #[test]
+    fn a_late_stream_that_fails_gives_the_app_an_error() {
+        for (stream, code) in [(EsStream::Audio, error::NO_AUDIO_STREAM), (EsStream::Video, error::NO_VIDEO_STREAM)] {
+            let player = failing_player(&["activate"]);
+            let mut state = player.lock();
+            state.codecs = 1;
+            state.own_sound = true;
+            let configure = |state: &mut State, stream| match stream {
+                EsStream::Video => state.configure_video(Format::H264, &[]),
+                EsStream::Audio => state.configure_audio(Format::Aac, &[0x12, 0x10], 44100, 2),
+            };
+            configure(&mut state, other(stream));
+            state.replaying = true;
+            assert_eq!(state.queue(other(stream), Some(&[1]), 0), 0);
+            assert!(state.prepared());
+            configure(&mut state, stream);
+            assert_eq!(player.error(), code);
+        }
+    }
+
+    #[test]
+    fn a_flush_of_the_sound_after_its_end_takes_new_packets() {
+        let player = playing_player();
+        let mut state = player.lock();
+        assert_eq!(state.queue(EsStream::Audio, None, 0), 0);
+        state.flush(EsStream::Audio);
+        assert_eq!(state.queue(EsStream::Audio, Some(&[2]), 40_000), 0);
+        assert_eq!(state.streams[AUDIO].rejected, 0);
+        assert_eq!(state.queue(EsStream::Audio, None, 0), 0);
+        let last = std::iter::from_fn(|| state.dequeue(EsStream::Audio)).last();
+        assert_eq!(last.map(|output| output.flags), Some(END_OF_STREAM));
+    }
+
+    #[test]
+    fn a_new_codec_does_not_give_the_outputs_of_the_last_one() {
+        let player = playing_player();
+        let mut state = player.lock();
+        assert_eq!(state.streams[VIDEO].outputs.len(), 1);
+        state.queue(EsStream::Video, None, 0);
+        state.configure_video(Format::Vp9, &[]);
+        assert_eq!(state.dequeue(EsStream::Video), None);
+        assert_eq!(state.queue(EsStream::Video, Some(&[1]), 40_000), 0);
+        assert_eq!(state.streams[VIDEO].rejected, 0);
+        state.streams[AUDIO].resent_until_ms = 5000;
+        state.configure_audio(Format::Ac3, &[], 48_000, 2);
+        assert_eq!(state.dequeue(EsStream::Audio), None);
+        assert_eq!(state.streams[AUDIO].resent_until_ms, -1);
+    }
+
     fn protected_player() -> Arc<Player> {
         let player = player();
         let mut state = player.lock();
@@ -2488,6 +2460,7 @@ mod tests {
     #[test]
     fn a_full_player_keeps_the_decrypted_packet_until_a_flush() {
         let mut es = es::Fake::new(Arc::new(Signals::new()));
+        es.activate(EsStream::Video).unwrap();
         let mut pending = None;
         let session = recorder();
         let crypto = crypto(&session, 0, 2);

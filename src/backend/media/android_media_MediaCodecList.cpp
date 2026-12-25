@@ -41,15 +41,10 @@ const std::vector<std::string> *tv_video_limits(const std::string &codec)
 }
 
 // The media_codecs.xml limits of each TV decoder. The fake player of the desktop build decodes nothing and publishes no video limits, as the emulator decoders.
-// The video limits come from the TV decoder list when it has the codec. The audio limits come from the Samsung TV media specification (2022 and 2023 models), which lists
+// The video limits come from the TV decoder list. The audio limits come from the Samsung TV media specification (2022 and 2023 models), which lists
 // 8 to 48 kHz for all codecs and 5.1 channels at most. The AC-3 frame header has only 32, 44.1 and 48 kHz, and E-AC-3 adds 16, 22.05 and 24 kHz.
 EXPORT jobjectArray Java_android_media_MediaCodecList_native_1getCodecLimits(JNIEnv *env, jclass, jstring name)
 {
-	static const auto &video = *new std::map<std::string, std::vector<const char *>>{
-		{"h264", {"performance-point-3840x2160-range", "30", "performance-point-1920x1080-range", "60"}},
-		{"hevc", {"performance-point-3840x2160-range", "60"}},
-		{"vp9", {"performance-point-3840x2160-range", "60"}},
-	};
 	static const auto &audio = *new std::map<std::string, std::vector<const char *>>{
 		{"aac", {"sample-rate-ranges", "8000,11025,12000,16000,22050,24000,32000,44100,48000", "max-channel-count", "6"}},
 		{"mp3", {"sample-rate-ranges", "8000,11025,12000,16000,22050,24000,32000,44100,48000", "max-channel-count", "2"}},
@@ -70,8 +65,6 @@ EXPORT jobjectArray Java_android_media_MediaCodecList_native_1getCodecLimits(JNI
 		limits.assign(it->second.begin(), it->second.end());
 	else if (const auto *tv = real ? tv_video_limits(chars) : nullptr)
 		limits = *tv;
-	else if (auto it = video.find(chars); real && it != video.end())
-		limits.assign(it->second.begin(), it->second.end());
 	env->ReleaseStringUTFChars(name, chars);
 	jobjectArray out = env->NewObjectArray(limits.size(), env->FindClass("java/lang/String"), nullptr);
 	for (size_t i = 0; i < limits.size(); i++) {

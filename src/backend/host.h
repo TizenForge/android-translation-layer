@@ -230,6 +230,7 @@ bool atltv_codec_dequeue(atltv_codec *codec, atltv_codec_output *out);
 /* time_ns is the time of CLOCK_MONOTONIC at which the app wants to show the frame, or 0. */
 void atltv_codec_rendered(atltv_codec *codec, bool render, int64_t pts_us, int64_t time_ns);
 void atltv_codec_flush(atltv_codec *codec);
+/* The error of the player, or 0. The numbers are in `error` of src/host/src/es.rs. */
 int atltv_codec_error(const atltv_codec *codec);
 void atltv_codec_set_visible(atltv_codec *codec, bool visible);
 /* The bits: 1 prepared, 2 end of stream, 4 error, 8 seek done since the last call. */
@@ -300,11 +301,11 @@ void atltv_player_clock_start(atltv_player_clock *clock);
 void atltv_player_clock_flush(atltv_player_clock *clock);
 /* Gives -1 when no shared player is open, else whether the player takes the speed. */
 int atltv_player_clock_set_speed(atltv_player_clock *clock, double speed, double pitch);
-/* The app wrote PCM that the track drops: it gives the Sonic speed of ExoPlayer and the volume. */
 /* An AudioTrack with PCM must wait, because the player of its video has not started. */
 bool atltv_player_sound_waits(void);
 /* The milliseconds of silence that an AudioTrack with PCM must play next, so that the player can come to its position. */
 int atltv_player_take_sound_hold(void);
+/* The app wrote PCM that the track drops: it gives the Sonic speed of ExoPlayer and the volume. */
 void atltv_player_clock_written(atltv_player_clock *clock, int64_t bytes, int64_t bytes_per_second, float gain);
 void atltv_player_play(bool play);
 
@@ -341,8 +342,8 @@ int atltv_audio_in_record(atltv_audio_in *in, bool record);
 int atltv_audio_in_read(atltv_audio_in *in, void *pcm, unsigned bytes);
 int atltv_audio_in_buffer_size(int rate, int channels);
 
-/* Plays the sound of the TV menus for an effect of AudioManager. Gives false when the TV has no sound for it. */
-bool atltv_sound_effect(int effect);
+/* Plays the sound of the TV menus for an effect of AudioManager. */
+void atltv_sound_effect(int effect);
 
 /* The sound pool of the TV for SoundPool. open gives NULL when the TV has no sound pool. A tag names a loaded sound,
    and play gives the ID of a stream. The other functions give 0 or a negative error. */

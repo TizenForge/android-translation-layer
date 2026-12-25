@@ -1,7 +1,3 @@
-#ifdef ATLTV_FFMPEG_DIR
-extern "C" {
-}
-#endif
 #include "media/retriever.h"
 #ifdef __ARM_NEON
 #include <arm_neon.h>

@@ -20,6 +20,8 @@ const INPUT_BYTES: usize = 4 << 20;
 const OUTPUT_BYTES: usize = 16;
 const TRY_AGAIN: c_long = -1;
 const FORMAT_CHANGED: c_long = -2;
+/// `AMEDIA_ERROR_UNKNOWN`
+const UNKNOWN_ERROR: c_long = -10000;
 const FLAG_CODEC_CONFIG: u32 = 2;
 const FLAG_END_OF_STREAM: u32 = 4;
 
@@ -90,7 +92,6 @@ unsafe extern "C" fn atltv_ndk_codec_new(name: *const c_char) -> *mut NdkCodec {
     let Some(player) = player::acquire(None, false) else {
         return std::ptr::null_mut();
     };
-    player.lock().video_only = true;
     let input = Box::into_raw(vec![0u8; INPUT_BYTES].into_boxed_slice());
     let output = Box::into_raw(vec![0u8; OUTPUT_BYTES].into_boxed_slice());
     let queues = Queues { config_done: true, ..Queues::default() };
@@ -135,6 +136,9 @@ unsafe extern "C" fn atltv_ndk_codec_dequeue_input(codec: *const NdkCodec, timeo
     let timeout = if timeout_us < 0 { Duration::from_secs(1) } else { Duration::from_micros(timeout_us as u64) };
     let deadline = Instant::now() + timeout;
     loop {
+        if codec.player.error() != 0 {
+            return UNKNOWN_ERROR;
+        }
         {
             let (mut queues, mut state) = codec.lock();
             submit_backlog(&mut state, &mut queues);
@@ -200,6 +204,9 @@ unsafe extern "C" fn atltv_ndk_codec_dequeue_output(codec: *const NdkCodec, pts_
     let deadline = (timeout_us >= 0).then(|| Instant::now() + Duration::from_micros(timeout_us as u64));
     let flushes = codec.flushes.load(Ordering::SeqCst);
     loop {
+        if codec.player.error() != 0 {
+            return UNKNOWN_ERROR;
+        }
         {
             let (mut queues, mut state) = codec.lock();
             submit_backlog(&mut state, &mut queues);
