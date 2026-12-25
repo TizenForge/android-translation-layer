@@ -316,7 +316,7 @@ The trait `Es` in `src/host/src/es.rs` has the calls that the host needs. Two dr
 - `EsPlayer` of `tizenforge` uses `libesplusplayer.so`. ATL takes it on each TV where the library has all functions that the driver needs.
 - `Packets` in `src/host/src/packets.rs` uses `PacketPlayer` of `tizenforge`, that is the public player `libcapi-media-player.so.0`. ATL takes it only when the first driver is not possible.
 
-ATL does not implement ESPlayer again. The public player exists in all firmware from 4.0 to 7.0 with the functions that ATL needs, and Samsung changes the layers below it with each version.
+ATL does not implement ESPlayer again. The public player exists in all firmware from 4.0 to 7.0 with the functions that ATL needs. The layer below it, `libmmfplayer.so.0`, is also stable: 333 of its 340 `mm_player_*` functions of 4.0 are in each firmware up to 10.0. It has no advantage for ATL that is known, and the public headers describe only 88 of its functions.
 
 The public player has other rules, and the driver hides them from ATL:
 
