@@ -317,6 +317,7 @@ Do only the rows of the area that changed.
 - All `media.codecs` lines have all packets, all outputs and the end, also HDR10 in VP9 and AV1.
 - All four `media.change` lines have the change. The new player opens in 139 to 215 ms.
 - SmartTube played a video in VP9 3840x2160 at 60 fps with Opus sound for 26 s without a full queue.
+- TizenTube Cobalt, which decodes its own sound, played 54 s. The picture stayed 4 ms from the sound of the app.
 - The run with `libesplusplayer.so` passes too.
 
 Earlier tests of the public player alone gave these facts:

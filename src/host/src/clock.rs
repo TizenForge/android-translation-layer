@@ -61,10 +61,12 @@ fn with<T>(clock: *const Clock, f: impl FnOnce(&mut State, &mut Fields) -> T) ->
 #[unsafe(no_mangle)]
 extern "C" fn atltv_player_clock_new(rate: i32) -> *mut Clock {
     let Some(player) = player::shared() else {
+        player::pcm_track_made();
         return std::ptr::null_mut();
     };
     let mut state = player.lock();
     if !state.streams[AUDIO].configured {
+        player::pcm_track_made();
         state.plays_own_sound();
         return std::ptr::null_mut();
     }

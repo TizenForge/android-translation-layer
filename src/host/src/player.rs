@@ -918,6 +918,7 @@ impl State {
         }
         call("set_video_stream_info", video.info().map_or_else(no_codec, |info| self.es.set_video(&info)));
         self.streams[VIDEO].configured = true;
+        self.track_before_codec(*lock(&PCM_TRACK));
     }
 
     /// The NDK gives the codec configuration later, as packets.
@@ -931,6 +932,7 @@ impl State {
         let video = VideoConfig { format, width, height, fps: s.fps };
         call("set_video_stream_info", video.info().map_or_else(no_codec, |info| self.es.set_video(&info)));
         self.streams[VIDEO].configured = true;
+        self.track_before_codec(*lock(&PCM_TRACK));
         log!("media: NDK video {} {width}x{height}", format.name());
     }
 
@@ -1075,6 +1077,13 @@ impl State {
     pub fn plays_own_sound(&mut self) {
         if self.streams[VIDEO].configured && self.audio_codecs == 0 {
             self.own_sound = true;
+        }
+    }
+
+    /// Cobalt sometimes makes its AudioTrack for PCM a few milliseconds before its video codec.
+    fn track_before_codec(&mut self, track: Option<Instant>) {
+        if track.is_some_and(|made| made.elapsed() < TRACK_BEFORE_CODEC) {
+            self.plays_own_sound();
         }
     }
 
@@ -1818,6 +1827,14 @@ static OWN_SOUND_SPEED: Mutex<f64> = Mutex::new(1.0);
 /// The sound that the app plays itself waits for the start of the player.
 static SOUND_WAITS: AtomicBool = AtomicBool::new(false);
 
+/// The time of the newest AudioTrack for PCM that found no video codec.
+static PCM_TRACK: Mutex<Option<Instant>> = Mutex::new(None);
+const TRACK_BEFORE_CODEC: Duration = Duration::from_millis(500);
+
+pub fn pcm_track_made() {
+    *lock(&PCM_TRACK) = Some(Instant::now());
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn atltv_player_sound_waits() -> bool {
     SOUND_WAITS.load(Ordering::SeqCst)
@@ -2190,6 +2207,20 @@ mod tests {
         state.configure_video(Format::H264, &[]);
         assert!(!state.ready_to_prepare());
         state.plays_own_sound();
+        assert!(state.ready_to_prepare());
+    }
+
+    #[test]
+    fn a_track_shortly_before_the_video_codec_is_the_sound_of_the_app() {
+        let player = player();
+        let mut state = player.lock();
+        state.codecs = 1;
+        state.set_video_format(1280, 720, 25.0);
+        state.configure_video(Format::H264, &[]);
+        state.track_before_codec(None);
+        state.track_before_codec(Instant::now().checked_sub(Duration::from_secs(1)));
+        assert!(!state.ready_to_prepare());
+        state.track_before_codec(Some(Instant::now()));
         assert!(state.ready_to_prepare());
     }
 

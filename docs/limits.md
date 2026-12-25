@@ -65,7 +65,7 @@ This page lists the parts of ATL that stay as they are, with the reason, and the
 - `MediaCodec` is a front for the video player of the TV:
   - The app never gets the pixels of a frame. Each video packet gives an output buffer of one byte with its time stamp.
   - A video without sound starts 2 s late, because the player waits for a possible audio codec. An app that plays its own sound does not wait.
-  - An app that decodes its own sound, for example Opus in the YouTube app of Cobalt, uses the player as for a video without sound. After a seek, the packets start at a key frame before the target. The host keeps them until the app keeps a frame, and the player starts at that frame. The sound of the app waits at most 3 s for the start of the player.
+  - An app that decodes its own sound, for example Opus in the YouTube app of Cobalt, uses the player as for a video without sound. After a seek, the packets start at a key frame before the target. The host keeps them until the app keeps a frame, and the player starts at that frame. The sound of the app waits at most 3 s for the start of the player. The host knows such an app by an `AudioTrack` for PCM that the app makes after its video codec, or at most 500 ms before it.
   - The player takes the speed of such an app from the release times of the frames. It knows a new speed after about 2 s, and then goes faster or slower until the picture is with the sound again.
   - The player plays at most at speed 2. At speed 2 it cannot go faster to come to the sound, so the sound of the app stops for about 1 s. At a higher speed, the picture stays behind.
   - The time stamps of a stream must not jump. An app that jumps must flush the codec first.
