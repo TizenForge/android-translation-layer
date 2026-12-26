@@ -94,7 +94,8 @@ Each class of `android.util`, `android.text`, `android.graphics`, `android.view`
 | `MediaPlayer`, `MediaCodec`, `MediaExtractor`, `AudioTrack` | the player and the audio output of the TV |
 | the natives of `MediaDrm` and `MediaCrypto` | the DRM service of TizenForge System (Root), see [drm.md](drm.md) |
 | `WebView`, `WebViewFactory`, `AtlWebSettings`, `AtlCookieManager`, `AtlWebHistory` | the Chromium engine of the TV |
-| `GLSurfaceView`, `ImageReader`, `ImageWriter` | the app draws into the one window of the TV |
+| `GLSurfaceView`, `ImageReader` | the app draws into the one window of the TV |
+| `ImageWriter` | it is absent on purpose, and each call gives an exception |
 | `Process`, `SystemClock`, `SystemProperties` | the TV process has no Android runtime services |
 | `LauncherApps`, `RoleManager`, `AtlTizenApps` | a launcher sees the installed Tizen apps as Android apps and can become the Home app |
 | `AtlServiceAccess`, `AtlAccessibilityServiceConnection`, `AtlNotificationListeners` | the app's own accessibility service and notification listener run in its process |
@@ -146,7 +147,7 @@ The screen saver is the screen saver of the TV. The TV has no setting that selec
 
 Each script in `nix/tools` makes a build input that no package of nixpkgs or AOSP gives. A check on 2026-12-15 found all of them necessary. For example, one SmartTube run called four of the JNI stubs of `jnistubs.py`, such as `SurfaceControl.nativeSetTransformHint`. On the same day, each tool of `devtools` had a user: an agent command or a check.
 
-`lib.wrap { name, package, apk, icon ? null, options ? [ ], version ? "1.0.0", privileges ? [ ], metadata ? { }, profile ? null, strictProfile ? false }` makes the wrapper of one APK. `package` is the Android package name, and the build fails when the APK has another name. The Tizen package ID is `package`, see [Wrap an APK](#wrap-an-apk). `lib.wrap` ignores an `id` argument and warns. `icon` is the path of the icon in the APK. With `iconFromApk` and without `icon`, the wrapper has the icon that `apk-wrapper` reads from the APK. A launcher adds the Tizen privileges and the metadata that it needs in `privileges` and `metadata`. `profile` is an ART profile of the app. With `strictProfile`, a profile of another APK version fails the build. The attribute `debug` of a wrapper has no odex files and runs with CheckJNI, and `checks` adds a build with the `verify` filter. `lib.wrap` writes `package` into the same manifest metadata as `apk-wrapper`, so the System service and ATL know the Android name of each wrapper. The System service refuses an APK with the package name of another wrapper.
+`lib.wrap { name, package, apk, icon ? null, options ? [ ], version ? "1.0.0", privileges ? [ ], metadata ? { }, profile ? null, strictProfile ? false }` makes the wrapper of one APK. `package` is the Android package name, and the build fails when the APK has another name. The Tizen package ID is `package`, see [Wrap an APK](#wrap-an-apk). `lib.wrap` ignores an `id` argument. `icon` is the path of the icon in the APK. With `iconFromApk` and without `icon`, the wrapper has the icon that `apk-wrapper` reads from the APK. A launcher adds the Tizen privileges and the metadata that it needs in `privileges` and `metadata`. `profile` is an ART profile of the app. With `strictProfile`, a profile of another APK version fails the build. The attribute `debug` of a wrapper has no odex files and runs with CheckJNI, and `checks` adds a build with the `verify` filter. `lib.wrap` writes `package` into the same manifest metadata as `apk-wrapper`, so the System service and ATL know the Android name of each wrapper. The System service refuses an APK with the package name of another wrapper.
 
 The build repacks the APK without `lib/` and with the dex files stored, so dex2oat writes no dex copy into the vdex file. All stored files are aligned to 4 bytes, as `zipalign` does, because an app can map them. For example, ICU refuses `icudtl.dat` at an odd address. The release wrapper compiles with `speed`, or with `speed-profile` when the app has a `profile`. ATL keeps no profiles of apps. A user makes a profile with `run.sh profile`, see [Commands of run.sh](testing.md#commands-of-runsh), and gives it to `lib.wrap`. A site flake can build with `strictProfile`.
 
@@ -263,7 +264,7 @@ These facts came from the study of dex2oat on the TV:
 
 The host plays with `EsPlayer` of `tizenforge` on each version of Tizen. [EsPlayer](https://github.com/TizenForge/platform/blob/main/docs/tizenforge-media.md#sound-and-video) has its GStreamer elements. The trait `Es` in `src/host/src/es.rs` has the calls that the host needs. The desktop build implements it with a player that only counts the frames.
 
-The host closes the player on its own thread, so the exit from a video does not stop the main thread of the app. ExoPlayer sends the video from the keyframe before a seek target and the audio from the target, so the host starts the player at the first audio packet. A flush before the first video packet keeps the skip from the keyframe to the pause position. When a return loses this skip, `art.log` shows `media: the return does not skip to the pause position`.
+The host closes the player on its own thread, so the exit from a video does not stop the main thread of the app. ExoPlayer sends the video from the keyframe before a seek target and the audio from the target, so the host starts the player at the first audio packet. A flush before the first video packet keeps the skip from the keyframe to the pause position.
 
 The video sink of the TV logs GLib and GStreamer assertions when a stream starts. Each one is a fault in the sink and does not depend on the input of ATL. `src/host/src/backend.rs` hides exactly these messages and writes their number to the "player closed" line.
 
@@ -302,7 +303,7 @@ These functions are absent on some versions. `devtools/tv/functions.txt` has the
 | `ri_get_video_decoder_list` | 3.0 to 5.5 | the codecs come from `ri_get_video_category_id` |
 | `ewk_intercept_request_view_get` | 3.0 to 6.5 | with one open WebView, the host takes that view for `shouldInterceptRequest`. With more than one, the request goes to the network |
 | `ewk_view_offscreen_rendering_enabled_set` | 3.0, 4.0 | the WebView shows its own window below the app |
-| `aul_get_default_app` | 3.0 to 6.0 | the host reads the Home app with `app_operation_get_current_app`, and then from vconf |
+| `aul_get_default_app` | 3.0 to 6.0 | the host reads the Home app with `app_operation_get_current_app`. This function is absent on 3.0 and 4.0, so an app is never the Home app there |
 | `libcapi-media-sound-pool.so.0` | 3.0, 4.0 | `SoundPool` plays no sound |
 | the property `playback-rate` of `mmaudiosink` | 3.0 | a compressed sound plays only with the speed 1 |
 | the interface `tizen_tv_screensaver` of the compositor | 3.0 | the host keeps the screen on with `libcapi-screensaver.so` |
@@ -328,8 +329,8 @@ The backend uses FFmpeg for the containers that the MP4 parser of `MediaExtracto
 
 ### Code from files
 
-UEP of Tizen 4 and 5 refuses an executable mapping of an unsigned file and permits executable anonymous memory. The loader, the bionic linker and ART first map the code from the file. If the TV refuses this, they copy the code into anonymous memory. The JIT then uses one anonymous view of its code cache instead of a shared `memfd`. A copy is private to each app. The code of the boot image alone takes about 18 MB in each app.
+The loader, the bionic linker and ART first map the code from the file. UEP of Tizen 4.0 to 5.5 can refuse an executable mapping of an unsigned file, but it permits executable anonymous memory. On Tizen 3.0, the files come from a read-only mount, which UEP accepts. No code reads the version for this. If the TV refuses the mapping, they copy the code into anonymous memory. The JIT then uses one anonymous view of its code cache instead of a shared `memfd`. A copy is private to each app. The code of the boot image alone takes about 18 MB in each app.
 
-The check `uep` simulates the refusal with qemu, see [tests/run](testing.md#testsrun). No TV with Tizen 4 or 5 ran ATL yet.
+The check `uep` simulates the refusal with qemu, see [tests/run](testing.md#testsrun). No TV with Tizen 4.0 to 5.5 ran ATL yet.
 
 [Tizen before 6.5](limits.md#tizen-before-65) lists what only an older TV can prove.

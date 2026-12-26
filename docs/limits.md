@@ -123,6 +123,17 @@ On 2026-12-21 these apps ran on a Samsung S90C with Tizen 7, without a login. Th
 
 On 2026-12-25 Jellyfin 0.20.2 and NewPipe 0.29.3, installed with `tizenforge install`, also played videos. [Results of the player](testing.md#results-of-the-player) has the streams of these runs.
 
+On 2026-12-26 these apps ran with `tizenforge install`:
+
+| App | Version | Result |
+| --- | --- | --- |
+| Nuvio | 1.2.0-beta.10 | works without an account |
+| Stremio | 1.10.4 | starts and shows its login page. The pages after the login were not tested |
+| OTT Navigator | 1.7.0.2.4 | works with a playlist and plays a channel |
+| TiviMate | 4.7.0, 5.1.6, 5.3.3, 6.0.0 | does not start, because its DexProtector library refuses ATL. The 32-bit build of 6.0.0 also needs API level 32, and ATL has 31 |
+
+The paste of a text from the phone remote was not tested.
+
 Aptoide TV searches with the Go key of the TV keyboard, and its OPEN button starts an installed app. In the table, Kodi 20.5 and Pluto TV 17.0.7 came from Aptoide TV, and VLC came from F-Droid. `tizenforge uninstall` does not remove an app that a store installed through TizenForge System, but the launcher removes it.
 
 YouTube Music reads the Google accounts through Google Play services. Without them the account check fails, and the app closes itself.
@@ -186,6 +197,9 @@ These limits are known:
 - 4.0 to 6.5 have no DTS and no TrueHD. The private FFmpeg has no such decoder, by decision of the owner.
 - 4.0 to 6.5 send the request of a page to the network when more than one WebView is open, so `shouldInterceptRequest` gets no call.
 - 4.0 to 5.5 (Chromium 56 to 69) call `shouldInterceptRequest` while their IO thread waits. A request without an answer in 5 s goes to the network. `-Datltv.ewk_hide=network_service` sets this limit on Tizen 7.
+- 3.0 and 4.0 have no message port for the TV inputs, so an app sees no HDMI port and no tuner.
+- 3.0 and 4.0 do not tell which app is the Home app, so a launcher cannot become it.
+- 3.0 and 4.0 play no `AudioTrack` above 48 kHz, because their audio output takes at most 48 kHz.
 - 4.0 has no `SoundPool`, and a WebView is below the views of the app.
 - 4.0 and 5.0 list no AV1 decoder, because the TV has none. They report no HDR10+.
 - 4.0 to 5.5 run the code of an app from copies in memory if UEP refuses the files. The boot image alone takes about 18 MB more in each app.

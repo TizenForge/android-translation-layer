@@ -13,8 +13,8 @@ X509_CRL_get_nextUpdate	none, only a text in the static BoringSSL of libjavacryp
 X509_CRL_get_version	none, only a text in the static BoringSSL of libjavacrypto.so
 X509_get_version	none, only a text in the static BoringSSL of libjavacrypto.so
 app_info_get_app_component_type	none, the host asks pkgmgrinfo_appinfo_get_component_type
-app_operation_get_current_app	none, the host reads the Home app from vconf
-aul_get_default_app	none, the host asks app_operation_get_current_app and vconf
+app_operation_get_current_app	no Home app detection
+aul_get_default_app	none, the host asks app_operation_get_current_app
 aul_set_auto_restart	none, the host starts the app again with an alarm
 aul_unset_auto_restart	none, the host starts the app again with an alarm
 av_display_rotation_get	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
@@ -45,7 +45,7 @@ getrandom	none, the Rust standard library has another way
 libavcodec.so.58	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
 libavformat.so.58	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
 libavutil.so.56	no software audio decoder and no FFmpeg demuxer, if the package has no FFmpeg
-libcapi-appfw-app-operation-tv.so.0	none, the host reads the Home app from vconf
+libcapi-appfw-app-operation-tv.so.0	no Home app detection
 libcapi-media-sound-pool.so.0	no sound from SoundPool
 libsec-video-capture.so.0	no picture of the video
 memfd_create	none, libcore uses the system call

@@ -140,7 +140,6 @@ On 2026-12-24 the release package lost its symbols, its debug data and two copie
 - Tizen counts `shared/res` twice, because `apps_rw/<package>/shared/res` is a link to it. The reported size of ATL is thus about two times the real size.
 - An update keeps the old package as `<package>.bck` until it ends. It needed about 640 to 665 MB of free space before the change, with the uploaded TPK.
 - A boot image with the filter `verify` has 2.4 MB, but the first app frame came 0.7 to 0.8 s later.
-
 - The stored dex files also took `boot.vdex` from 5.2 MB to 7 KB, and `boot-core-libart-hostdex.vdex` from 3.0 MB to 3 KB.
 - With the backend without unused code, SmartTube used 8056 KB instead of 9636 KB of file pages on 2026-12-20, and Jellyfin 8060 KB instead of 9648 KB. The apps share these pages, so the TV saves them once. One SmartTube session with each library showed 54 fps and 59 fps in its first two intervals.
 - The framework profile came before these changes. It took `framework.odex` from 35.6 MB to 5.0 MB, `shared/res` from 287.2 MB to 257.0 MB, and the TPK from 133 MB to 123 MB.

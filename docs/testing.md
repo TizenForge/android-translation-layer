@@ -21,6 +21,7 @@ The emulator with Android 12 is the reference. It ran each test APK once, and th
 | `app-api` | the Android members that the real apps name and ATL lacks are the ones of `tests/apps/gaps.txt` |
 | `junit-<module>` | one JUnit module of `tests/junit` |
 | `cts-<module>` | one module of the Android 12 CTS: `animation`, `graphics`, `text`, `util`, `view` and `widget` |
+| `desktop-service-start` | an app without an activity stays open while its new service starts one, and it ends after the last activity |
 | `desktop-shutdown` | an app ends while a thread blocks in a socket read, and `DestroyJavaVM` takes at most 500 ms |
 | `api-level` | the framework has no member newer than API level 31 |
 | `aosp-list` | the class list of `src/aosp-exceptions.txt`, see [Exceptions](architecture.md#exceptions) |
@@ -32,7 +33,7 @@ The emulator with Android 12 is the reference. It ran each test APK once, and th
 
 Each folder of `tests/` has the files of one kind of check, and `tests/default.nix` makes the checks. Only `tests/projectivy` is a separate tool, see [Projectivy Launcher](#projectivy-launcher).
 
-To look at one app or APK, run the desktop build alone with `tests/desktop/run.sh <apk> <out dir> [seconds]`. The comment at its top lists the variables. `KEYBOARD=1` gives it a fake host keyboard that only logs. `ATLTV_NO_AV1=1` simulates a TV without an AV1 decoder. `DESKTOP=<dir>` sets the desktop build, and the default is `nix build .#desktop`.
+To look at one app or APK, run the desktop build alone with `tests/desktop/run.sh <apk> <out dir> [seconds]`. The comment at its top lists the variables. `KEYBOARD=1` gives it a fake host keyboard that only logs. `ATLTV_NO_CODEC=av1` simulates a TV without an AV1 decoder. `DESKTOP=<dir>` sets the desktop build, and the default is `nix build .#desktop`.
 
 ## Real apps
 
@@ -120,7 +121,7 @@ The log and the check answer these questions:
 | text | question |
 | --- | --- |
 | `app_main: Tizen <version>`, with the model, the memory and the free space | is the TV one of the unknown versions? |
-| `media: prepare done` and `media: started` | does the player get a decoder of the TV? |
+| `media: prepared` and `media: started` | does the player get a decoder of the TV? |
 | `media: the software decoders of ...` | does the private FFmpeg load? |
 | `code copied` or `code mapped` in `tizenforge check` | does UEP refuse the files of an app? |
 | no `<package>.log` on the drive | the loader did not start. Report the output of `tizenforge check` |
@@ -327,6 +328,9 @@ On 2026-12-25 the S90C (Tizen 7.0) ran the probe and these apps with the GStream
 | SmartTube | 32.97 | VP9 3840x2160 at 60 fps, Opus | the start takes 0.36 s. A pause and four seeks work. The sound changes from Opus to E-AC-3, AAC 5.1, AC-3 and AAC 5.1, and a recording of the sound output has each part |
 | TizenTube Cobalt | 2.0.3 | VP9 480p, AV1 720p | plays, also after a close and a new start of the player |
 | VLC | 3.7.2 | H.264 | a pause, seeks and other speeds work |
+| VLC | 3.7.1 | H.264 1920x1080 with 16 reference frames, two HLS streams | plays to the end, and a pause works. The start with an address as from another app works |
+| OTT Navigator | 1.7.0.2.4 | an HLS channel of a playlist, H.264 1920x1080, AAC, subtitles | plays without a dropped frame |
+| SuperTuxKart | 1.5 | OpenGL ES, OpenSL ES | the menu runs at 60 fps with sound |
 | Jellyfin | 0.20.2 | H.264, AAC | a start in the middle, a pause and three seeks of 0.12 to 0.7 s work |
 | NewPipe | 0.29.3 | H.264 1280x720 at 60 fps, AAC | a pause and three seeks work, 95 s without a stop |
 | Kodi | 21.3 | H.264 1920x1080, AAC, a local file | two seeks work. An HLS stream plays with a pause and three seeks |
