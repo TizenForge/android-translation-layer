@@ -389,7 +389,7 @@ impl Es for Fake {
         self.fed[stream as usize] = true;
         self.last_pts[stream as usize] = pts_ms as i64;
         let all = (0..2).all(|i| !self.present[i] || self.fed[i]);
-        if all && self.prepare_called && !self.prepare_done {
+        if all && self.prepare_called && !self.prepare_done && self.check("prepared").is_ok() {
             self.prepare_done = true;
             self.signals.event(EsPlayerEvent::Prepared);
         }

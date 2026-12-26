@@ -46,6 +46,8 @@ const KEPT_VIDEO_BYTES: usize = 96 << 20;
 
 /// A prepare of the TV player ends in less than one second when the packets come in time.
 const PREPARE_LIMIT: Duration = Duration::from_secs(3);
+/// A flush during the prepare waits this long for its end.
+const PREPARE_WAIT: Duration = Duration::from_secs(1);
 /// TrueHD needs up to 128 packets until its first sync.
 const SILENT_LIMIT: u32 = 256;
 /// An app shows the frames that it chose before a pause within this time.
@@ -1209,10 +1211,15 @@ impl State {
 
     /// ExoPlayer seeks with a flush of each codec. Its audio then starts at the target, but its video starts at the keyframe
     /// before the target. The player decodes the frames before its seek position without a delay, so the position must be
-    /// the first audio packet. The player takes a seek only after its prepare is done, so a flush during the prepare keeps
-    /// the old packets. Gives false when the codec must give the packet again later.
+    /// the first audio packet. The player takes a seek only after its prepare is done. A prepare without a packet of each
+    /// stream cannot end, so a flush then keeps the old packets. Gives false when the codec must give the packet again later.
     fn seek_after_flush(&mut self, stream: EsStream, ms: i64) -> bool {
         if !self.started && !self.prepared() {
+            let can_end = self.streams.iter().all(|s| !s.configured || s.first_pts_ms >= 0);
+            if can_end && self.seek_wait.get_or_insert_with(Instant::now).elapsed() < PREPARE_WAIT {
+                return false;
+            }
+            self.seek_wait = None;
             for s in &mut self.streams {
                 s.flushed = false;
             }
@@ -2156,6 +2163,21 @@ mod tests {
         assert_eq!(state.queue(EsStream::Audio, Some(&[2]), 31_000_000), 0);
         assert_eq!(state.queue(EsStream::Video, Some(&[2]), 30_000_000), 0);
         assert_eq!(state.playing_ms(), 31_000);
+    }
+
+    #[test]
+    fn a_flush_during_the_prepare_seeks_after_its_end() {
+        let player = failing_player(&["prepared"]);
+        let mut state = player.lock();
+        state.codecs = 1;
+        state.own_sound = true;
+        state.configure_audio(Format::Aac, &[0x12, 0x10], 44100, 2);
+        assert_eq!(state.queue(EsStream::Audio, Some(&[1]), 0), 0);
+        state.flush(EsStream::Audio);
+        assert_eq!(state.queue(EsStream::Audio, Some(&[2]), 10_000_000), 1);
+        player.signals.event(tizenforge_media::EsPlayerEvent::Prepared);
+        assert_eq!(state.queue(EsStream::Audio, Some(&[2]), 10_000_000), 0);
+        assert_eq!(state.position_ms, 10_000);
     }
 
     #[test]
