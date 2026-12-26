@@ -286,12 +286,16 @@ pub fn storages_changed() {
     unsafe { (crate::backend::backend().storages_changed)() };
 }
 
-/// The resource categories belong to a family of chips, and a TV with a smaller panel can have a weaker one.
+/// The resource categories belong to a family of chips, and a TV with a smaller panel can have a weaker one. Tizen 3.0 also
+/// gives a category for an 8K stream on a 4K TV.
 fn limit_to_panel(codecs: &mut [VideoDecoderCodec], panel: Option<(u32, u32)>) {
-    if panel.is_some_and(|(width, _)| width < 3840) {
-        for codec in codecs {
-            (codec.max_width, codec.max_height) = (codec.max_width.min(1920), codec.max_height.min(1080));
-        }
+    let limit = match panel {
+        Some((width, _)) if width < 3840 => (1920, 1080),
+        Some((width, _)) if width < 7680 => (3840, 2160),
+        _ => return,
+    };
+    for codec in codecs {
+        (codec.max_width, codec.max_height) = (codec.max_width.min(limit.0), codec.max_height.min(limit.1));
     }
 }
 
@@ -418,6 +422,17 @@ mod tests {
         assert_eq!(limits(Some((7680, 4320))), uhd);
         assert!(limits(Some((1920, 1080))).iter().all(|limit| limit.1 == 1920));
         assert_eq!(limits(None), limits(Some((1366, 768))));
+    }
+
+    #[test]
+    fn the_panel_limits_the_decoders_of_the_categories() {
+        let width = |panel| {
+            let mut codecs = careful_decoders(Some((3840, 2160)));
+            codecs[0].max_width = 7680;
+            limit_to_panel(&mut codecs, panel);
+            codecs[0].max_width
+        };
+        assert_eq!([Some((1920, 1080)), Some((3840, 2160)), Some((7680, 4320)), None].map(width), [1920, 3840, 7680, 7680]);
     }
 
     #[test]
