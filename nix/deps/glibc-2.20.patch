@@ -1,7 +1,13 @@
 The version checks of 2014 do not know gcc 16 or makeinfo 7. Accept the versions of the build machine.
+The Nix build has no /bin/pwd.
 
 --- a/configure
 +++ b/configure
+@@ -3316,3 +3316,3 @@
+ 
+-if test "`cd $srcdir; /bin/pwd`" = "`/bin/pwd`"; then
++if test "`cd $srcdir; pwd`" = "`pwd`"; then
+   as_fn_error $? "you must configure in a separate build directory" "$LINENO" 5
 @@ -4662,6 +4662,6 @@
    case $ac_prog_version in
      '') ac_prog_version="v. ?.??, bad"; ac_verc_fail=yes;;

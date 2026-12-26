@@ -86,6 +86,33 @@ in
 
   coreutils = disableYear2038 prev.coreutils;
   util-linuxMinimal = disableYear2038 prev.util-linuxMinimal;
+  # util-linux and libselinux need a newer glibc than 2.20, and the TV gives its own glib.
+  glib =
+    if final.stdenv.hostPlatform.isAarch32 && tizen3 then
+      (prev.glib.override {
+        libselinux = null;
+        util-linuxMinimal = null;
+        withIntrospection = false;
+      }).overrideAttrs
+        (old: {
+          mesonFlags = old.mesonFlags ++ [
+            "-Dlibmount=disabled"
+            "-Dselinux=disabled"
+          ];
+        })
+    else
+      prev.glib;
+  sqlite =
+    if final.stdenv.hostPlatform.isAarch32 && tizen3 then
+      prev.sqlite.overrideAttrs (old: {
+        env = (old.env or { }) // {
+          NIX_LDFLAGS = toString (old.env.NIX_LDFLAGS or "") + " -z lazy";
+        };
+      })
+    else
+      prev.sqlite;
+  # The bindings need a Python for the TV, which needs util-linux.
+  harfbuzz = if final.stdenv.hostPlatform.isAarch32 && tizen3 then prev.harfbuzz.override { withIntrospection = false; } else prev.harfbuzz;
 
   art-standalone = (prev.art-standalone.override { icu = final.icu68; }).overrideAttrs (old: {
     version = "0-unstable-2026-12-12";
@@ -98,7 +125,7 @@ in
       (old.env or { })
       // final.lib.optionalAttrs final.stdenv.hostPlatform.isAarch32 {
         NIX_LDFLAGS =
-          toString (old.env.NIX_LDFLAGS or "") + " -ldl -lpthread -lrt" + final.lib.optionalString tizen3 " -Wl,-z,lazy";
+          toString (old.env.NIX_LDFLAGS or "") + " -ldl -lpthread -lrt" + final.lib.optionalString tizen3 " -z lazy";
         # The TV runs dex2oat, so it needs the start code of glibc 2.24. The compiler wrapper puts the folder of glibc
         # before NIX_CFLAGS_COMPILE.
         NIX_CFLAGS_COMPILE_BEFORE = "-B${final.glibc.start}";

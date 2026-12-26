@@ -17,6 +17,10 @@ let
     "2.20" = {
       hash = "sha256-+EttQq7MKI1ZPDl7Cj0CJgoz7mhrzgxjTrmzJ5jza6U=";
       patch = ./glibc-2.20.patch;
+      # Its configure tests are C89, which gcc 14 and later refuse by default.
+      options = "CC='${plain.stdenv.cc.targetPrefix}gcc -std=gnu89' ";
+      # Linux has this clock since 3.10, and glibc names it since 2.21.
+      finish = "sed -i '/define CLOCK_BOOTTIME_ALARM/a # define CLOCK_TAI 11' $dev/include/bits/time.h\n";
     };
     "2.24" = {
       hash = "sha256-mdSj6O/RRNcUiOR49iWHV4wPTh+gtO7UfuPUl16+tdM=";
@@ -61,7 +65,7 @@ let
     dontConfigure = true;
     buildPhase = ''
       mkdir build && cd build
-      ../configure --host=${plain.stdenv.hostPlatform.config} --prefix=$out \
+      ../configure ${source.options or ""}--host=${plain.stdenv.hostPlatform.config} --prefix=$out \
         --with-headers=${linuxHeaders}/include --enable-kernel=3.2 --without-selinux \
         libc_cv_forced_unwind=yes libc_cv_c_cleanup=yes
       make install-headers install-bootstrap-headers=yes
@@ -93,7 +97,7 @@ runCommand "glibc-${version}"
     # A bootstrap install of the headers has no stubs.h and no lib-names-soft.h, so they come from zig.
     cp -n ${zig}/lib/zig/libc/include/arm-linux-gnu/gnu/stubs.h $dev/include/gnu/
     cp -n ${zig}/lib/zig/libc/include/generic-glibc/gnu/{stubs-soft.h,lib-names-soft.h} $dev/include/gnu/
-    for dir in ${linuxHeaders}/include/*; do
+    ${source.finish or ""}for dir in ${linuxHeaders}/include/*; do
       [ -e $dev/include/$(basename $dir) ] || ln -s $dir $dev/include/
     done
 

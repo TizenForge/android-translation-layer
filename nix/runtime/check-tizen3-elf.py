@@ -42,7 +42,8 @@ for root in roots:
             if BIND_NOW.search(line):
                 problems.append(f"{path}: binds now")
                 break
-        if not re.search(r"\(RUNPATH\).*\[\$ORIGIN", dynamic):
+        # ART loads the files of dex2oat itself, and they need no library.
+        if path.suffix not in (".oat", ".odex") and not re.search(r"\(RUNPATH\).*\[\$ORIGIN", dynamic):
             problems.append(f"{path}: has no $ORIGIN run path")
         symbols = subprocess.run([readelf, "--dyn-syms", "-W", str(path)], capture_output=True, text=True, check=True).stdout
         for line in symbols.splitlines():

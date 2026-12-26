@@ -143,6 +143,7 @@ host.runCommand "android-runtime"
         patchelf --set-rpath "$rpath" "$file"
       done
     }
+    chmod u+w $out/art/bin/dex2oat
     set_rpath $out_atl/lib '$ORIGIN:$ORIGIN/../../art/lib/art:$ORIGIN/../../art/lib/java/dex/art/natives:$ORIGIN/../../art/lib:$ORIGIN/../..'
     set_rpath $out/art/lib '$ORIGIN:$ORIGIN/art:$ORIGIN/java/dex/art/natives:$ORIGIN/../../atl/lib:$ORIGIN/../..'
     set_rpath $out/art/lib/art '$ORIGIN:$ORIGIN/..:$ORIGIN/../java/dex/art/natives:$ORIGIN/../../../atl/lib:$ORIGIN/../../..'
