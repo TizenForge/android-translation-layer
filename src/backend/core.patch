@@ -306,7 +306,7 @@
      }
  
      //ALOGI("Setting priority of %" PRId32 ": %" PRId32 ", getpriority returns %d\n",
-@@ -658,7 +655,28 @@
+@@ -658,7 +655,38 @@
      }
 
      if (!name8.isEmpty()) {
@@ -331,7 +331,17 @@
 +            memset(reinterpret_cast<char *>(start), 0, end - start);
 +            memcpy(reinterpret_cast<char *>(start), name8.string(), std::min<size_t>(end - start - 1, name8.length()));
 +        }
-+        prctl(PR_SET_NAME, name8.string() + (name8.length() < 15 ? 0 : name8.length() - 15));
++        const char *name = name8.string() + (name8.length() < 15 ? 0 : name8.length() - 15);
++        prctl(PR_SET_NAME, name);
++        // This is not the first thread, whose name is the name of the process. Tizen changed the user of the process,
++        // so root owns the files of a process that is not dumpable.
++        int dumpable = prctl(PR_GET_DUMPABLE);
++        prctl(PR_SET_DUMPABLE, 1);
++        if (FILE *file = fopen("/proc/self/comm", "we")) {
++            fputs(name, file);
++            fclose(file);
++        }
++        prctl(PR_SET_DUMPABLE, dumpable == 1);
 +        program_invocation_short_name = strdup(name8.string());
      }
  }

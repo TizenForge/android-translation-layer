@@ -9,6 +9,8 @@ import android.os.SystemClock;
 import android.os.Trace;
 import android.os.UserHandle;
 import android.test.InstrumentationTestCase;
+import java.io.BufferedReader;
+import java.io.FileReader;
 
 public class ProcessTest extends InstrumentationTestCase {
 	private PowerManager.WakeLock wakeLock() {
@@ -29,6 +31,13 @@ public class ProcessTest extends InstrumentationTestCase {
 		assertTrue(Process.getStartUptimeMillis() <= SystemClock.uptimeMillis());
 		assertTrue(Process.getStartElapsedRealtime() > 0);
 		assertTrue(Process.getStartElapsedRealtime() <= SystemClock.elapsedRealtime());
+	}
+
+	public void testProcessHasTheNameOfTheApp() throws Exception {
+		String name = getInstrumentation().getTargetContext().getApplicationInfo().processName;
+		try (BufferedReader reader = new BufferedReader(new FileReader("/proc/self/comm"))) {
+			assertEquals(name.substring(Math.max(0, name.length() - 15)), reader.readLine());
+		}
 	}
 
 	public void testUids() {
