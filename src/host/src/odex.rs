@@ -46,7 +46,7 @@ pub enum OdexRoot {
     Internal,
     /// The first writable USB drive under `/opt/media/USBDrive*`.
     Usb,
-    /// An explicit folder. A relative path resolves against the app data folder.
+    /// The subfolder of the app in an explicit folder. A relative path resolves against the app data folder.
     Path(PathBuf),
 }
 
@@ -97,28 +97,31 @@ cd "$FOLDER" || exit
 size=$(wc -c < "$PROFILE") || exit
 [ "$size" -ge "$MIN_PROFILE" ] || exit
 [ ! -e "$TARGET" ] && [ ! -e "$PUBLISH/$TARGET" ] || exit
-rm -rf tmp
-mkdir -p tmp/oat/arm || exit
-echo "compile $TARGET with a profile of $size bytes"
-if compile "$@"; then
-  if [ "$PUBLISH" = "$FOLDER" ]; then
-    mv tmp "$TARGET" && echo "published $TARGET"
-  else
-    rm -rf "$PUBLISH/tmp"
-    if cp -R -P tmp "$PUBLISH/tmp" 2>/dev/null && mv "$PUBLISH/tmp" "$PUBLISH/$TARGET" 2>/dev/null; then
-      rm -rf tmp
-      echo "published $TARGET on external storage"
-    else
-      rm -rf "$PUBLISH/tmp" 2>/dev/null
-      echo "external publish failed, using internal storage"
-      mv tmp "$TARGET" && echo "published $TARGET"
-    fi
-  fi
-else
+build() {
+  rm -rf tmp
+  mkdir -p tmp/oat/arm || exit
+  echo "compile $TARGET with a profile of $size bytes"
+  compile "$@" && return
   echo "dex2oat failed"
   echo "$KEY" >> failures
   rm -rf tmp
+  exit 1
+}
+build "$@"
+if [ "$PUBLISH" != "$FOLDER" ]; then
+  rm -rf "$PUBLISH/tmp"
+  if cp -R -P tmp "$PUBLISH/tmp" 2>/dev/null && sync && mv "$PUBLISH/tmp" "$PUBLISH/$TARGET" 2>/dev/null; then
+    rm -rf tmp
+    echo "published $TARGET on external storage"
+    exit
+  fi
+  rm -rf "$PUBLISH/tmp" 2>/dev/null
+  echo "external publish failed, using internal storage"
+  # The odex files have the path of their folder, so ART does not accept them in another one.
+  PUBLISH=$FOLDER
+  build "$@"
 fi
+mv tmp "$TARGET" && echo "published $TARGET"
 "#;
 
 pub struct Odex {
@@ -287,7 +290,10 @@ impl Odex {
     fn clean(&self) -> io::Result<()> {
         self.clean_folder(&self.folder, &["tmp", "log", "starts", "failures"], true)?;
         if self.publish != self.folder {
-            self.clean_folder(&self.publish, &["tmp"], false)?;
+            // A problem of the drive must not stop the compile and the count of the good runs.
+            if let Err(e) = self.clean_folder(&self.publish, &["tmp"], false) {
+                log!("odex: cannot clean {}: {e}", self.publish.display());
+            }
         }
         Ok(())
     }
@@ -527,7 +533,8 @@ pub fn publish_folder(state: &Path, root: &OdexRoot, app_data: &str, media: &Pat
             state.to_owned()
         }
         OdexRoot::Path(path) => {
-            let folder = if path.is_absolute() { path.clone() } else { Path::new(app_data).join(path) };
+            // The host deletes all other files in its folder, so it never uses the folder of the user itself.
+            let folder = Path::new(app_data).join(path).join(USB_ODEX_DIR).join(app_key(app_data));
             if usable(&folder) {
                 log!("odex: odex folders on {}", folder.display());
                 folder
@@ -882,7 +889,10 @@ mod tests {
         assert_eq!(publish_folder(&state, &OdexRoot::Path(blocked.join("odex")), app_data, &media, &mounts), state);
 
         let explicit = folder.0.join("explicit");
-        assert_eq!(publish_folder(&state, &OdexRoot::Path(explicit.clone()), app_data, &media, &mounts), explicit);
+        assert_eq!(
+            publish_folder(&state, &OdexRoot::Path(explicit.clone()), app_data, &media, &mounts),
+            explicit.join("tizenforge-odex/org.example")
+        );
         assert_eq!(publish_folder(&state, &OdexRoot::Internal, app_data, &media, &mounts), state);
     }
 
@@ -985,5 +995,39 @@ mod tests {
         let apk = folder.open_with("a", &selected).apk.unwrap();
         assert!(apk.starts_with(&state));
         assert_eq!(fs::read_link(&apk).unwrap(), folder.0.join("app.apk"));
+    }
+
+    #[test]
+    fn a_folder_path_keeps_the_other_files_of_the_user() {
+        let folder = Folder::new("user-files");
+        let drive = folder.0.join("drive");
+        fs::create_dir_all(drive.join("Movies")).unwrap();
+        fs::write(drive.join("Movies/film.mkv"), "film").unwrap();
+        fs::write(drive.join("notes.txt"), "notes").unwrap();
+        let none = folder.0.join("none");
+        let app_data = "/home/owner/apps_rw/org.example/data/app-data";
+        let publish = publish_folder(&folder.0.join("odex"), &OdexRoot::Path(drive.clone()), app_data, &none, &none);
+        folder.run_with("a", 4000, DEX2OAT_OK, &publish);
+        folder.run_with("a", 4000, DEX2OAT_OK, &publish);
+        assert!(folder.open_with("a", &publish).apk.unwrap().starts_with(&drive));
+        assert_eq!(fs::read_to_string(drive.join("Movies/film.mkv")).unwrap(), "film");
+        assert_eq!(fs::read_to_string(drive.join("notes.txt")).unwrap(), "notes");
+    }
+
+    /// ART finds the code of an APK only by the path from the compile.
+    #[test]
+    fn a_failed_copy_to_the_drive_compiles_again_for_the_internal_path() {
+        let folder = Folder::new("failed-copy");
+        let publish = folder.0.join("drive");
+        fs::create_dir(&publish).unwrap();
+        // The drive gets a file with the name of the copy during the compile, and a folder cannot replace it.
+        let dex2oat = format!(
+            r#"rm -rf "{0}" && : > "{0}"; for arg; do case $arg in --dex-location=*) link=${{arg#*=}};; --oat-file=*) out=${{arg#*=}};; esac; done; printf %s "$link" > "$out""#,
+            publish.display()
+        );
+        folder.run_with("a", 4000, &dex2oat, &publish);
+        let apk = folder.open("a").apk.unwrap();
+        assert!(apk.starts_with(folder.0.join("odex")));
+        assert_eq!(fs::read_to_string(apk.with_file_name("oat/arm/app.odex")).unwrap(), apk.to_str().unwrap());
     }
 }

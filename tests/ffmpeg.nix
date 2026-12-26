@@ -105,7 +105,7 @@ in
         tv_libraries trap 0 0 0
         mv trap/libavutil.so.56 trap/libatl_ffmpeg.so
         run same -E LD_LIBRARY_PATH=$PWD/same:$PWD/trap
-        ! grep -q 'the private FFmpeg' same.err
+        ! grep -q 'the private FFmpeg' same.err || exit 1
         cmp same.log ${own}/all.mkv/log
 
         echo "only the version of Tizen 7 has the place before the private FFmpeg" >> result

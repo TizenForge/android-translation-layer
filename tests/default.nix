@@ -105,7 +105,7 @@ in
         unshare -rn bash ${./desktop/network.sh} bash ${./desktop/run.sh} $apk run 30 > log 2>&1 || true
         grep -a -e 'blocked reader' -e 'network sockets' -e 'desktop: DestroyJavaVM' -e 'over the limit' run/log.txt | tee $out
         grep -q 'desktop: DestroyJavaVM returned 0 after' $out
-        ! grep -q 'over the limit' $out
+        ! grep -q 'over the limit' $out || exit 1
       '';
   desktop-service-start =
     check "desktop-service-start"
@@ -121,7 +121,7 @@ in
         grep -a -e 'service start:' -e 'seconds are over' -e 'desktop: DestroyJavaVM' run/log.txt | tee $out
         grep -q 'service start: player activity' $out
         grep -q 'desktop: DestroyJavaVM returned 0 after' $out
-        ! grep -q 'seconds are over' $out
+        ! grep -q 'seconds are over' $out || exit 1
       '';
   # The names of the fonts in fonts.xml against the files in /usr/share/fonts of Tizen 5.0 and Tizen 7.
   device-fonts = pkgs.runCommand "device-fonts" { nativeBuildInputs = [ pkgs.jdk17_headless ]; } ''
