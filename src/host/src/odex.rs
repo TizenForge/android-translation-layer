@@ -2,7 +2,8 @@
 //! of the app data has the ART profile `<apk>.prof` and one folder `<apk>-<stamp>-<number>` for each compile: links to
 //! the APK and to its splits with dex files, the files of dex2oat and the file `sizes`. `<apk>` is a hash of these APKs
 //! and `<stamp>` the `odex-stamp` of the ATL package. One rename publishes a complete folder, so a start of the app never
-//! sees a part.
+//! sees a part. The session field `odex_root` or the environment variable `ATL_ODEX_ROOT` can move the published folders
+//! to a USB drive; the profile and the compile always stay in the internal app data folder.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -27,6 +28,48 @@ const MIN_FREE: u64 = 200 << 20;
 const DELAY_SECONDS: &str = "5";
 /// The sizes of the profile and of each odex file. ART ignores a short odex file without a report.
 const SIZES: &str = "sizes";
+/// The environment variable that overrides the session field `odex_root`.
+pub const ODEX_ROOT_ENV: &str = "ATL_ODEX_ROOT";
+/// The folder in which Tizen mounts USB drives.
+pub const USB_MEDIA_DIR: &str = "/opt/media";
+const PROC_MOUNTS: &str = "/proc/mounts";
+/// The subfolder of a USB drive for the odex folders of each app.
+const USB_ODEX_DIR: &str = "tizenforge-odex";
+/// Free space that a USB folder needs before the host selects it.
+const MIN_PUBLISH_FREE: u64 = 32 << 20;
+
+/// Where the TV-compiled odex folders go. The session field `odex_root` or the environment variable
+/// `ATL_ODEX_ROOT` selects it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OdexRoot {
+    /// The internal `app-data/odex` folder. This is the default.
+    Internal,
+    /// The first writable USB drive under `/opt/media/USBDrive*`.
+    Usb,
+    /// An explicit folder. A relative path resolves against the app data folder.
+    Path(PathBuf),
+}
+
+impl OdexRoot {
+    /// Parses `internal`, `usb`/`auto`/`external`, or a folder path. Missing and empty values are internal.
+    pub fn parse(value: Option<&str>) -> Self {
+        let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else { return OdexRoot::Internal };
+        if value.eq_ignore_ascii_case("internal") || value.eq_ignore_ascii_case("app-data") || value.eq_ignore_ascii_case("default") {
+            OdexRoot::Internal
+        } else if value.eq_ignore_ascii_case("usb") || value.eq_ignore_ascii_case("auto") || value.eq_ignore_ascii_case("external") {
+            OdexRoot::Usb
+        } else {
+            OdexRoot::Path(PathBuf::from(value))
+        }
+    }
+}
+
+/// The effective odex root. A non-empty `ATL_ODEX_ROOT` overrides the session field.
+pub fn root_setting(session: Option<&str>, env: Option<&str>) -> OdexRoot {
+    let env = env.filter(|value| !value.trim().is_empty());
+    let session = session.filter(|value| !value.trim().is_empty());
+    OdexRoot::parse(env.or(session))
+}
 
 /// The start of the option for the class path of an APK. The parent class loader comes after it.
 const CONTEXT: &str = "--class-loader-context=PCL[]";
@@ -38,7 +81,7 @@ compile() {
   files= links= sizes=$size
   IFS=:
   for name in $NAMES; do
-    odex=tmp/oat/arm/${name%.apk}.odex link=$FOLDER/$TARGET/$name
+    odex=tmp/oat/arm/${name%.apk}.odex link=$PUBLISH/$TARGET/$name
     ln -s "$APKS/$name" "tmp/$name" || return
     "$@" --profile-file="$PROFILE" --dex-file="$APKS/$name" --dex-location="$link" --oat-file="$odex" \
       --class-loader-context="PCL[$files]$PARENT" --stored-class-loader-context="PCL[$links]$PARENT" || return
@@ -53,12 +96,24 @@ sleep "$DELAY"
 cd "$FOLDER" || exit
 size=$(wc -c < "$PROFILE") || exit
 [ "$size" -ge "$MIN_PROFILE" ] || exit
-[ ! -e "$TARGET" ] || exit
+[ ! -e "$TARGET" ] && [ ! -e "$PUBLISH/$TARGET" ] || exit
 rm -rf tmp
 mkdir -p tmp/oat/arm || exit
 echo "compile $TARGET with a profile of $size bytes"
 if compile "$@"; then
-  mv tmp "$TARGET" && echo "published $TARGET"
+  if [ "$PUBLISH" = "$FOLDER" ]; then
+    mv tmp "$TARGET" && echo "published $TARGET"
+  else
+    rm -rf "$PUBLISH/tmp"
+    if cp -R -P tmp "$PUBLISH/tmp" 2>/dev/null && mv "$PUBLISH/tmp" "$PUBLISH/$TARGET" 2>/dev/null; then
+      rm -rf tmp
+      echo "published $TARGET on external storage"
+    else
+      rm -rf "$PUBLISH/tmp" 2>/dev/null
+      echo "external publish failed, using internal storage"
+      mv tmp "$TARGET" && echo "published $TARGET"
+    fi
+  fi
 else
   echo "dex2oat failed"
   echo "$KEY" >> failures
@@ -71,7 +126,13 @@ pub struct Odex {
     pub apk: Option<PathBuf>,
     /// The file for the profile saver of ART
     pub profile: PathBuf,
+    /// The internal state folder: profile, log, starts, failures and the compile temp folder.
     folder: PathBuf,
+    /// The folder that receives the published `<apk>-<stamp>-<number>` folders. It is `folder` unless USB storage
+    /// is configured and available.
+    publish: PathBuf,
+    /// The published folder that `apk` points into.
+    current: Option<PathBuf>,
     package_folder: PathBuf,
     /// The names of the APK and of its splits with dex files, in the order of the class path
     names: Vec<String>,
@@ -82,14 +143,23 @@ pub struct Odex {
 
 impl Odex {
     /// `splits` has the order of the class path. `seed` is the profile from the build of the wrapper, if it has one.
+    /// The published odex folders go into `folder`.
     pub fn open(folder: &Path, apk: &Path, splits: &[String], stamp: &str, seed: &Path) -> io::Result<Self> {
+        Self::open_with_publish(folder, folder, apk, splits, stamp, seed)
+    }
+
+    /// Like [`Odex::open`], but the published folders go into `publish` and the profile and state stay in `folder`.
+    pub fn open_with_publish(folder: &Path, publish: &Path, apk: &Path, splits: &[String], stamp: &str, seed: &Path) -> io::Result<Self> {
         let valid = !stamp.is_empty() && stamp.bytes().all(|b| b.is_ascii_alphanumeric());
         if !valid {
             return Err(io::Error::other("no stamp of the ATL package"));
         }
-        match fs::create_dir(folder) {
-            Err(e) if e.kind() != io::ErrorKind::AlreadyExists => return Err(e),
-            _ => {}
+        for dir in [folder, publish] {
+            if let Err(e) = fs::create_dir_all(dir)
+                && e.kind() != io::ErrorKind::AlreadyExists
+            {
+                return Err(e);
+            }
         }
         let mut names = vec![file_name(apk)?];
         let mut hash = fnv(FNV_START, &zip_directory(apk)?);
@@ -114,6 +184,8 @@ impl Odex {
             apk: None,
             profile,
             folder: folder.to_owned(),
+            publish: publish.to_owned(),
+            current: None,
             package_folder: apk.parent().unwrap_or(Path::new("")).to_owned(),
             names,
             key,
@@ -125,34 +197,59 @@ impl Odex {
     }
 
     fn find(&mut self) -> io::Result<()> {
-        for entry in fs::read_dir(&self.folder)? {
-            let number = entry?.file_name().to_str().and_then(|name| name.strip_prefix(&self.key)?.strip_prefix('-')?.parse().ok());
-            self.number = self.number.max(number.unwrap_or(0));
+        let mut number = 0u32;
+        for dir in self.dirs() {
+            let Ok(entries) = fs::read_dir(dir) else { continue };
+            for entry in entries {
+                let found = entry?.file_name().to_str().and_then(|name| name.strip_prefix(&self.key)?.strip_prefix('-')?.parse().ok());
+                number = number.max(found.unwrap_or(0));
+            }
         }
+        self.number = number;
         if self.number == 0 {
             return Ok(());
         }
-        let current = self.target(self.number);
         let starts = self.folder.join("starts");
         if fs::metadata(&starts).map_or(0, |file| file.len()) >= BAD_STARTS {
             self.append("failures", &format!("{}\n", self.key))?;
             fs::remove_file(&starts)?;
-            return fs::remove_dir_all(&current);
+            for dir in self.dirs() {
+                let _ = fs::remove_dir_all(dir.join(format!("{}-{}", self.key, self.number)));
+            }
+            self.current = None;
+            return Ok(());
         }
+        let candidates: Vec<PathBuf> = if self.publish != self.folder {
+            vec![self.publish_target(self.number), self.target(self.number)]
+        } else {
+            vec![self.target(self.number)]
+        };
+        for current in candidates {
+            let Some(size) = self.complete_size(&current) else { continue };
+            self.append("starts", ".")?;
+            self.min_profile = size + size / 4;
+            self.apk = Some(current.join(&self.names[0]));
+            self.current = Some(current);
+            return Ok(());
+        }
+        self.current = None;
+        Ok(())
+    }
+
+    fn dirs(&self) -> Vec<&Path> {
+        if self.publish == self.folder { vec![&self.folder] } else { vec![&self.folder, &self.publish] }
+    }
+
+    /// The profile size for which `current` holds a complete set of odex files, if it does.
+    fn complete_size(&self, current: &Path) -> Option<u64> {
         let sizes = fs::read_to_string(current.join(SIZES)).unwrap_or_default();
         let sizes: Vec<u64> = sizes.split_whitespace().filter_map(|size| size.parse().ok()).collect();
-        let Some((size, odex_sizes)) = sizes.split_first() else { return Ok(()) };
+        let (size, odex_sizes) = sizes.split_first()?;
         let complete = |(name, size): (&String, &u64)| {
             let odex = current.join("oat/arm").join(name).with_extension("odex");
             current.join(name).exists() && fs::metadata(odex).is_ok_and(|file| file.len() == *size)
         };
-        if odex_sizes.len() != self.names.len() || !self.names.iter().zip(odex_sizes).all(complete) {
-            return Ok(());
-        }
-        self.append("starts", ".")?;
-        self.min_profile = size + size / 4;
-        self.apk = Some(current.join(&self.names[0]));
-        Ok(())
+        (odex_sizes.len() == self.names.len() && self.names.iter().zip(odex_sizes).all(complete)).then_some(*size)
     }
 
     /// The path of a split for ART
@@ -172,6 +269,10 @@ impl Odex {
         self.folder.join(format!("{}-{number}", self.key))
     }
 
+    fn publish_target(&self, number: u32) -> PathBuf {
+        self.publish.join(format!("{}-{number}", self.key))
+    }
+
     /// Runs `dex2oat` after the end of this process, if the profile is then worth it. The caller gives a thread of its own.
     pub fn watch(self, dex2oat: &[String]) -> io::Result<()> {
         self.clean()?;
@@ -189,14 +290,28 @@ impl Odex {
 
     /// An app that still uses a deleted file keeps its map. A running compile owns `tmp`.
     fn clean(&self) -> io::Result<()> {
-        let current = self.apk.as_ref().map(|_| self.target(self.number));
-        for entry in fs::read_dir(&self.folder)? {
+        self.clean_folder(&self.folder, &["tmp", "log", "starts", "failures"], true)?;
+        if self.publish != self.folder {
+            self.clean_folder(&self.publish, &["tmp"], false)?;
+        }
+        Ok(())
+    }
+
+    fn clean_folder(&self, folder: &Path, keep: &[&str], keep_profile: bool) -> io::Result<()> {
+        let Ok(entries) = fs::read_dir(folder) else { return Ok(()) };
+        for entry in entries {
             let path = entry?.path();
-            let keep = ["tmp", "log", "starts", "failures"].iter().any(|name| path.ends_with(name));
-            if keep || path == self.profile || Some(&path) == current.as_ref() {
+            if keep.iter().any(|name| path.ends_with(name))
+                || (keep_profile && path == self.profile)
+                || self.current.as_deref() == Some(path.as_path())
+            {
                 continue;
             }
-            if path.is_dir() { fs::remove_dir_all(&path)? } else { fs::remove_file(&path)? }
+            if path.is_dir() {
+                fs::remove_dir_all(&path)?;
+            } else {
+                fs::remove_file(&path)?;
+            }
         }
         Ok(())
     }
@@ -223,6 +338,7 @@ impl Odex {
             .env("ANDROID_DATA", &self.folder)
             .env("DELAY", delay)
             .env("FOLDER", &self.folder)
+            .env("PUBLISH", &self.publish)
             .env("PROFILE", &self.profile)
             .env("MIN_PROFILE", self.min_profile.to_string())
             .env("SIZES", SIZES)
@@ -312,6 +428,127 @@ fn zip_directory(apk: &Path) -> io::Result<Vec<u8>> {
     Ok(directory)
 }
 
+/// A safe folder name for the app on a USB drive shared by all apps.
+pub fn app_key(app_data: &str) -> String {
+    let components: Vec<String> = Path::new(app_data).components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect();
+    for (index, component) in components.iter().enumerate() {
+        if (component == "apps_rw" || component == "apps")
+            && let Some(name) = components.get(index + 1)
+        {
+            let valid = !name.is_empty()
+                && name.len() <= 127
+                && name != "."
+                && name != ".."
+                && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'));
+            if valid {
+                return name.clone();
+            }
+        }
+    }
+    format!("app-{:016x}", fnv(FNV_START, app_data.as_bytes()))
+}
+
+fn unescape_mount(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        let octal = bytes.get(index + 1..index + 4);
+        if bytes[index] == b'\\' && octal.is_some_and(|digits| digits.iter().all(|byte| (b'0'..=b'7').contains(byte))) {
+            let digits = octal.unwrap();
+            let value = u16::from(digits[0] - b'0') * 64 + u16::from(digits[1] - b'0') * 8 + u16::from(digits[2] - b'0');
+            out.push(value as u8);
+            index += 4;
+        } else {
+            out.push(bytes[index]);
+            index += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The mounted, writable USB drives under `media` in name order, checked against `mounts`.
+fn mounted_writable_roots(media: &Path, mounts: &Path) -> Vec<PathBuf> {
+    let Ok(text) = fs::read_to_string(mounts) else { return Vec::new() };
+    let mut mounted = Vec::new();
+    for line in text.lines() {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        if fields.len() < 4 {
+            continue;
+        }
+        let (file_system, options) = (fields[2], fields[3]);
+        let mut writable = false;
+        let mut read_only = false;
+        for option in options.split(',') {
+            writable |= option == "rw";
+            read_only |= option == "ro";
+        }
+        if !writable || read_only || matches!(file_system, "vdfs" | "vdfs4" | "tmpfs" | "rootfs") {
+            continue;
+        }
+        let path = PathBuf::from(unescape_mount(fields[1]));
+        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        if name.starts_with("USBDrive") && path.parent() == Some(media) {
+            mounted.push(path);
+        }
+    }
+    let Ok(entries) = fs::read_dir(media) else { return Vec::new() };
+    let mut roots: Vec<PathBuf> = entries
+        .flatten()
+        .filter(|entry| entry.file_name().to_str().is_some_and(|name| name.starts_with("USBDrive")))
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir() && mounted.iter().any(|mount| mount == path))
+        .collect();
+    roots.sort();
+    roots.dedup();
+    roots
+}
+
+fn usable(folder: &Path) -> bool {
+    if fs::create_dir_all(folder).is_err() {
+        return false;
+    }
+    let probe = folder.join(format!(".probe-{}", std::process::id()));
+    let _ = fs::remove_file(&probe);
+    let written = File::options().write(true).create_new(true).open(&probe).and_then(|mut file| file.write_all(b"1")).is_ok();
+    let _ = fs::remove_file(&probe);
+    written && free_space(folder).is_ok_and(|bytes| bytes >= MIN_PUBLISH_FREE)
+}
+
+/// Chooses the folder for published odex folders. It falls back to `state` when the configured root is missing,
+/// read-only or full. `media` and `mounts` are arguments so tests can use temporary files.
+pub fn publish_folder(state: &Path, root: &OdexRoot, app_data: &str, media: &Path, mounts: &Path) -> PathBuf {
+    match root {
+        OdexRoot::Internal => state.to_owned(),
+        OdexRoot::Usb => {
+            for drive in mounted_writable_roots(media, mounts) {
+                let folder = drive.join(USB_ODEX_DIR).join(app_key(app_data));
+                if usable(&folder) {
+                    log!("odex: odex folders on {}", folder.display());
+                    return folder;
+                }
+            }
+            log!("odex: no writable USB drive, using internal storage");
+            state.to_owned()
+        }
+        OdexRoot::Path(path) => {
+            let folder = if path.is_absolute() { path.clone() } else { Path::new(app_data).join(path) };
+            if usable(&folder) {
+                log!("odex: odex folders on {}", folder.display());
+                folder
+            } else {
+                log!("odex: cannot write to {}, using internal storage", folder.display());
+                state.to_owned()
+            }
+        }
+    }
+}
+
+/// [`publish_folder`] with the USB media folder and the mount table of the TV.
+pub fn select_publish_folder(state: &Path, root: &OdexRoot, app_data: &str) -> PathBuf {
+    publish_folder(state, root, app_data, Path::new(USB_MEDIA_DIR), Path::new(PROC_MOUNTS))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -358,14 +595,23 @@ mod tests {
         }
 
         fn open(&self, stamp: &str) -> Odex {
+            self.open_with(stamp, &self.0.join("odex"))
+        }
+
+        fn open_with(&self, stamp: &str, publish: &Path) -> Odex {
             let splits = ["split_a.apk", "split_b.apk", "split_c.apk"].map(|name| self.0.join(name));
             let splits: Vec<_> = splits.iter().filter(|split| split.exists()).map(|split| split.to_str().unwrap().to_owned()).collect();
-            Odex::open(&self.0.join("odex"), &self.0.join("app.apk"), &splits, stamp, &self.0.join("build.prof")).unwrap()
+            Odex::open_with_publish(&self.0.join("odex"), publish, &self.0.join("app.apk"), &splits, stamp, &self.0.join("build.prof"))
+                .unwrap()
         }
 
         /// One run of the app: the profile grows to `profile` bytes, then the app ends.
         fn run(&self, stamp: &str, profile: usize, dex2oat: &str) -> Odex {
-            let odex = self.open(stamp);
+            self.run_with(stamp, profile, dex2oat, &self.0.join("odex"))
+        }
+
+        fn run_with(&self, stamp: &str, profile: usize, dex2oat: &str, publish: &Path) -> Odex {
+            let odex = self.open_with(stamp, publish);
             odex.clean().unwrap();
             fs::write(&odex.profile, vec![0; profile]).unwrap();
             let command = ["sh", "-c", dex2oat, "dex2oat", "--class-loader-context=PCL[];PCL[framework.jar]"].map(String::from);
@@ -533,5 +779,216 @@ mod tests {
         let folder = Folder::new("seed");
         fs::write(folder.0.join("build.prof"), "seed").unwrap();
         assert_eq!(fs::read_to_string(folder.open("a").profile).unwrap(), "seed");
+    }
+
+    #[test]
+    fn odex_root_settings_keep_the_internal_default_and_read_keywords() {
+        assert_eq!(OdexRoot::parse(None), OdexRoot::Internal);
+        assert_eq!(OdexRoot::parse(Some("")), OdexRoot::Internal);
+        assert_eq!(OdexRoot::parse(Some("  ")), OdexRoot::Internal);
+        assert_eq!(OdexRoot::parse(Some(" internal ")), OdexRoot::Internal);
+        assert_eq!(OdexRoot::parse(Some("app-data")), OdexRoot::Internal);
+        assert_eq!(OdexRoot::parse(Some("default")), OdexRoot::Internal);
+        assert_eq!(OdexRoot::parse(Some("usb")), OdexRoot::Usb);
+        assert_eq!(OdexRoot::parse(Some("AUTO")), OdexRoot::Usb);
+        assert_eq!(OdexRoot::parse(Some("external")), OdexRoot::Usb);
+        assert_eq!(OdexRoot::parse(Some("/opt/media/USBDriveA1/odex")), OdexRoot::Path(PathBuf::from("/opt/media/USBDriveA1/odex")));
+        assert_eq!(root_setting(None, None), OdexRoot::Internal);
+        assert_eq!(root_setting(Some("usb"), None), OdexRoot::Usb);
+        assert_eq!(root_setting(Some("usb"), Some("internal")), OdexRoot::Internal);
+        assert_eq!(root_setting(Some("usb"), Some("   ")), OdexRoot::Usb);
+        assert_eq!(root_setting(None, Some("/tmp/odex")), OdexRoot::Path(PathBuf::from("/tmp/odex")));
+    }
+
+    #[test]
+    fn app_key_uses_the_package_name_or_a_stable_hash() {
+        assert_eq!(app_key("/opt/usr/home/owner/apps_rw/org.jellyfin.androidtv/data/app-data"), "org.jellyfin.androidtv");
+        assert_eq!(app_key("/opt/usr/apps/org.example.app/data/app-data"), "org.example.app");
+        assert_eq!(app_key("/opt/usr/home/owner/apps_rw/.."), app_key("/opt/usr/home/owner/apps_rw/.."));
+        assert!(app_key("/some/other/path").starts_with("app-"));
+        assert_ne!(app_key("/some/other/path"), app_key("/some/other/path2"));
+    }
+
+    #[test]
+    fn mount_escapes_decode() {
+        assert_eq!(unescape_mount("/opt/media/USBDriveA1"), "/opt/media/USBDriveA1");
+        assert_eq!(unescape_mount(r"/opt/my\040drive"), "/opt/my drive");
+        assert_eq!(unescape_mount(r"/opt/back\134slash"), r"/opt/back\slash");
+    }
+
+    #[test]
+    fn usb_discovery_uses_rw_mounts_under_media_in_name_order() {
+        let folder = Folder::new("discover");
+        let media = folder.0.join("media");
+        let mounts = folder.0.join("mounts");
+        for name in ["USBDriveB1", "USBDriveA1", "USBDriveC1", "USBDriveD1", "Other"] {
+            fs::create_dir_all(media.join(name)).unwrap();
+        }
+        let mounts_path = |path: &Path| path.to_str().unwrap().to_owned();
+        fs::write(
+            &mounts,
+            format!(
+                "tmpfs {} tmpfs rw 0 0\n\
+                 /dev/sdb1 {} exfat rw,nosuid,noexec 0 0\n\
+                 /dev/sda1 {} exfat ro,nosuid 0 0\n\
+                 /dev/sdc1 {} vfat rw 0 0\n\
+                 /dev/sde1 {} exfat rw 0 0\n\
+                 /dev/sdf1 {} exfat rw 0 0\n",
+                mounts_path(&media),
+                mounts_path(&media.join("USBDriveB1")),
+                mounts_path(&media.join("USBDriveA1")),
+                mounts_path(&media.join("USBDriveC1")),
+                mounts_path(&media.join("USBDriveD1")),
+                mounts_path(&media.join("Other")),
+            ),
+        )
+        .unwrap();
+        let roots = mounted_writable_roots(&media, &mounts);
+        let expected: Vec<PathBuf> = ["USBDriveB1", "USBDriveC1", "USBDriveD1"].map(|name| media.join(name)).to_vec();
+        assert_eq!(roots, expected);
+    }
+
+    #[test]
+    fn publish_folder_skips_unwritable_roots_and_falls_back_to_internal() {
+        let folder = Folder::new("publish-choice");
+        let media = folder.0.join("media");
+        let mounts = folder.0.join("mounts");
+        let app_data = "/opt/usr/home/owner/apps_rw/org.example/data/app-data";
+        let state = folder.0.join("state");
+        let write_mounts = |lines: &str| {
+            fs::write(&mounts, lines).unwrap();
+            fs::create_dir_all(&media).unwrap();
+        };
+        fs::write(&mounts, "").unwrap();
+        assert_eq!(publish_folder(&state, &OdexRoot::Usb, app_data, &media, &mounts), state);
+
+        let media_path = |name: &str| media.join(name).to_str().unwrap().to_owned();
+        for name in ["USBDriveA1", "USBDriveB1"] {
+            fs::create_dir_all(media.join(name)).unwrap();
+        }
+        write_mounts(&format!(
+            "/dev/sda1 {} exfat rw 0 0\n/dev/sdb1 {} exfat rw 0 0\n",
+            media_path("USBDriveA1"),
+            media_path("USBDriveB1"),
+        ));
+        // A file blocks the app folder on the first drive, so the second drive wins.
+        fs::create_dir_all(media.join("USBDriveA1/tizenforge-odex")).unwrap();
+        fs::write(media.join("USBDriveA1/tizenforge-odex/org.example"), "file").unwrap();
+        let expected = media.join("USBDriveB1/tizenforge-odex/org.example");
+        assert_eq!(publish_folder(&state, &OdexRoot::Usb, app_data, &media, &mounts), expected);
+        assert!(expected.is_dir());
+
+        // A file blocks both drives, so the internal folder wins.
+        let blocked = folder.0.join("blocked");
+        fs::write(&blocked, "file").unwrap();
+        fs::remove_dir(media.join("USBDriveB1/tizenforge-odex/org.example")).unwrap();
+        fs::write(media.join("USBDriveB1/tizenforge-odex/org.example"), "file").unwrap();
+        assert_eq!(publish_folder(&state, &OdexRoot::Usb, app_data, &media, &mounts), state);
+        assert_eq!(publish_folder(&state, &OdexRoot::Path(blocked.join("odex")), app_data, &media, &mounts), state);
+
+        let explicit = folder.0.join("explicit");
+        assert_eq!(publish_folder(&state, &OdexRoot::Path(explicit.clone()), app_data, &media, &mounts), explicit);
+        assert_eq!(publish_folder(&state, &OdexRoot::Internal, app_data, &media, &mounts), state);
+    }
+
+    #[test]
+    fn published_folders_go_to_the_usb_folder() {
+        let folder = Folder::new("external");
+        let publish = folder.0.join("usb/odex");
+        fs::create_dir_all(&publish).unwrap();
+        folder.run_with("a", 4000, DEX2OAT_OK, &publish);
+        // The internal state folder has no published directory, only its files.
+        let state = folder.0.join("odex");
+        assert!(fs::read_dir(&state).unwrap().all(|entry| entry.unwrap().path().is_file()));
+        let odex = folder.open_with("a", &publish);
+        let apk = odex.apk.unwrap();
+        assert!(apk.starts_with(&publish));
+        assert_eq!(fs::read_link(&apk).unwrap(), folder.0.join("app.apk"));
+        assert_eq!(fs::read_to_string(apk.with_file_name("oat/arm/app.odex")).unwrap(), "code\n");
+        assert!(fs::read_to_string(state.join("log")).unwrap().contains("on external storage"));
+    }
+
+    #[test]
+    fn external_publish_stores_the_usb_class_path() {
+        let folder = Folder::new("external-split");
+        let publish = folder.0.join("usb/odex");
+        fs::create_dir_all(&publish).unwrap();
+        folder.write_split("split_a.apk", "classes.dex", 1);
+        folder.write_split("split_b.apk", "resources.arsc", 1);
+        folder.write_split("split_c.apk", "classes.dex", 1);
+        let contexts = r#"for arg; do case $arg in --oat-file=*) out=${arg#*=};; *class-loader-context=*) all="$all$arg
+";; esac; done; printf %s "$all" > "$out""#;
+        folder.run_with("a", 4000, contexts, &publish);
+        let odex = folder.open_with("a", &publish);
+        let apk = odex.apk.clone().unwrap();
+        let split_of = |name: &str| odex.split(folder.0.join(name).to_str().unwrap().to_owned());
+        let package = folder.0.to_str().unwrap();
+        let published = apk.parent().unwrap().to_str().unwrap();
+        assert!(apk.starts_with(&publish));
+        assert_eq!(split_of("split_a.apk"), format!("{published}/split_a.apk"));
+        assert_eq!(split_of("split_b.apk"), format!("{package}/split_b.apk"));
+        let context = fs::read_to_string(apk.with_file_name("oat/arm/split_c.odex")).unwrap();
+        let parent = "PCL[framework.jar]";
+        let files = format!("PCL[{package}/app.apk:{package}/split_a.apk];{parent}");
+        let links = format!("PCL[{published}/app.apk:{published}/split_a.apk];{parent}");
+        assert_eq!(context, format!("--class-loader-context={files}\n--stored-class-loader-context={links}\n"));
+    }
+
+    #[test]
+    fn a_failed_external_publish_keeps_the_internal_folder() {
+        let folder = Folder::new("publish-fails");
+        let publish = folder.0.join("usb/odex");
+        fs::create_dir_all(&publish).unwrap();
+        let odex = folder.open_with("a", &publish);
+        odex.clean().unwrap();
+        fs::write(&odex.profile, vec![0; 4000]).unwrap();
+        fs::remove_dir_all(&publish).unwrap();
+        let command = ["sh", "-c", DEX2OAT_OK, "dex2oat", "--class-loader-context=PCL[];PCL[framework.jar]"].map(String::from);
+        drop(odex.spawn(&command, "0").unwrap());
+        folder.wait();
+        assert!(fs::read_to_string(folder.0.join("odex/log")).unwrap().contains("using internal storage"));
+        let next = folder.open("a");
+        let apk = next.apk.unwrap();
+        assert!(apk.starts_with(folder.0.join("odex")));
+        assert_eq!(fs::read_link(&apk).unwrap(), folder.0.join("app.apk"));
+    }
+
+    #[test]
+    fn stale_usb_folders_are_removed_but_the_current_folder_stays() {
+        let folder = Folder::new("usb-clean");
+        let publish = folder.0.join("usb/odex");
+        fs::create_dir_all(&publish).unwrap();
+        folder.run_with("a", 4000, DEX2OAT_OK, &publish);
+        let odex = folder.open_with("a", &publish);
+        let apk = odex.apk.clone().unwrap();
+        fs::create_dir_all(publish.join("old-folder")).unwrap();
+        fs::write(publish.join("old-file"), "old").unwrap();
+        odex.clean().unwrap();
+        assert!(!publish.join("old-folder").exists());
+        assert!(!publish.join("old-file").exists());
+        assert!(apk.exists());
+        assert!(apk.with_file_name("oat/arm/app.odex").exists());
+    }
+
+    #[test]
+    fn a_missing_usb_stick_compiles_in_internal_storage_again() {
+        let folder = Folder::new("usb-missing");
+        let publish = folder.0.join("usb/odex");
+        fs::create_dir_all(&publish).unwrap();
+        folder.run_with("a", 4000, DEX2OAT_OK, &publish);
+        assert!(folder.open_with("a", &publish).apk.is_some());
+        // The next start does not find the USB folder and selects the internal state folder.
+        let media = folder.0.join("empty-media");
+        fs::create_dir_all(&media).unwrap();
+        let mounts = folder.0.join("empty-mounts");
+        fs::write(&mounts, "").unwrap();
+        let state = folder.0.join("odex");
+        let selected = publish_folder(&state, &OdexRoot::Usb, "/opt/usr/apps/app/data/app-data", &media, &mounts);
+        assert_eq!(selected, state);
+        assert!(folder.open_with("a", &selected).apk.is_none());
+        folder.run_with("a", 4000, DEX2OAT_OK, &selected);
+        let apk = folder.open_with("a", &selected).apk.unwrap();
+        assert!(apk.starts_with(&state));
+        assert_eq!(fs::read_link(&apk).unwrap(), folder.0.join("app.apk"));
     }
 }

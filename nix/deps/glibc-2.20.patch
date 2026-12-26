@@ -1,0 +1,20 @@
+The version checks of 2014 do not know gcc 16 or makeinfo 7. Accept the versions of the build machine.
+
+--- a/configure
++++ b/configure
+@@ -4662,6 +4662,6 @@
+   case $ac_prog_version in
+     '') ac_prog_version="v. ?.??, bad"; ac_verc_fail=yes;;
+-    4.[4-9].* | 4.[1-9][0-9].* | [5-9].* )
++    4.[4-9].* | 4.[1-9][0-9].* | [1-9][0-9].* | [5-9].* )
+        ac_prog_version="$ac_prog_version, ok"; ac_verc_fail=no;;
+     *) ac_prog_version="$ac_prog_version, bad"; ac_verc_fail=yes;;
+
+@@ -4852,6 +4852,6 @@
+   case $ac_prog_version in
+     '') ac_prog_version="v. ?.??, bad"; ac_verc_fail=yes;;
+-    4.[5-9]*|4.[1-9][0-9]*|[5-9].*)
++    4.[5-9]*|4.[1-9][0-9]*|[1-9]*)
+        ac_prog_version="$ac_prog_version, ok"; ac_verc_fail=no;;
+     *) ac_prog_version="$ac_prog_version, bad"; ac_verc_fail=yes;;
+

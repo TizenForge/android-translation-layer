@@ -1,17 +1,29 @@
-# glibc 2.24 for the cross build: its own headers and the link stubs of zig, so each library needs only functions of
-# that version. The TV gives the libraries of glibc at run time, so this package has no code.
+# glibc headers and link stubs for the cross build, so each library needs only functions of that version.
+# The TV gives the libraries of glibc at run time, so this package has no code.
 {
   lib,
   runCommand,
   buildPackages,
   fetchurl,
   linuxHeaders,
+  glibcVersion ? "2.24",
   # nixpkgs for the same platform outside this overlay: its compiler configures the headers.
   plain,
   ...
 }:
 let
-  version = "2.24";
+  version = glibcVersion;
+  sources = {
+    "2.20" = {
+      hash = "sha256-+EttQq7MKI1ZPDl7Cj0CJgoz7mhrzgxjTrmzJ5jza6U=";
+      patch = ./glibc-2.20.patch;
+    };
+    "2.24" = {
+      hash = "sha256-mdSj6O/RRNcUiOR49iWHV4wPTh+gtO7UfuPUl16+tdM=";
+      patch = ./glibc-2.24.patch;
+    };
+  };
+  source = sources.${version} or (throw "glibc.nix: unknown glibc version ${version}");
   zig = buildPackages.zig;
   stubs = runCommand "glibc-${version}-stubs" { nativeBuildInputs = [ zig ]; } ''
     export ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig
@@ -37,7 +49,7 @@ let
     inherit version;
     src = fetchurl {
       url = "mirror://gnu/glibc/glibc-${version}.tar.xz";
-      hash = "sha256-mdSj6O/RRNcUiOR49iWHV4wPTh+gtO7UfuPUl16+tdM=";
+      hash = source.hash;
     };
     depsBuildBuild = [ buildPackages.stdenv.cc ];
     nativeBuildInputs = with buildPackages; [
@@ -45,7 +57,7 @@ let
       perl
       python3
     ];
-    patches = [ ./glibc-2.24.patch ];
+    patches = [ source.patch ];
     dontConfigure = true;
     buildPhase = ''
       mkdir build && cd build
@@ -85,7 +97,7 @@ runCommand "glibc-${version}"
       [ -e $dev/include/$(basename $dir) ] || ln -s $dir $dev/include/
     done
 
-    # Programs link against the 2.24 stubs, but the build runs some of them through qemu, so they load a real glibc.
+    # Programs link against the ${version} stubs, but the build runs some of them through qemu, so they load a real glibc.
     cp -P ${plain.glibc.out}/lib/*.so.* $out/lib/
     chmod u+w $out/lib/*
     # crti.o and crtn.o do not depend on the glibc version. The Scrt1.o of glibc 2.34 and later gives __libc_start_main

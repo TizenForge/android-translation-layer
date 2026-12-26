@@ -3,7 +3,7 @@
 // the remote keys as Android key events.
 use super::devices::{Device, Devices, Sink};
 use super::{Ptr, art, cstring, frames, items, join, loader};
-use crate::odex::Odex;
+use crate::odex::{ODEX_ROOT_ENV, Odex, root_setting, select_publish_folder};
 use serde_json::Value;
 use std::ffi::{c_char, c_int};
 use std::os::fd::AsRawFd;
@@ -162,7 +162,11 @@ fn without_stale_odex(
     if test || session["compile"].as_bool() == Some(false) {
         return (without_odex(apk, app_data), None);
     }
-    let odex = match Odex::open(Path::new(&join(app_data, "odex")), Path::new(&apk), splits, found, Path::new(resource_profile)) {
+    let state = join(app_data, "odex");
+    let env = std::env::var(ODEX_ROOT_ENV).ok();
+    let root = root_setting(session["odex_root"].as_str(), env.as_deref());
+    let publish = select_publish_folder(Path::new(&state), &root, &app_data);
+    let odex = match Odex::open_with_publish(Path::new(&state), &publish, Path::new(&apk), splits, found, Path::new(resource_profile)) {
         Ok(odex) => odex,
         Err(e) => {
             log!("atl: no compile of {apk}: {e}");
@@ -272,7 +276,10 @@ pub fn run(app: &Application, data_dir: &str, resource_dir: &str, session: &Valu
         options.push(cstring("-Datltv.mute=true"));
     }
     loader::add_search_dir(&lib_dir);
-    AudioDecoder::set_app_library("libatl_ffmpeg.so");
+    // The native host of Tizen 3 has no dlopen shim, so the host library opens the FFmpeg by its absolute path.
+    let app_library: &'static str =
+        if loader::native_host() { Box::leak(join(&lib_dir, "libatl_ffmpeg.so").into_boxed_str()) } else { "libatl_ffmpeg.so" };
+    AudioDecoder::set_app_library(app_library);
     frames::configure(data_dir, &items(&session["dump"]).iter().filter_map(Value::as_f64).map(|n| n as u32).collect::<Vec<_>>());
 
     let replay = replay_list(session);

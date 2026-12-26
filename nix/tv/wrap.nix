@@ -15,6 +15,7 @@
   atlRoot,
   hostLibrary,
   app,
+  tizen3 ? false,
   ...
 }:
 let
@@ -25,7 +26,7 @@ let
   packageId = id;
   # Other apps can read this folder, as Android lets them read the APK of each app.
   sharedFolder = "shared/res/app";
-  appDir = "/opt/usr/apps/${packageId}/${sharedFolder}";
+  appDir = if tizen3 then "/opt/usr/home/owner/apps_rw/${packageId}/${sharedFolder}" else "/opt/usr/apps/${packageId}/${sharedFolder}";
   apkName = "${id}.apk";
   icon = app.icon or null;
   # With app.iconFromApk and without app.icon, the wrapper has the icon that the System service takes from the APK.
@@ -108,7 +109,7 @@ let
           '';
     in
     nativeApp {
-      inherit id name packageId;
+      inherit id name packageId tizen3;
       version = app.version or "1.0.0";
       sharedLibrary = "${atlRoot}/${hostLibrary}";
       # The links that apps open, the USB drives of StorageManager, the network and its proxy, the popups of NotificationManager,

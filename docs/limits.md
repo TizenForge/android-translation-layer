@@ -142,6 +142,14 @@ YouTube Music reads the Google accounts through Google Play services. Without th
 
 Tizen mounts a USB drive at `/opt/media/USBDrive*`. `StorageManager.getStorageVolumes` gives the drive as a removable volume with the label "USB drive". `/proc/mounts` of an app has an extra FUSE line for each drive, as Android shows it, because VLC finds drives only through such a line. `getExternalFilesDirs` gives the folder of the app on the drive, and apps write to it. The file picker shows the drive through `AtlExternalStorageProvider`, and `DocumentPickerTest` checks it. VLC and Kodi list the files of the drive and play a H.264 video from it with the hardware decoder. When a drive is mounted or removed while an app runs, the app gets `ACTION_MEDIA_MOUNTED`, or `ACTION_MEDIA_EJECT`, `ACTION_MEDIA_UNMOUNTED` and `ACTION_MEDIA_BAD_REMOVAL`. The test used the `Unmount` and `Mount` methods of the storage service of Tizen, which the TV also uses to remove a drive safely. VLC then updated its media library and did not crash. No test pulled a drive out by hand.
 
+The compiled odex folder can go to a USB drive with the session field `odex_root` or the environment variable `ATL_ODEX_ROOT`, see [Odex files and the compile on the TV](architecture.md#odex-files-and-the-compile-on-the-tv). These limits apply:
+
+- dex2oat fails on exfat at `fchmod(0644)`. The host compiles in internal app data and copies the finished folder to the drive.
+- A drive without symlinks cannot hold the APK links. The copy then fails, and the host falls back to internal storage.
+- The USB mount has `noexec`. The loader copies the code segment of each odex file into anonymous memory, so each app loses the shared code pages. The tested Jellyfin code segment was about 6.65 MiB.
+- The host checks the drive at each start. A missing, read-only or full drive, or one with less than 32 MB free, falls back to internal storage.
+- Tizen 3 UEP rejects unsigned code on exfat. Only the odex folder can move there. The ATL runtime stays internal on a read-only `vdfs` mount, and the copy path on Tizen 3 was not tested.
+
 ## Parts that ATL leaves out
 
 ATL leaves out the parts below, because no known app needs them.

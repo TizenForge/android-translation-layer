@@ -12,8 +12,7 @@ import re
 import subprocess
 import tarfile
 
-DATA = "/home/owner/apps_rw"
-APPS = "/opt/usr/apps"
+APP_ROOTS = ("/opt/usr/apps", "/opt/usr/home/owner/apps_rw")
 TIME = re.compile(r"^\s*(\d+\.\d+) (.*)")
 FAULT = re.compile(
     r"Fatal signal|FATAL EXCEPTION|Abort message|SIGSEGV|SIGABRT|SIGBUS|JNI DETECTED ERROR|uncaught exception|"
@@ -29,17 +28,35 @@ EVENT = re.compile(
 
 def pull(out):
     name = "/tmp/atl-logs.tar"
-    # A wrapper has its APK as shared/res/app/<package ID>.apk.
-    ids = f'ids=$(for d in {APPS}/*; do p=${{d##*/}}; [ -f "$d/shared/res/app/$p.apk" ] && echo "$p"; done)'
-    find = f"for p in $ids; do find {DATA}/$p/data -name '*.log*' -size +0; done"
+    paths = "/tmp/atl-logs.paths"
+    ids = "/tmp/atl-logs.ids"
     # Tizen writes its crash reports to one of these folders.
     crash = "find /opt/usr/share/crash /opt/share/crash -type f -size -4096 2>/dev/null"
-    script = f'{ids}; ({find}; [ -n "$ids" ] && {crash} | grep -F "$ids") > {name}.list; tar cf {name} -T {name}.list 2>/dev/null; ls -l {name}'
+    # A wrapper has its APK as shared/res/app/<package ID>.apk. Tizen 4 and newer install packages under
+    # /opt/usr/apps with the data under /home/owner/apps_rw; Tizen 3 keeps both under apps_rw.
+    script = f'''
+: > {paths}
+: > {ids}
+for root in {' '.join(APP_ROOTS)}; do
+  [ -d "$root" ] || continue
+  for d in "$root"/*; do
+    p=${{d##*/}}
+    [ -f "$d/shared/res/app/$p.apk" ] || continue
+    grep -qxF "$p" {ids} && continue
+    echo "$p" >> {ids}
+    if [ "$root" = /opt/usr/home/owner/apps_rw ]; then data="$d/data"; else data="/home/owner/apps_rw/$p/data"; fi
+    [ -d "$data" ] && find "$data" -name '*.log*' -size +0 >> {paths}
+  done
+done
+if [ -s {ids} ]; then {crash} | grep -F -f {ids} >> {paths}; fi
+tar cf {name} -T {paths} 2>/dev/null
+ls -l {name}
+'''
     try:
         subprocess.run(["tizenforge", "exec", script], check=True)
         subprocess.run(["tizenforge", "pull", name, str(out / "logs.tar")], check=True)
     finally:
-        subprocess.run(["tizenforge", "exec", f"rm -f {name} {name}.list"], check=False)
+        subprocess.run(["tizenforge", "exec", f"rm -f {name} {paths} {ids}"], check=False)
     with tarfile.open(out / "logs.tar") as tar:
         tar.extractall(out, filter="data")
 

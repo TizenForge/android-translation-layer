@@ -65,6 +65,16 @@ The runs of 2026-12-19 used an ATL package with another package ID and wrappers 
 - OpenCalculator, a small app without a build profile, did not reach the 2 KB profile in a first run of 6 s. The TV compiled it after a later use.
 - A compile did not slow a Home press. On 2026-12-20, from Jellyfin, Projectivy became visible 186 ms after its raise request during the SmartTube compile, and 215 ms after it without a compile, one press each. The JIT start of Jellyfin had its first app frame after 3.4 s during the compile and 2.9 s without it.
 
+### Odex on a USB drive
+
+On 2026-12-26 one test on the S90C (Tizen 7.0) moved the odex folder of Jellyfin 0.20.2 to a USB stick at `/opt/media/USBDriveA1` (exfat, mounted `rw,nosuid,noexec`). The ATL package stamp was `c307d1e08dcd8099`, and the wrapper had `odex_stamp: "none"`.
+
+- A direct compile to the stick failed after 12.5 ms with `Failed to make oat file world readable: ... Operation not permitted`. dex2oat calls `fchmod(oat_fd, 0644)`, and exfat rejects it. The host therefore compiles in internal storage and copies the finished folder to the stick.
+- The fresh internal folder held `org.jellyfin.androidtv.odex` of 9,572,876 bytes, `.vdex` of 40,538 bytes, the APK symlink and `sizes` = `33854 9572876`.
+- After the move and an app start, `host.log` showed `elf: org.jellyfin.androidtv.odex runs from a copy, mprotect of the file gave errno 13`, then `elf: 0x87bf8000-0x8852f000 org.jellyfin.androidtv.odex`, and the loader loaded it with 0 more libraries in 36 ms: map 0, relocate 36, init 0. The app was running.
+- `/proc/<pid>/maps` showed the data segments of the odex and vdex as file-backed `r--p` and `r--s` on the stick. The code segment was an anonymous `r-xp` copy of about 6.65 MiB (`87e6e000-88515000`). The TizenForge loader made the copy from `mprotect` EACCES. The ART `ElfFile::CopyCodeSegment` path handles the separate `mmap` EPERM case on the same TV.
+- Symlinks work on the tested exfat mount, and `cp -R -P` kept the APK link. Other sticks and Tizen 3 were not tested. The start time with the USB folder was not measured.
+
 ### Interruptions, updates and damaged files
 
 - After a SIGKILL of the app, the compile still publishes its files. After a SIGKILL of dex2oat or of all processes, it publishes no files. The next start uses the JIT, and the TV compiles again after it.

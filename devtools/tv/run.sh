@@ -102,7 +102,6 @@ run_apk() {
   field() { python3 -I "$tools/session.py" field "$@"; }
   apk_name=$(field "$session" apk app.apk)
   name=${apk_name%.apk}
-  atl_root=/opt/usr/apps/io.github.tizenforge.atl/shared/res
   export TMPDIR=${TMPDIR:-/var/tmp}
   mkdir -p "$out"
 
@@ -147,8 +146,6 @@ run_apk() {
   wrapper=$(cat "$cache/wrapper")
   # The package ID is the Android package name, see "Wrap an APK" in docs/architecture.md.
   package=$(basename "$(echo "$wrapper"/*.tpk)" .tpk)
-  data=/home/owner/apps_rw/$package/data
-  export ATLTV_data=$data ATLTV_app_dir=/opt/usr/apps/$package/res/app
 
   work=$(mktemp -d)
   cleanup() {
@@ -159,7 +156,6 @@ run_apk() {
   trap 'exit 1' INT TERM
   stage=$work/stage
   mkdir -p "$stage"
-  python3 -I "$tools/session.py" session "$session" "$stage/session.json" "$cache/site.json"
   [ ${#files[@]} = 0 ] || cp --no-preserve=mode "${files[@]}" "$stage/"
 
   # All builds come before the lock, so the lock covers only the work on the TV. The second pass finds the builds in the cache.
@@ -171,8 +167,15 @@ run_apk() {
   SECONDS=0
   tv() { timeout 120 "$tizenforge" exec "$1" | tr -d '\r'; }
   install_tpk() { timeout 900 "$tizenforge" install "$1" | tail -3; }
+  # Tizen 4 and newer install packages in /opt/usr/apps; Tizen 3 exposes them in /opt/usr/home/owner/apps_rw.
+  apps_root=$(tv "if [ -d /opt/usr/apps/io.github.tizenforge.atl ] || [ -d /opt/usr/apps/$package ]; then echo /opt/usr/apps; elif [ -d /opt/usr/home/owner/apps_rw ]; then echo /opt/usr/home/owner/apps_rw; elif [ -d /opt/usr/apps ]; then echo /opt/usr/apps; else echo /opt/usr/home/owner/apps_rw; fi")
+  if [ "$apps_root" = /opt/usr/home/owner/apps_rw ]; then data_root=$apps_root; else data_root=/home/owner/apps_rw; fi
+  atl_root=$apps_root/io.github.tizenforge.atl/shared/res
+  data=$data_root/$package/data
+  export ATLTV_data=$data ATLTV_app_dir=$apps_root/$package/res/app
+  python3 -I "$tools/session.py" session "$session" "$stage/session.json" "$cache/site.json"
   # AndroidRunner is an obsolete test host with a runtime of its own, so the run removes it.
-  tv "[ ! -d /opt/usr/apps/AndroidRunner ] || pkgcmd -u -t tpk -n AndroidRunner 2>&1 | tail -1"
+  tv "[ ! -d $apps_root/AndroidRunner ] || pkgcmd -u -t tpk -n AndroidRunner 2>&1 | tail -1"
   # The build-id comes from the package, so an install of the same build by another tool also counts.
   if [ "$(tv "cat $atl_root/build-id 2>/dev/null; true")" != "$(cat "$atl/unsigned/shared/res/build-id")" ]; then
     install_tpk "$atl/io.github.tizenforge.atl.tpk"

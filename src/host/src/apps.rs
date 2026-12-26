@@ -444,7 +444,7 @@ fn signer_of(folder: &std::path::Path) -> Option<String> {
 #[cfg(target_arch = "arm")]
 fn signer(id: &str) -> Option<String> {
     let package = package_of(id)?;
-    ["/opt/usr/apps", "/usr/apps"].iter().find_map(|root| signer_of(&std::path::Path::new(root).join(&package)))
+    crate::paths::package_roots(&package).iter().find_map(|root| signer_of(std::path::Path::new(root)))
 }
 
 #[cfg(not(target_arch = "arm"))]
@@ -504,7 +504,8 @@ fn firmware_label(id: &str) -> Option<&'static str> {
 /// The APK of a wrapper, which other apps can read. Empty for another package.
 #[cfg(target_arch = "arm")]
 fn shared_apk(package: &str) -> String {
-    let files = std::fs::read_dir(format!("/opt/usr/apps/{package}/shared/res/app")).into_iter().flatten().flatten();
+    let folder = crate::paths::shared_apk_folder(package).unwrap_or_else(|| format!("/opt/usr/apps/{package}/shared/res/app"));
+    let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
     // The split APKs of the app are beside the base APK, and they have no components.
     let apk = files.map(|file| file.path()).find(|path| {
         path.extension().is_some_and(|extension| extension == "apk")

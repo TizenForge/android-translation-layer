@@ -61,27 +61,31 @@
             );
         };
         tvHost = atl.native;
+        tvHost3 = atlTizen3.native;
       };
       atlRoot = "/opt/usr/apps/io.github.tizenforge.atl/shared/res";
+      # Tizen 3 installs user packages under apps_rw, so its runtime and odex files use that path.
+      atlRootTizen3 = "/opt/usr/home/owner/apps_rw/io.github.tizenforge.atl/shared/res";
       hostLibrary = "libatl_host.so";
       atlPackage =
-        { symbols }:
+        { symbols, tizen3 ? false }:
         let
           runtime = nix.runtime {
-            data = atlRoot;
-            inherit symbols;
+            data = if tizen3 then atlRootTizen3 else atlRoot;
+            inherit symbols tizen3;
           };
+          hostSource = if tizen3 then atlTizen3.native else atl.native;
           # run.sh compares it with the build-id on the TV and skips the install of the same build. The loader and platform
           # inputs make the .NET host and the package files, so a change of them also gives a new build-id.
           buildId = builtins.substring 0 16 (
             builtins.hashString "sha256" (
-              builtins.unsafeDiscardStringContext "${runtime}:${atl.native}:${loader}:${platform}"
+              builtins.unsafeDiscardStringContext "${runtime}:${hostSource}:${loader}:${platform}"
             )
           );
         in
         loader.lib.nativeApp {
           crate = ./src/host;
-          inherit platform;
+          inherit platform tizen3;
           id = "atl";
           name = "Android Translation Layer";
           packageId = "io.github.tizenforge.atl";
@@ -89,28 +93,36 @@
           license = ./LICENSE.txt;
           repository = "https://github.com/TizenForge/android-translation-layer";
           licenses.runtime = nix.licenses;
-          extraFiles = [
-            {
-              source = runtime;
-              target = "shared/res";
-            }
-            {
-              source = "${atl.native}/${hostLibrary}";
-              target = "shared/res/${hostLibrary}";
-            }
+          extraFiles =
+            [
+              {
+                source = runtime;
+                target = "shared/res";
+              }
+              {
+                source = "${hostSource}/${hostLibrary}";
+                target = "shared/res/${hostLibrary}";
+              }
+            ]
             # An app loads the host with the loader next to it, so the two always come from one build.
-            {
+            # Tizen 3 uses the native host and the TV glibc, so it has no libtfloader.so.
+            ++ pkgs.lib.optional (!tizen3) {
               source = "${loader.packages.${system}.loader}/libtfloader.so";
               target = "shared/res/libtfloader.so";
             }
-            {
-              source = pkgs.writeText "build-id" buildId;
-              target = "shared/res/build-id";
-            }
-          ];
+            ++ [
+              {
+                source = pkgs.writeText "build-id" buildId;
+                target = "shared/res/build-id";
+              }
+            ];
         }
         // { inherit buildId; };
       atl = atlPackage { symbols = false; };
+      atlTizen3 = atlPackage {
+        symbols = false;
+        tizen3 = true;
+      };
       ffmpegTests = import ./tests/ffmpeg.nix { inherit pkgs nix; };
       wrap =
         app:
@@ -118,6 +130,18 @@
           nix
           // {
             inherit app atlRoot hostLibrary;
+            inherit (loader.lib) nativeApp;
+          }
+        );
+      wrapTizen3 =
+        app:
+        import ./nix/tv/wrap.nix (
+          nix
+          // {
+            inherit app hostLibrary;
+            atlRoot = atlRootTizen3;
+            tizen3 = true;
+            aot = nix.aotTizen3;
             inherit (loader.lib) nativeApp;
           }
         );
@@ -129,16 +153,22 @@
     in
     {
       lib = {
-        inherit nix wrap;
+        inherit nix wrap wrapTizen3;
         wrapApk = import ./nix/tv/wrap-apk.nix {
           host = pkgs;
           inherit wrap;
+        };
+        wrapApkTizen3 = import ./nix/tv/wrap-apk.nix {
+          host = pkgs;
+          wrap = wrapTizen3;
         };
         fdroid = import ./nix/tv/fdroid.nix { inherit (pkgs) fetchurl; };
       };
       packages.${system} = {
         # The TPK is io.github.tizenforge.atl.tpk in the output, and buildId is the content of shared/res/build-id.
         default = atl;
+        # The runtime for Tizen 3: glibc 2.20, lazy binding, the native host and apps_rw paths.
+        atl-tizen3 = atlTizen3;
         # It has the symbols of the release at the same commit, because the strip does not move the code.
         inherit (atlPackage { symbols = true; }) debug;
         inherit (nix)
@@ -155,6 +185,7 @@
       checks.${system} =
         import ./tests { inherit pkgs nix; }
         // import ./tests/uep.nix { inherit pkgs nix; }
+        // import ./tests/tizen3.nix { inherit pkgs; }
         // { inherit (ffmpegTests) ffmpeg; }
         // import ./tests/wrapper.nix {
           inherit pkgs loader;

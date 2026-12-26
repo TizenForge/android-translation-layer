@@ -3,6 +3,7 @@
 {
   host,
   tv,
+  tizen3 ? false,
   ...
 }:
 let
@@ -103,7 +104,7 @@ tv.stdenv.mkDerivation {
   enableParallelBuilding = true;
   postBuild = ''
     names=$(sed '1,/global:/d;/local:/,$d' ${./ffmpeg.map} | tr -d '\n' | tr ';' ' ')
-    $CC -shared -o libatl_ffmpeg.so -Wl,-soname,libatl_ffmpeg.so -Wl,--version-script=${./ffmpeg.map} -Wl,-Bsymbolic -Wl,--gc-sections \
+    $CC -shared -o libatl_ffmpeg.so ${lib.optionalString tizen3 "-Wl,-z,lazy -Wl,-rpath,'$ORIGIN' "}-Wl,-soname,libatl_ffmpeg.so -Wl,--version-script=${./ffmpeg.map} -Wl,-Bsymbolic -Wl,--gc-sections \
       -Wl,--no-undefined $(printf ' -Wl,--require-defined=%s' $names) \
       libavformat/libavformat.a libavcodec/libavcodec.a libswresample/libswresample.a libavutil/libavutil.a -lm -lpthread
   '';
@@ -112,7 +113,7 @@ tv.stdenv.mkDerivation {
     install -Dm755 -t $out/lib libatl_ffmpeg.so
     runHook postInstall
   '';
-  postFixup = "${host.patchelf}/bin/patchelf --remove-rpath $out/lib/libatl_ffmpeg.so";
+  postFixup = lib.optionalString (!tizen3) "${host.patchelf}/bin/patchelf --remove-rpath $out/lib/libatl_ffmpeg.so";
   # The headers of the FFmpeg of Tizen 7 and of this library.
   passthru.headers = host.runCommand "tv-ffmpeg-headers" { } ''
     mkdir $out

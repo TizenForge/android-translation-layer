@@ -1,6 +1,7 @@
 {
   flake,
   cross ? true,
+  glibcVersion ? "2.24",
 }:
 import flake.inputs.nixpkgs (
   {
@@ -9,7 +10,7 @@ import flake.inputs.nixpkgs (
       allowUnfree = true;
       allowUnsupportedSystem = true;
     };
-    overlays = [ (import ./overlay.nix { inherit flake; }) ];
+    overlays = [ (import ./overlay.nix { inherit flake glibcVersion; }) ];
   }
   // (
     if !cross then

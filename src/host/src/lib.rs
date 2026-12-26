@@ -27,6 +27,8 @@ mod nsd;
 #[cfg(any(target_arch = "arm", test))]
 mod odex;
 mod pace;
+#[cfg(any(target_arch = "arm", test))]
+mod paths;
 mod player;
 mod power;
 mod restart;

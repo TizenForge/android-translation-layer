@@ -9,12 +9,19 @@ here=$PWD
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 TIZEN_VERSION=$(sed -E '1!d; s/.* ([0-9]+\.[0-9]+)\.[0-9]+ .*/\1/' "$root/etc/tizen-release")
+# Tizen 3 uses the native host tfhost of the package, which loads the app library with the TV glibc. An older Tizen 3
+# package uses libtfloader.so, whose BIND_NOW flag the glibc 2.20 linker cannot load, so the script copies it without it.
+native_host=
 loader=$package/unsigned/bin/libtfloader.so
 if [ "$TIZEN_VERSION" = 3.0 ]; then
-  python3 -I tests/firmware/lazy.py "$loader" "$work/libtfloader.so"
-  loader=$work/libtfloader.so
+  if [ -x "$package/unsigned/bin/tfhost" ]; then
+    native_host=$package/unsigned/bin/tfhost
+  else
+    python3 -I tests/firmware/lazy.py "$loader" "$work/libtfloader.so"
+    loader=$work/libtfloader.so
+  fi
 fi
-export here package loader work TIZEN_VERSION
+export here package loader native_host work TIZEN_VERSION
 cd ../platform
 python3 -I tests/firmware/prefix.py "$root" "$work/tv"
 nix develop -c sh -eu -c '
@@ -22,8 +29,13 @@ nix develop -c sh -eu -c '
   qemu=${CARGO_TARGET_ARMV5TE_UNKNOWN_LINUX_GNUEABI_RUNNER%% *}
   mkdir -p "$work/root/res/app" "$work/data"
   $cc -O1 -shared -fPIC -fvisibility=hidden -I"$here/../art-standalone/libnativehelper/include/nativehelper" "$here/tests/firmware/start.c" -o "$work/root/res/app/libstart.so" -Wl,-z,lazy -Wl,--allow-shlib-undefined
-  $cc -O1 -DSTART=1 "$here/../loader/crates/tizenforge-loader/tests/host.c" -o "$work/host" -rdynamic -ldl -Wl,-z,lazy
-  # The loader takes its functions from the process, which has these libraries on the TV because of .NET.
-  ANDROID_DATA=$work/data ATL_ROOT=$package/unsigned/shared/res timeout 280 python3 -I "$here/tests/firmware/kernel.py" $qemu -E LD_PRELOAD=libgcc_s.so.1:libpthread.so.0:librt.so.1:libm.so.6 -L "$work/tv" "$work/host" \
-    "$loader" "$work/root" "$work/data" libstart.so || { cat "$work/data/host.log"; exit 1; }
+  if [ -n "$native_host" ]; then
+    ANDROID_DATA=$work/data ATL_ROOT=$package/unsigned/shared/res timeout 280 python3 -I "$here/tests/firmware/kernel.py" $qemu -E LD_PRELOAD=libgcc_s.so.1:libpthread.so.0:librt.so.1:libm.so.6 -L "$work/tv" "$native_host" \
+      --library libstart.so --base-dir "$work/root" --data-dir "$work/data" || { cat "$work/data/host.log"; exit 1; }
+  else
+    $cc -O1 -DSTART=1 "$here/../loader/crates/tizenforge-loader/tests/host.c" -o "$work/host" -rdynamic -ldl -Wl,-z,lazy
+    # The loader takes its functions from the process, which has these libraries on the TV because of .NET.
+    ANDROID_DATA=$work/data ATL_ROOT=$package/unsigned/shared/res timeout 280 python3 -I "$here/tests/firmware/kernel.py" $qemu -E LD_PRELOAD=libgcc_s.so.1:libpthread.so.0:librt.so.1:libm.so.6 -L "$work/tv" "$work/host" \
+      "$loader" "$work/root" "$work/data" libstart.so || { cat "$work/data/host.log"; exit 1; }
+  fi
 '

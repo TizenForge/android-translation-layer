@@ -1,6 +1,8 @@
-{ flake }:
+{ flake, glibcVersion ? "2.24" }:
 final: prev:
 let
+  inherit (final) lib;
+  tizen3 = glibcVersion == "2.20";
   # glibc 2.24 has no 64-bit time_t.
   disableYear2038 =
     package:
@@ -12,9 +14,18 @@ let
       package;
 in
 {
+  # glibc 2.20 crashes when BIND_NOW binds a library whose relocation tables are not adjacent, so the Tizen 3 profile
+  # builds every library for lazy binding.
+  stdenv =
+    if prev.stdenv.hostPlatform.isAarch32 && tizen3 then
+      prev.withDefaultHardeningFlags (builtins.filter (flag: flag != "bindnow") prev.stdenv.cc.defaultHardeningFlags) prev.stdenv
+    else
+      prev.stdenv;
+
   glibc =
     if final.stdenv.hostPlatform.isAarch32 then
       final.callPackage ./glibc.nix {
+        inherit glibcVersion;
         plain = import flake.inputs.nixpkgs {
           localSystem = final.stdenv.buildPlatform;
           crossSystem = final.stdenv.hostPlatform;
@@ -86,7 +97,8 @@ in
     env =
       (old.env or { })
       // final.lib.optionalAttrs final.stdenv.hostPlatform.isAarch32 {
-        NIX_LDFLAGS = toString (old.env.NIX_LDFLAGS or "") + " -ldl -lpthread -lrt";
+        NIX_LDFLAGS =
+          toString (old.env.NIX_LDFLAGS or "") + " -ldl -lpthread -lrt" + final.lib.optionalString tizen3 " -Wl,-z,lazy";
         # The TV runs dex2oat, so it needs the start code of glibc 2.24. The compiler wrapper puts the folder of glibc
         # before NIX_CFLAGS_COMPILE.
         NIX_CFLAGS_COMPILE_BEFORE = "-B${final.glibc.start}";

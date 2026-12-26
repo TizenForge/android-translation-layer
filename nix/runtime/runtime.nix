@@ -14,9 +14,11 @@
   symbols,
   flake,
   aosp,
+  tizen3 ? false,
   ...
 }:
 let
+  inherit (host) lib;
   art = tv.art-standalone;
   atl = "${framework}/lib/java/dex/android_translation_layer";
   fonts = tvFonts;
@@ -88,6 +90,7 @@ host.runCommand "android-runtime"
     nativeBuildInputs = [
       host.python3
       host.patchelf
+      host.binutils
     ];
   }
   ''
@@ -129,6 +132,23 @@ host.runCommand "android-runtime"
   cp ${deviceOptions} $out/art/dex2oat-options
   # libopenjdk links libcrypto but uses none of its symbols. TLS goes through libjavacrypto of Conscrypt.
   patchelf --remove-needed libcrypto.so.3 $out/art/lib/java/dex/art/natives/libopenjdk.so
+  ${lib.optionalString tizen3 ''
+    # The TV glibc loads these libraries directly, so each one finds its dependencies next to itself and across the
+    # runtime folders with relative search paths. The build disables BIND_NOW for glibc 2.20.
+    set_rpath() {
+      local dir=$1 rpath=$2 file
+      for file in "$dir"/*; do
+        [ -f "$file" ] && [ ! -L "$file" ] || continue
+        [ "$(od -An -tx1 -j0 -N4 "$file" | tr -d ' \n')" = 7f454c46 ] || continue
+        patchelf --set-rpath "$rpath" "$file"
+      done
+    }
+    set_rpath $out_atl/lib '$ORIGIN:$ORIGIN/../../art/lib/art:$ORIGIN/../../art/lib/java/dex/art/natives:$ORIGIN/../../art/lib:$ORIGIN/../..'
+    set_rpath $out/art/lib '$ORIGIN:$ORIGIN/art:$ORIGIN/java/dex/art/natives:$ORIGIN/../../atl/lib:$ORIGIN/../..'
+    set_rpath $out/art/lib/art '$ORIGIN:$ORIGIN/..:$ORIGIN/../java/dex/art/natives:$ORIGIN/../../../atl/lib:$ORIGIN/../../..'
+    set_rpath $out/art/lib/java/dex/art/natives '$ORIGIN:$ORIGIN/../../../..:$ORIGIN/../../../../art:$ORIGIN/../../../../../../atl/lib:$ORIGIN/../../../../../..'
+    set_rpath $out/art/bin '$ORIGIN/../lib/art:$ORIGIN/../lib/java/dex/art/natives:$ORIGIN/../lib:$ORIGIN/../../atl/lib:$ORIGIN/..'
+  ''}
   for dir in $(cat ${closure}/store-paths); do
     if [ -d $dir/share/bionic_translation ]; then
       mkdir -p $out_atl/share/bionic_translation
@@ -137,6 +157,9 @@ host.runCommand "android-runtime"
   done
   ${host.lib.optionalString (!symbols) ''
     find $out -type f \( -name "*.so" -o -name "*.so.*" -o -name dex2oat \) -exec ${host.llvm}/bin/llvm-strip --strip-unneeded {} +
+  ''}
+  ${lib.optionalString tizen3 ''
+    python3 -I ${./check-tizen3-elf.py} ${host.binutils}/bin/readelf $out
   ''}
   ${flake.inputs.loader.lib.glibcCheck}/bin/tv-glibc-check ${tv.glibc.version} $out
 ''
