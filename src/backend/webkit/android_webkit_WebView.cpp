@@ -105,13 +105,13 @@ void on_view(void *java, std::function<void(JNIEnv *, jobject)> task)
 	});
 }
 
+// An exception stays pending, because it leaves the main loop after the task.
 void call_void(JNIEnv *env, jobject view, const char *name, const char *signature, ...)
 {
 	va_list args;
 	va_start(args, signature);
 	env->CallVoidMethodV(view, env->GetMethodID(env->GetObjectClass(view), name, signature), args);
 	va_end(args);
-	check_uncaught(env, (std::string("WebView.") + name).c_str());
 }
 
 std::vector<std::string> strings_of(JNIEnv *env, jobjectArray array)

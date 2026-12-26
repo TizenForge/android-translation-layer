@@ -54,8 +54,15 @@ void run_tasks(JNIEnv *env)
 		std::lock_guard lock(backend.tasks_lock);
 		tasks.swap(backend.tasks);
 	}
-	for (auto &task : tasks)
-		task(env);
+	for (auto task = tasks.begin(); task != tasks.end(); ++task) {
+		(*task)(env);
+		// The exception leaves the main loop, and the other tasks run when the app loops again.
+		if (env->ExceptionCheck()) {
+			std::lock_guard lock(backend.tasks_lock);
+			backend.tasks.insert(backend.tasks.begin(), std::make_move_iterator(task + 1), std::make_move_iterator(tasks.end()));
+			return;
+		}
+	}
 }
 
 void drain(int fd)
@@ -215,6 +222,8 @@ void run_host(JNIEnv *env, Looper *looper, int timeout_ms)
 		return;
 	run_tasks(env);
 	park_if_exiting();
+	if (env->ExceptionCheck())
+		return;
 	if (RenderThread::hasInstance())
 		RenderThread::getInstance().queue().process();
 	surface::vsync_dispatch(env);
