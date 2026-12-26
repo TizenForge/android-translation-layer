@@ -105,6 +105,8 @@ public class TouchDispatchTest extends InputTestCase {
 	public void testGestureStaysInItsWindow() throws Throwable {
 		TouchView panel = addPanel(LayoutParams.FLAG_NOT_TOUCH_MODAL);
 		pointer(MotionEvent.ACTION_DOWN, 350, 420);
+		// Android predicts a position from two samples that are at most 20 ms apart.
+		SystemClock.sleep(30);
 		pointer(MotionEvent.ACTION_MOVE, 100, 120);
 		pointer(MotionEvent.ACTION_UP, 100, 120);
 		assertEquals("DOWN@50,20;MOVE@-200,-280;UP@-200,-280;", panel.events.toString());

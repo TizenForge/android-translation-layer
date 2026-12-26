@@ -295,6 +295,9 @@ Do only the rows of the area that changed.
 | `media` | `testVideoDecodersHaveNoPerformancePoints` | The hardware decoder reports its performance points. The software decoder of the emulator has none. |
 | `media` | `testAudioFileHasNoVideoValues`, `testResourceAndProviderSources` | The metadata extractor of Tizen gives 1000 ms. Android adds the 23 ms of the AAC encoder delay. |
 | `media` | `testOptionSelectsTheFrame` | The metadata extractor of Tizen gives the sync frame before the time, not the closest one. |
+| `media` | `testVideoDecodersHaveSizeAndRateLimits` | The TV decodes HEVC with 3840x2160 at 120 fps. |
+| `media` | `testVideoDecoderStopsWhenTheAppHoldsTheOutputs` | An output of the TV player holds no picture. The bytes in the player set the limit, and the clip is too small for it. |
+| `codec` | `CodecListTest#testATvWithoutACodecKeepsTheOthers` | Only the desktop build can simulate a missing decoder. |
 | `os` | does not run | The test app has a native library for x86 only. |
 
 ### Probe of the player
@@ -326,6 +329,9 @@ On 2026-12-25 the S90C (Tizen 7.0) ran the probe and these apps with the GStream
 | Jellyfin | 0.20.2 | H.264, AAC | a start in the middle, a pause and three seeks of 0.12 to 0.7 s work |
 | NewPipe | 0.29.3 | H.264 1280x720 at 60 fps, AAC | a pause and three seeks work, 95 s without a stop |
 | Kodi | 21.3 | H.264 1920x1080, AAC, a local file | two seeks work. An HLS stream plays with a pause and three seeks |
+| Just Player | 0.217 | H.264 1920x1080 at 60 fps, AAC | plays without a dropped frame |
+| Xtra | 2.61.1 | H.264 at 60 fps, a live Twitch stream | plays without a dropped frame |
+| mpv | 2026-09-17 | H.264 1920x1080 at 30 fps | plays through OpenGL with the software decoder of the app |
 
 SmartTube also went to Home for 20 s in a pause. The player closed in 97 ms, and after the return it continued 0.6 s behind the position of the pause.
 

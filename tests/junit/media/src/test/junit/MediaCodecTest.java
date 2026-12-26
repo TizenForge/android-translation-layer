@@ -202,7 +202,7 @@ public class MediaCodecTest extends AndroidTestCase {
 	}
 
 	private MediaFormat clip(List<byte[]> frames) throws Exception {
-		MediaFormat format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 64, 64);
+		MediaFormat format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 320, 240);
 		for (byte[] unit : units(MediaFiles.asset(getContext(), "clip.h264"))) {
 			int type = unit[4] & 31;
 			if (type == 7 && !format.containsKey("csd-0"))
