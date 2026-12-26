@@ -130,7 +130,7 @@ On 2026-12-26 these apps ran with `tizenforge install`:
 | Nuvio | 1.2.0-beta.10 | works without an account |
 | Stremio | 1.10.4 | starts and shows its login page. The pages after the login were not tested |
 | OTT Navigator | 1.7.0.2.4 | works with a playlist and plays a channel |
-| TiviMate | 4.7.0, 5.1.6, 5.3.3, 6.0.0 | does not start, because its DexProtector library refuses ATL. The 32-bit build of 6.0.0 also needs API level 32, and ATL has 31 |
+| TiviMate | 4.7.0, 5.1.6, 5.3.3, 6.0.0 | does not start. Its DexProtector library gives the error -500 (4.7.0: -543) from `JNI_OnLoad`, and then the classes of the app are missing. The library imports no function, so a missing function is not the reason. The reason is not known. The 32-bit build of 6.0.0 also needs API level 32, and ATL has 31 |
 
 The paste of a text from the phone remote was not tested.
 
