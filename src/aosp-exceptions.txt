@@ -11,4 +11,5 @@ android/util/jar/StrictJarManifest.java absent: only the signature check of andr
 android/util/jar/StrictJarManifestReader.java absent: only the signature check of android.util.apk reads JAR files with it
 android/util/jar/StrictJarVerifier.java absent: only the signature check of android.util.apk reads JAR files with it
 android/view/EventLogTags.java changed: Android generates it from EventLogTags.logtags, and ATL keeps the tags that the framework writes
+android/view/SurfaceView.java changed: ATL and the app draw in one window, and an app can wait in a callback for the thread that takes it
 android/view/ViewRootImpl.java changed: on a TV the D-pad moves the focus from a layout without a click action into its children

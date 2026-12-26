@@ -1514,7 +1514,6 @@ android/view/SurfaceHolder.java
 android/view/Surface.java
 android/view/SurfaceProto.java
 android/view/SurfaceSession.java
-android/view/SurfaceView.java
 android/view/SyncRtSurfaceTransactionApplier.java
 android/view/textclassifier/ConversationAction.java
 android/view/textclassifier/ConversationActions.java

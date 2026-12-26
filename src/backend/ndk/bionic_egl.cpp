@@ -67,15 +67,23 @@ bool native_gl_active()
 	return host_gl.wanted || host_gl.released;
 }
 
+static bool host_window() { return host_gl.surface != EGL_NO_SURFACE; }
+
+static void release_window()
+{
+	REAL(eglMakeCurrent);
+	real_eglMakeCurrent(host_gl.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+	host_gl.released = true;
+	host_gl.changed.notify_all();
+}
+
 /* Runs on the main thread in each loop iteration. Returns true while the app owns the window. */
 bool native_gl_main_thread()
 {
 	REAL(eglMakeCurrent);
 	std::lock_guard lock(host_gl.mutex);
 	if (host_gl.wanted && !host_gl.released) {
-		real_eglMakeCurrent(host_gl.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-		host_gl.released = true;
-		host_gl.changed.notify_all();
+		release_window();
 		LOG("EGL: the app thread owns the window surface");
 	} else if (!host_gl.wanted && host_gl.released) {
 		real_eglMakeCurrent(host_gl.display, host_gl.surface, host_gl.surface, host_gl.context);
@@ -85,7 +93,20 @@ bool native_gl_main_thread()
 	return host_gl.released;
 }
 
-static bool host_window() { return host_gl.surface != EGL_NO_SURFACE; }
+/* The app can block the main thread in a callback of its surface, so the window is free for the app thread before the
+   callback. The calls can nest. */
+void native_gl_lend(bool lend)
+{
+	static int depth;
+	if (gettid() != host_gl.main_thread || !host_window())
+		return;
+	depth += lend ? 1 : -1;
+	if (!depth) {
+		native_gl_main_thread();
+	} else if (std::lock_guard lock(host_gl.mutex); lend && depth == 1 && !host_gl.released) {
+		release_window();
+	}
+}
 
 void *native_gl_window_config() { return host_window() ? host_gl.config : nullptr; }
 

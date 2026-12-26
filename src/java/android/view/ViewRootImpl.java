@@ -90,6 +90,7 @@ import android.annotation.UiContext;
 import android.app.ActivityManager;
 import android.app.ActivityThread;
 import android.app.ResourcesManager;
+import android.atl.AtlWindow;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.content.ClipData;
 import android.content.ClipDescription;
@@ -3007,28 +3008,33 @@ public final class ViewRootImpl implements ViewParent,
                 }
                 mSurfaceHolder.setSurfaceFrameSize(mWidth, mHeight);
                 mSurfaceHolder.mSurfaceLock.unlock();
-                if (surfaceCreated) {
-                    mSurfaceHolder.ungetCallbacks();
+                AtlWindow.lend();
+                try {
+                    if (surfaceCreated) {
+                        mSurfaceHolder.ungetCallbacks();
 
-                    mIsCreating = true;
-                    SurfaceHolder.Callback[] callbacks = mSurfaceHolder.getCallbacks();
-                    if (callbacks != null) {
-                        for (SurfaceHolder.Callback c : callbacks) {
-                            c.surfaceCreated(mSurfaceHolder);
+                        mIsCreating = true;
+                        SurfaceHolder.Callback[] callbacks = mSurfaceHolder.getCallbacks();
+                        if (callbacks != null) {
+                            for (SurfaceHolder.Callback c : callbacks) {
+                                c.surfaceCreated(mSurfaceHolder);
+                            }
                         }
                     }
-                }
 
-                if ((surfaceCreated || surfaceReplaced || surfaceSizeChanged
-                        || windowAttributesChanged) && mSurface.isValid()) {
-                    SurfaceHolder.Callback[] callbacks = mSurfaceHolder.getCallbacks();
-                    if (callbacks != null) {
-                        for (SurfaceHolder.Callback c : callbacks) {
-                            c.surfaceChanged(mSurfaceHolder, lp.format,
-                                    mWidth, mHeight);
+                    if ((surfaceCreated || surfaceReplaced || surfaceSizeChanged
+                            || windowAttributesChanged) && mSurface.isValid()) {
+                        SurfaceHolder.Callback[] callbacks = mSurfaceHolder.getCallbacks();
+                        if (callbacks != null) {
+                            for (SurfaceHolder.Callback c : callbacks) {
+                                c.surfaceChanged(mSurfaceHolder, lp.format,
+                                        mWidth, mHeight);
+                            }
                         }
+                        mIsCreating = false;
                     }
-                    mIsCreating = false;
+                } finally {
+                    AtlWindow.takeBack();
                 }
 
                 if (surfaceDestroyed) {
@@ -3380,8 +3386,13 @@ public final class ViewRootImpl implements ViewParent,
         mSurfaceHolder.ungetCallbacks();
         SurfaceHolder.Callback[] callbacks = mSurfaceHolder.getCallbacks();
         if (callbacks != null) {
-            for (SurfaceHolder.Callback c : callbacks) {
-                c.surfaceDestroyed(mSurfaceHolder);
+            AtlWindow.lend();
+            try {
+                for (SurfaceHolder.Callback c : callbacks) {
+                    c.surfaceDestroyed(mSurfaceHolder);
+                }
+            } finally {
+                AtlWindow.takeBack();
             }
         }
     }

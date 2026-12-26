@@ -106,6 +106,7 @@ void *native_gl_window_config();
 void *real_egl_symbol(const char *name);
 bool native_gl_active();
 bool native_gl_main_thread();
+void native_gl_lend(bool lend);
 void webview_prewarm(JNIEnv *env);
 int native_gl_swaps();
 extern int native_log_priority;
