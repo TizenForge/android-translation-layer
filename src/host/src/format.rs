@@ -221,6 +221,12 @@ pub fn opus_samples(data: &[u8]) -> i32 {
     (frame * frames.max(1)).min(5760)
 }
 
+/// The smaller decoder of a TV refuses an H.264 stream with more reference frames than level 4.2 allows.
+pub fn needs_large_decoder(format: Format, config: &[u8]) -> bool {
+    const LEVEL_5: u8 = 50;
+    format == Format::H264 && config.windows(7).any(|w| w[..3] == [0, 0, 1] && w[3] & 0x1f == 7 && w[6] >= LEVEL_5)
+}
+
 /// The packet that the player gets for a video frame: Annex B formats get an access unit delimiter, and the codec
 /// configuration before a random access frame.
 pub fn video_packet<'a>(format: Format, config: &[u8], data: &'a [u8], packet: &'a mut Vec<u8>) -> &'a [u8] {
@@ -280,6 +286,15 @@ mod tests {
         assert_eq!(packet, [0, 0, 0, 1, 0x46, 0x01, 0x50, 0, 0, 1, 0x02, 1]);
         video_packet(Format::Hevc, &[7], &[0, 0, 1, 19 << 1, 1], &mut packet);
         assert_eq!(packet[7], 7);
+    }
+
+    #[test]
+    fn the_level_of_h264_selects_the_decoder() {
+        let config = |level| [0, 0, 0, 1, 0x67, 100, 0, level, 0xac, 0, 0, 0, 1, 0x68];
+        assert!(needs_large_decoder(Format::H264, &config(51)));
+        assert!(!needs_large_decoder(Format::H264, &config(42)));
+        assert!(!needs_large_decoder(Format::Hevc, &config(51)));
+        assert!(!needs_large_decoder(Format::H264, &[]));
     }
 
     #[test]

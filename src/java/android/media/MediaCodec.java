@@ -277,6 +277,13 @@ public class MediaCodec {
 	}
 
 	public void configure(MediaFormat format, Surface surface, MediaCrypto crypto, int flags) {
+		synchronized (mBufferLock) {
+			checkNotReleased();
+			configureLocked(format, surface, crypto, flags);
+		}
+	}
+
+	private void configureLocked(MediaFormat format, Surface surface, MediaCrypto crypto, int flags) {
 		System.out.println("MediaCodec.configure(" + format + ", " + surface + ", " + crypto + ", " + flags + "): codecName=" + codecName);
 		Map<String, Object> values = format.getMap();
 		boolean audio = "aac".equals(codecName) || "ac3".equals(codecName) || "eac3".equals(codecName) || "mp3".equals(codecName) || "opus".equals(codecName) || MediaCodecList.isSoftware(codecName);
@@ -285,6 +292,9 @@ public class MediaCodec {
 		this.mediaFormat = format;
 		this.crypto = crypto;
 		mHasSurface = surface != null;
+		pendingOutput = -1;
+		outputFormatSent = false;
+		endQueued = false;
 
 		int maxInputSize = optionalInt(values, MediaFormat.KEY_MAX_INPUT_SIZE);
 		if (maxInputSize <= 0)
@@ -328,7 +338,7 @@ public class MediaCodec {
 			native_set_video_color(native_codec, optionalInt(values, MediaFormat.KEY_COLOR_STANDARD), optionalInt(values, MediaFormat.KEY_COLOR_TRANSFER),
 			                       optionalInt(values, MediaFormat.KEY_COLOR_RANGE), format.getByteBuffer(MediaFormat.KEY_HDR_STATIC_INFO));
 			hdr10Plus = format.getByteBuffer(MediaFormat.KEY_HDR10_PLUS_INFO);
-			native_configure_video(native_codec, format.getByteBuffer("csd-0"), format.getByteBuffer("csd-1"), surface);
+			native_configure_video(native_codec, format.getByteBuffer("csd-0"), format.getByteBuffer("csd-1"));
 			if (surface != null)
 				native_setSurface(native_codec, surface);
 			outputMime = MediaFormat.MIMETYPE_VIDEO_RAW;
@@ -339,25 +349,17 @@ public class MediaCodec {
 			Thread.dumpStack();
 			System.exit(1);
 		}
-		synchronized (mBufferLock) {
-			inputOwned = new boolean[inputBuffers.length];
-			outputOwned = new boolean[outputBuffers.length];
-			state = CONFIGURED;
-		}
+		inputOwned = new boolean[inputBuffers.length];
+		outputOwned = new boolean[outputBuffers.length];
+		state = CONFIGURED;
 	}
 
 	public void start() {
 		System.out.println("MediaCodec.start(): codecName=" + codecName);
 		synchronized (mBufferLock) {
-			if (state == FLUSHED) {
-				state = STARTED;
-				mBufferLock.notifyAll();
-				return;
-			}
-		}
-		native_start(native_codec);
-		synchronized (mBufferLock) {
+			checkNotReleased();
 			state = STARTED;
+			mBufferLock.notifyAll();
 			if (async && codecLooper == null) {
 				codecLooper = new CodecLooper();
 				codecLooper.start();
@@ -406,8 +408,7 @@ public class MediaCodec {
 	}
 
 	private void checkErrorLocked() {
-		if (native_codec == 0)
-			throw new IllegalStateException();
+		checkNotReleased();
 		int error = native_error(native_codec);
 		if (error != 0)
 			throw new CodecException(error, 0, "Error 0x" + Integer.toHexString(error));
@@ -428,7 +429,7 @@ public class MediaCodec {
 		if (index == null)
 			return INFO_TRY_AGAIN_LATER;
 		outputBuffers[index].clear();
-		int result = native_dequeueOutputBuffer(native_codec, outputBuffers[index], info);
+		int result = native_dequeueOutputBuffer(native_codec, info);
 		if (result == NO_OUTPUT) {
 			freeOutputBuffers.add(index);
 			return INFO_TRY_AGAIN_LATER;
@@ -471,12 +472,13 @@ public class MediaCodec {
 
 	private void releaseOutputBufferInternal(int index, boolean render, long releaseTimeNs) {
 		synchronized (mBufferLock) {
+			checkNotReleased();
 			if (async) {
 				if (index < 0 || index >= outputOwned.length || !outputOwned[index])
 					throw new CodecException(-EACCES, 0, "Error 0x" + Integer.toHexString(-EACCES));
 				outputOwned[index] = false;
 			}
-			native_releaseOutputBuffer(native_codec, outputBuffers[index], render, outputTimestamps[index], releaseTimeNs);
+			native_releaseOutputBuffer(native_codec, render, outputTimestamps[index], releaseTimeNs);
 			if (render && renderedListener != null && mHasSurface)
 				postRendered(index, releaseTimeNs);
 			freeOutputBuffers.add(index);
@@ -485,14 +487,13 @@ public class MediaCodec {
 	}
 
 	public void reset() {
-		if (native_codec == 0)
-			throw new IllegalStateException();
-		stop();
-		release();
-		native_codec = native_constructor(codecName, 0, false);
 		synchronized (mBufferLock) {
-			pendingOutput = -1;
-			outputFormatSent = false;
+			checkNotReleased();
+			stop();
+			release();
+			native_codec = native_constructor(codecName, 0, false);
+			if (native_codec == 0)
+				throw new IllegalStateException("no new decoder " + codecName);
 			state = INITIALIZED;
 		}
 	}
@@ -515,6 +516,7 @@ public class MediaCodec {
 
 	public void flush() {
 		synchronized (mBufferLock) {
+			checkNotReleased();
 			native_flush(native_codec);
 			freeInputBuffers.clear();
 			for (int i = 0; i < inputBuffers.length; i++)
@@ -560,7 +562,7 @@ public class MediaCodec {
 			BufferInfo info = new BufferInfo();
 			ByteBuffer buffer = outputBuffers[index];
 			buffer.clear();
-			int result = native_dequeueOutputBuffer(native_codec, buffer, info);
+			int result = native_dequeueOutputBuffer(native_codec, info);
 			if (result == NO_OUTPUT)
 				break;
 			if (result == OUTPUT_WITH_NEW_SIZE)
@@ -630,6 +632,7 @@ public class MediaCodec {
 
 	public void queueInputBuffer(int index, int offset, int size, long presentationTimeUs, int flags) {
 		synchronized (mBufferLock) {
+			checkNotReleased();
 			if (async) {
 				if (index < 0 || index >= inputOwned.length || !inputOwned[index])
 					throw new CodecException(-EACCES, 0, "Error 0x" + Integer.toHexString(-EACCES));
@@ -662,6 +665,7 @@ public class MediaCodec {
 
 	public void queueSecureInputBuffer(int index, int offset, CryptoInfo info, long presentationTimeUs, int flags) {
 		synchronized (mBufferLock) {
+			checkNotReleased();
 			if (async && (index < 0 || index >= inputOwned.length || !inputOwned[index]))
 				throw new CodecException(-EACCES, 0, "Error 0x" + Integer.toHexString(-EACCES));
 			if (crypto == null)
@@ -743,11 +747,11 @@ public class MediaCodec {
 		synchronized (mBufferLock) {
 			if (state != CONFIGURED && state != STARTED && state != FLUSHED)
 				throw new IllegalStateException();
+			if (surface == null)
+				throw new IllegalArgumentException();
+			if (MediaFormat.MIMETYPE_VIDEO_RAW.equals(outputMime))
+				native_setSurface(native_codec, surface);
 		}
-		if (surface == null)
-			throw new IllegalArgumentException();
-		if (MediaFormat.MIMETYPE_VIDEO_RAW.equals(outputMime))
-			native_setSurface(native_codec, surface);
 	}
 
 	public void setParameters(Bundle parameters) {
@@ -846,32 +850,51 @@ public class MediaCodec {
 		}
 	}
 
+	// MediaPlayer calls these from the app threads, also while another thread releases the codec.
 	int atlPlayerState() {
-		return native_player_state(native_codec);
+		synchronized (mBufferLock) {
+			return native_codec != 0 ? native_player_state(native_codec) : 0;
+		}
 	}
 
 	void atlPlayerPlay(boolean play) {
-		native_player_play(native_codec, play);
+		synchronized (mBufferLock) {
+			if (native_codec != 0)
+				native_player_play(native_codec, play);
+		}
 	}
 
 	void atlPlayerSeek(long ms) {
-		native_player_seek(native_codec, ms);
+		synchronized (mBufferLock) {
+			if (native_codec != 0)
+				native_player_seek(native_codec, ms);
+		}
 	}
 
 	void atlPlayerVolume(float volume) {
-		native_player_volume(native_codec, volume);
+		synchronized (mBufferLock) {
+			if (native_codec != 0)
+				native_player_volume(native_codec, volume);
+		}
 	}
 
 	void atlPlayerSpeed(float speed) {
-		native_player_speed(native_codec, speed);
+		synchronized (mBufferLock) {
+			if (native_codec != 0)
+				native_player_speed(native_codec, speed);
+		}
 	}
 
 	long atlPlayerTakeSeek() {
-		return native_player_take_seek(native_codec);
+		synchronized (mBufferLock) {
+			return native_codec != 0 ? native_player_take_seek(native_codec) : -1;
+		}
 	}
 
 	long atlPlayerPosition() {
-		return native_player_position(native_codec);
+		synchronized (mBufferLock) {
+			return native_codec != 0 ? native_player_position(native_codec) : 0;
+		}
 	}
 
 	private native int native_player_state(long codec);
@@ -886,14 +909,13 @@ public class MediaCodec {
 	private native void native_set_hdr10_plus(long codec, ByteBuffer info);
 	private native long native_constructor(String codecName, long join, boolean own);
 	private native void native_configure_audio(long codec, ByteBuffer extradata, int sampleRate, int channelCount);
-	private native void native_configure_video(long codec, ByteBuffer csd0, ByteBuffer csd1, Surface surface);
-	private native void native_start(long codec);
+	private native void native_configure_video(long codec, ByteBuffer csd0, ByteBuffer csd1);
 	private native int native_queueInputBuffer(long codec, ByteBuffer buffer, long presentationTimeUs);
 	private native void native_queue_config(long codec, ByteBuffer config);
 	private native void native_set_secure(long codec);
 	private native int native_queueSecureInputBuffer(long codec, ByteBuffer buffer, MediaCrypto crypto, int count, byte[] key, byte[] iv, int[] clear, int[] encrypted, long presentationTimeUs);
-	private native int native_dequeueOutputBuffer(long codec, ByteBuffer buffer, BufferInfo info);
-	private native void native_releaseOutputBuffer(long codec, ByteBuffer buffer, boolean render, long presentationTimeUs, long releaseTimeNs);
+	private native int native_dequeueOutputBuffer(long codec, BufferInfo info);
+	private native void native_releaseOutputBuffer(long codec, boolean render, long presentationTimeUs, long releaseTimeNs);
 	private native void native_flush(long codec);
 	private native void native_release(long codec);
 	private native int native_error(long codec);

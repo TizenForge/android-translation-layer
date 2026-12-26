@@ -286,6 +286,15 @@ pub fn storages_changed() {
     unsafe { (crate::backend::backend().storages_changed)() };
 }
 
+/// The resource categories belong to a family of chips, and a TV with a smaller panel can have a weaker one.
+fn limit_to_panel(codecs: &mut [VideoDecoderCodec], panel: Option<(u32, u32)>) {
+    if panel.is_some_and(|(width, _)| width < 3840) {
+        for codec in codecs {
+            (codec.max_width, codec.max_height) = (codec.max_width.min(1920), codec.max_height.min(1080));
+        }
+    }
+}
+
 /// The codecs for a TV that does not list its decoders. AV1 is not in it, because a TV with an old Tizen can lack its
 /// decoder, and an app then takes another format.
 fn careful_decoders(panel: Option<(u32, u32)>) -> Vec<VideoDecoderCodec> {
@@ -307,10 +316,14 @@ fn careful_decoders(panel: Option<(u32, u32)>) -> Vec<VideoDecoderCodec> {
 fn decoders() -> &'static [VideoDecoderCodec] {
     static DECODERS: OnceLock<Vec<VideoDecoderCodec>> = OnceLock::new();
     DECODERS.get_or_init(|| {
-        let codecs = video_decoder_codecs().unwrap_or_else(|e| {
+        let panel = || Information::panel().ok().and_then(|panel| panel.size);
+        let mut codecs = video_decoder_codecs().unwrap_or_else(|e| {
             log!("media: no TV decoder list: {e}");
-            careful_decoders(Information::panel().ok().and_then(|panel| panel.size))
+            careful_decoders(panel())
         });
+        if codecs.iter().any(|codec| codec.decoder == -1) {
+            limit_to_panel(&mut codecs, panel());
+        }
         for codec in &codecs {
             log!("media: TV decoder {}, {}x{} at {} fps", codec.name, codec.max_width, codec.max_height, codec.max_framerate);
         }

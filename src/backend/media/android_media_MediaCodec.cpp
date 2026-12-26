@@ -81,7 +81,7 @@ EXPORT void Java_android_media_MediaCodec_native_1configure_1audio(JNIEnv *env, 
 	atltv_codec_configure_audio(codec_of(codec), csd.data, csd.size, sample_rate, channels);
 }
 
-EXPORT void Java_android_media_MediaCodec_native_1configure_1video(JNIEnv *env, jobject, jlong codec, jobject csd0, jobject csd1, jobject)
+EXPORT void Java_android_media_MediaCodec_native_1configure_1video(JNIEnv *env, jobject, jlong codec, jobject csd0, jobject csd1)
 {
 	std::vector<uint8_t> config, scratch;
 	for (jobject buffer : {csd0, csd1}) {
@@ -91,8 +91,6 @@ EXPORT void Java_android_media_MediaCodec_native_1configure_1video(JNIEnv *env, 
 	}
 	atltv_codec_configure_video(codec_of(codec), config.data(), config.size());
 }
-
-EXPORT void Java_android_media_MediaCodec_native_1start(JNIEnv *, jobject, jlong) {}
 
 EXPORT jint Java_android_media_MediaCodec_native_1queueInputBuffer(JNIEnv *env, jobject, jlong codec, jobject buffer, jlong pts_us)
 {
@@ -132,7 +130,7 @@ EXPORT jint Java_android_media_MediaCodec_native_1queueSecureInputBuffer(JNIEnv 
 }
 
 // Gives 0 for an output, 1 for no output, or 2 for an output with a new picture size, which is then in the codec.
-EXPORT jint Java_android_media_MediaCodec_native_1dequeueOutputBuffer(JNIEnv *env, jobject self, jlong codec, jobject, jobject info)
+EXPORT jint Java_android_media_MediaCodec_native_1dequeueOutputBuffer(JNIEnv *env, jobject self, jlong codec, jobject info)
 {
 	atltv_codec_output out;
 	if (!atltv_codec_dequeue(codec_of(codec), &out))
@@ -156,7 +154,7 @@ EXPORT jint Java_android_media_MediaCodec_native_1dequeueOutputBuffer(JNIEnv *en
 	return 2;
 }
 
-EXPORT void Java_android_media_MediaCodec_native_1releaseOutputBuffer(JNIEnv *, jobject, jlong codec, jobject, jboolean render, jlong pts_us, jlong time_ns)
+EXPORT void Java_android_media_MediaCodec_native_1releaseOutputBuffer(JNIEnv *, jobject, jlong codec, jboolean render, jlong pts_us, jlong time_ns)
 {
 	atltv_codec_rendered(codec_of(codec), render, pts_us, time_ns);
 }

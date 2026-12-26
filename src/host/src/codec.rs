@@ -309,7 +309,7 @@ unsafe extern "C" fn atltv_codec_seek(codec: *const Codec, ms: i64) {
     if let Some(codec) = unsafe { codec.as_ref() } {
         let mut state = codec.player.lock();
         state.forget_sound();
-        state.seek(ms.max(0));
+        state.seek_player(ms.max(0));
     }
 }
 
@@ -329,7 +329,7 @@ unsafe extern "C" fn atltv_codec_set_speed(codec: *const Codec, speed: f32) {
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_take_seek(codec: *const Codec) -> i64 {
-    unsafe { codec.as_ref() }.map_or(-1, |codec| codec.player.take_seek(codec.stream()))
+    unsafe { codec.as_ref() }.map_or(-1, |codec| codec.player.lock().take_seek(codec.stream()))
 }
 
 #[unsafe(no_mangle)]

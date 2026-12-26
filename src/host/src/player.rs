@@ -46,8 +46,6 @@ const KEPT_VIDEO_BYTES: usize = 96 << 20;
 
 /// A prepare of the TV player ends in less than one second when the packets come in time.
 const PREPARE_LIMIT: Duration = Duration::from_secs(3);
-/// A flush during the prepare waits this long for its end.
-const PREPARE_WAIT: Duration = Duration::from_secs(1);
 /// TrueHD needs up to 128 packets until its first sync.
 const SILENT_LIMIT: u32 = 256;
 /// An app shows the frames that it chose before a pause within this time.
@@ -261,6 +259,11 @@ fn submit(
     }
 }
 
+/// Only the clear start of an encrypted packet has a readable header. Without it, the format functions give one frame.
+fn clear_part<'a>(data: &'a [u8], crypto: Option<&Crypto>) -> &'a [u8] {
+    crypto.map_or(data, |crypto| &data[..data.len().min(crypto.clear_start())])
+}
+
 fn other(stream: EsStream) -> EsStream {
     match stream {
         EsStream::Audio => EsStream::Video,
@@ -306,7 +309,8 @@ pub struct Stream {
     duration_ms: i64,
     eos_sent: bool,
     flushed: bool,
-    dropped: bool,
+    /// The next flush belongs to a seek that the player already did.
+    follows_seek: bool,
     width: i32,
     height: i32,
     /// The picture size of the last packet. It changes when the app switches the quality.
@@ -339,7 +343,7 @@ impl Default for Stream {
             duration_ms: 0,
             eos_sent: false,
             flushed: false,
-            dropped: false,
+            follows_seek: false,
             width: 0,
             height: 0,
             picture: (0, 0),
@@ -428,13 +432,16 @@ struct VideoConfig {
 }
 
 impl VideoConfig {
-    fn info(&self) -> Option<VideoStreamInfo> {
+    /// `config` has the codec configuration of the stream.
+    fn info(&self, config: &[u8]) -> Option<VideoStreamInfo> {
+        let (width, height) = (self.width as u32, self.height as u32);
+        let largest = if format::needs_large_decoder(self.format, config) { (3840, 2160) } else { (0, 0) };
         Some(VideoStreamInfo {
             codec: self.format.video()?,
-            width: self.width as u32,
-            height: self.height as u32,
-            max_width: self.width as u32,
-            max_height: self.height as u32,
+            width,
+            height,
+            max_width: width.max(largest.0),
+            max_height: height.max(largest.1),
             framerate: format::frame_rate(self.fps),
         })
     }
@@ -460,19 +467,6 @@ impl Player {
 
     pub fn lock(&self) -> MutexGuard<'_, State> {
         lock(&self.state)
-    }
-
-    /// The seek target of the stream that the codec must go to, or -1.
-    pub fn take_seek(&self, stream: EsStream) -> i64 {
-        let signals = &self.signals;
-        if !signals.waiting_seek[stream as usize].load(Ordering::SeqCst) {
-            return -1;
-        }
-        let target = signals.seek_target[stream as usize].take();
-        if target >= 0 {
-            signals.waiting_seek[stream as usize].store(false, Ordering::SeqCst);
-        }
-        target
     }
 
     pub fn track_play(self: &Arc<Self>, play: bool) {
@@ -614,10 +608,9 @@ pub struct State {
     paused: bool,
     deferred: bool,
     flush_seek: bool,
-    flush_seeked: bool,
     seek_wait: Option<Instant>,
     first_queue: Option<Instant>,
-    late_video: Option<VideoConfig>,
+    new_video: Option<VideoConfig>,
     late_audio: Option<AudioConfig>,
     /// The sound stream that the player has.
     audio_info: Option<AudioStreamInfo>,
@@ -688,10 +681,9 @@ impl State {
             paused: false,
             deferred: false,
             flush_seek: false,
-            flush_seeked: false,
             seek_wait: None,
             first_queue: None,
-            late_video: None,
+            new_video: None,
             late_audio: None,
             position_ms: 0,
             audio_reached: false,
@@ -829,8 +821,7 @@ impl State {
         self.sent_audio = SentPackets::default();
         self.pending[AUDIO] = None;
         let s = &mut self.streams[AUDIO];
-        if s.dropped || (old.is_none() && self.prepare_called) {
-            s.dropped = false;
+        if old.is_none() && self.prepare_called {
             (s.last_pts_ms, s.eos_sent) = (-1, false);
             self.late_audio = Some(config);
             self.add_late_streams();
@@ -856,6 +847,16 @@ impl State {
         }
     }
 
+    /// The next packets have another sound than the packets that the player has.
+    fn replace_sound(&mut self) {
+        let s = &mut self.streams[AUDIO];
+        (s.last_pts_ms, s.resent_until_ms, s.eos_sent) = (-1, -1, false);
+        self.sent_audio = SentPackets::default();
+        if let Some(info) = self.audio_info.clone() {
+            self.switch_audio(&info);
+        }
+    }
+
     pub fn configure_video(&mut self, format: Format, config: &[u8]) {
         let s = &mut self.streams[VIDEO];
         s.restart();
@@ -874,11 +875,11 @@ impl State {
                 self.sent_video = SentPackets::default();
                 (self.kept_video_bytes, self.shown_ms) = (0, None);
             }
-            self.late_video = Some(video);
+            self.new_video = Some(video);
             self.add_late_streams();
             return;
         }
-        call("set_video_stream_info", video.info().map_or_else(no_codec, |info| self.es.set_video(&info)));
+        self.new_video = Some(video);
         self.streams[VIDEO].configured = true;
         self.track_before_codec(*lock(&PCM_TRACK));
     }
@@ -892,9 +893,8 @@ impl State {
         s.fps = fps.max(1) as f32;
         s.duration_ms = (1000.0 / s.fps) as i64;
         s.format = Some(format);
-        let video = VideoConfig { format, width, height, fps: s.fps };
-        call("set_video_stream_info", video.info().map_or_else(no_codec, |info| self.es.set_video(&info)));
-        self.streams[VIDEO].configured = true;
+        s.configured = true;
+        self.new_video = Some(VideoConfig { format, width, height, fps: s.fps });
         // Native code also decodes the sound itself.
         self.own_sound = true;
         log!("media: NDK video {} {width}x{height}", format.name());
@@ -983,7 +983,7 @@ impl State {
     }
 
     /// Keeps a packet until the start position is known. Gives false for a packet that goes to the player.
-    fn keep_for_first_frame(&mut self, stream: EsStream, data: Option<&[u8]>, pts_us: i64) -> bool {
+    fn keep_for_first_frame(&mut self, stream: EsStream, data: Option<&[u8]>, crypto: Option<&Crypto>, pts_us: i64) -> bool {
         let Some(data) = data.filter(|_| stream == EsStream::Video && self.own_sound && !self.prepare_called && !self.replaying) else {
             return false;
         };
@@ -1002,9 +1002,9 @@ impl State {
             });
         }
         let hdr10_plus = std::mem::take(&mut self.hdr.hdr10_plus);
-        self.first_frame.push(first_frame::Packet { pts_us, data: data.to_vec(), hdr10_plus }, Instant::now());
+        self.first_frame.push(first_frame::Packet { pts_us, data: data.to_vec(), crypto: crypto.cloned(), hdr10_plus }, Instant::now());
         let s = &mut self.streams[VIDEO];
-        if let Some(picture) = s.format.and_then(|format| video_size(format, data)) {
+        if let Some(picture) = s.format.and_then(|format| video_size(format, clear_part(data, crypto))) {
             s.picture = picture;
         }
         let output = Output { pts_us, size: s.output_size, flags: 0, picture: s.picture };
@@ -1029,9 +1029,14 @@ impl State {
         self.replaying = true;
         while let Some(packet) = self.first_frame.packets.pop_front() {
             self.hdr.hdr10_plus = packet.hdr10_plus.clone();
-            if self.queue(EsStream::Video, Some(&packet.data), packet.pts_us) == 1 {
+            let status = self.queue_secure(EsStream::Video, Some(&packet.data), packet.crypto.as_ref(), packet.pts_us);
+            // The app can give the key of a packet later.
+            if status == 1 || status == drm_code::NO_KEY {
                 self.first_frame.packets.push_front(packet);
                 break;
+            }
+            if status < 0 {
+                self.signals.fail(status);
             }
         }
         self.replaying = false;
@@ -1053,13 +1058,18 @@ impl State {
         }
     }
 
+    fn set_video(&mut self, video: &VideoConfig) -> Result<()> {
+        let info = video.info(&self.streams[VIDEO].config);
+        info.map_or_else(no_codec, |info| self.es.set_video(&info))
+    }
+
     /// The player takes a stream after its prepare only as an inactive track, which an activate starts.
     fn add_late_streams(&mut self) {
         if !self.prepared() {
             return;
         }
-        if let Some(video) = self.late_video.take() {
-            let set = video.info().map_or_else(no_codec, |info| self.es.set_video(&info));
+        if let Some(video) = self.new_video.take() {
+            let set = self.set_video(&video);
             let on = if set.is_ok() { self.es.activate(EsStream::Video) } else { Err("not set".to_owned()) };
             log!("media: video added after the prepare: set_video_stream_info {}, activate {}", code(&set), code(&on));
             if on.is_ok() {
@@ -1114,20 +1124,19 @@ impl State {
         }
     }
 
-    /// ExoPlayer releases its audio codec when the app turns the audio off, and the video then plays without the audio
-    /// stream.
-    fn drop_audio(&mut self) {
-        let off = self.es.deactivate(EsStream::Audio);
-        log!("media: audio dropped: deactivate {}", code(&off));
-        self.sent_audio = SentPackets::default();
-        self.pending[AUDIO] = None;
-        let s = &mut self.streams[AUDIO];
+    /// ExoPlayer releases the codec of a stream that the app turns off, and the other stream then plays alone.
+    fn drop_stream(&mut self, stream: EsStream) {
+        let off = self.es.deactivate(stream);
+        log!("media: stream {} dropped: deactivate {}", stream as i32, code(&off));
+        *self.sent(stream) = SentPackets::default();
+        self.pending[stream as usize] = None;
+        let s = &mut self.streams[stream as usize];
         s.restart();
         s.configured = false;
-        s.dropped = true;
         s.first_pts_ms = -1;
         s.flushed = false;
-        self.signals.waiting_seek[AUDIO].store(false, Ordering::SeqCst);
+        self.signals.waiting_seek[stream as usize].store(false, Ordering::SeqCst);
+        self.signals.ready[stream as usize].store(false, Ordering::SeqCst);
     }
 
     fn resume(&mut self) {
@@ -1142,7 +1151,7 @@ impl State {
     /// flush. `renders` counts the rendered frames of the codec.
     pub fn rendered(&mut self, renders: &mut i32) {
         if self.streams[AUDIO].configured && self.audio_codecs == 0 && self.prepare_called {
-            self.drop_audio();
+            self.drop_stream(EsStream::Audio);
         }
         if self.streams[AUDIO].configured {
             return;
@@ -1177,7 +1186,25 @@ impl State {
         configured == self.codecs && (self.own_sound || first.elapsed() > Duration::from_secs(2))
     }
 
-    pub fn seek(&mut self, ms: i64) {
+    /// The seek target of the stream that the codec must go to, or -1. The caller then flushes the codec.
+    pub fn take_seek(&mut self, stream: EsStream) -> i64 {
+        let k = stream as usize;
+        let target = if self.waiting_seek(stream) { self.signals.seek_target[k].take() } else { -1 };
+        if target >= 0 {
+            self.signals.waiting_seek[k].store(false, Ordering::SeqCst);
+            self.streams[k].follows_seek = true;
+        }
+        target
+    }
+
+    /// The app moves the player itself, and each codec then follows with `take_seek`.
+    pub fn seek_player(&mut self, ms: i64) {
+        self.streams.iter_mut().for_each(|s| s.first_pts_ms = -1);
+        self.flush_seek = false;
+        self.seek(ms);
+    }
+
+    fn seek(&mut self, ms: i64) {
         self.rejoin = Rejoin::default();
         self.sent_audio = SentPackets::default();
         self.sent_video = SentPackets::default();
@@ -1187,7 +1214,6 @@ impl State {
         self.shown_ms = None;
         self.pending = Default::default();
         self.floor_ms = -1;
-        self.flush_seeked = false;
         self.seek_wait = None;
         for (i, s) in self.streams.iter_mut().enumerate() {
             if !s.configured {
@@ -1198,6 +1224,7 @@ impl State {
             s.last_pts_ms = -1;
             s.eos_sent = false;
             s.flushed = false;
+            s.follows_seek = false;
         }
         self.signals.eos.store(false, Ordering::SeqCst);
         self.signals.seek_done.store(false, Ordering::SeqCst);
@@ -1211,27 +1238,16 @@ impl State {
 
     /// ExoPlayer seeks with a flush of each codec. Its audio then starts at the target, but its video starts at the keyframe
     /// before the target. The player decodes the frames before its seek position without a delay, so the position must be
-    /// the first audio packet. The player takes a seek only after its prepare is done. A prepare without a packet of each
-    /// stream cannot end, so a flush then keeps the old packets. Gives false when the codec must give the packet again later.
+    /// the first audio packet. Gives false when the codec must give the packet again later.
     fn seek_after_flush(&mut self, stream: EsStream, ms: i64) -> bool {
-        if !self.started && !self.prepared() {
-            let can_end = self.streams.iter().all(|s| !s.configured || s.first_pts_ms >= 0);
-            if can_end && self.seek_wait.get_or_insert_with(Instant::now).elapsed() < PREPARE_WAIT {
-                return false;
-            }
-            self.seek_wait = None;
-            for s in &mut self.streams {
-                s.flushed = false;
-            }
-            return true;
-        }
         for stream in [EsStream::Audio, EsStream::Video] {
             self.end_flush_seek(stream);
         }
         let seeking = self.flush_seek && (self.waiting_seek(EsStream::Audio) || self.waiting_seek(EsStream::Video));
+        // A flushed stream can have only its end after the flush.
+        let ended = [AUDIO, VIDEO].map(|k| self.streams[k].flushed && self.streams[k].eos_sent);
         let audio = &self.streams[AUDIO];
-        let audio_ended = audio.flushed && audio.eos_sent;
-        let audio_comes = stream == EsStream::Video && audio.configured && audio.flushed && !audio_ended && self.audio_codecs > 0;
+        let audio_comes = stream == EsStream::Video && audio.configured && audio.flushed && !ended[AUDIO] && self.audio_codecs > 0;
         if (seeking || audio_comes) && self.seek_wait.get_or_insert_with(Instant::now).elapsed() < SEEK_AUDIO_WAIT {
             return false;
         }
@@ -1244,10 +1260,11 @@ impl State {
         }
         self.flush_seek = true;
         self.seek(ms);
-        self.flush_seeked = true;
         self.keeps_video = true;
-        self.streams[AUDIO].eos_sent = audio_ended;
-        self.sent_audio.eos = audio_ended;
+        for stream in [EsStream::Audio, EsStream::Video] {
+            self.streams[stream as usize].eos_sent = ended[stream as usize];
+            self.sent(stream).eos = ended[stream as usize];
+        }
         true
     }
 
@@ -1255,7 +1272,8 @@ impl State {
     /// seek both streams, so it goes to its own position and gets the audio again. The video starts at the keyframe before
     /// that position.
     fn rejoin_video(&mut self, pts_ms: i64) {
-        let target = self.playing_ms().max(pts_ms);
+        let now = if self.started { self.playing_ms() } else { self.position_ms.max(self.streams[AUDIO].first_pts_ms) };
+        let target = now.max(pts_ms);
         let mut sent = std::mem::take(&mut self.sent_audio);
         sent.drop_before(target);
         sent.pending = sent.packets.len();
@@ -1450,7 +1468,7 @@ impl State {
     pub fn queue_secure(&mut self, stream: EsStream, data: Option<&[u8]>, crypto: Option<&Crypto>, pts_us: i64) -> i32 {
         let k = stream as usize;
         self.streams[k].config_open = false;
-        if self.keep_for_first_frame(stream, data, pts_us) {
+        if self.keep_for_first_frame(stream, data, crypto, pts_us) {
             return 0;
         }
         if !self.replaying && !self.first_frame.packets.is_empty() {
@@ -1483,6 +1501,9 @@ impl State {
             }
             self.prepare_called = true;
             log!("media: requesting prepare");
+            if let Some(video) = self.new_video.take() {
+                call("set_video_stream_info", self.set_video(&video));
+            }
             if let Err(e) = self.es.prepare_async() {
                 log!("media: prepare_async -> {e}");
                 self.signals.fail(error::PREPARE);
@@ -1490,12 +1511,16 @@ impl State {
             self.watch_prepare();
         }
         if self.streams[k].flushed && data.is_some() {
+            // A seek waits for a packet of each stream, and a stream without a codec gives none.
+            if stream == EsStream::Audio && self.streams[VIDEO].configured && self.codecs <= self.audio_codecs {
+                self.drop_stream(EsStream::Video);
+            }
             let o = other(stream);
             let other_stream = &self.streams[o as usize];
             // A track change in ExoPlayer flushes only the codec of that track, and the other track has already queued far
             // ahead.
-            if self.flush_seeked && self.streams[k].first_pts_ms < 0 && !other_stream.flushed {
-                // The stream gave no packet since the last seek, so the player is still at the correct position.
+            if self.streams[k].first_pts_ms < 0 && !other_stream.flushed {
+                // The stream gave no packet since the start or the last seek, so the player is at the correct position.
                 self.streams[k].flushed = false;
             } else if stream == EsStream::Audio
                 && self.started
@@ -1510,14 +1535,9 @@ impl State {
                 s.resent_until_ms = s.last_pts_ms;
                 if s.eos_sent {
                     // The player takes no more packets of a stream after its end.
-                    s.restart();
-                    self.sent_audio = SentPackets::default();
-                    if let Some(info) = self.audio_info.clone() {
-                        self.switch_audio(&info);
-                    }
+                    self.replace_sound();
                 }
             } else if stream == EsStream::Video
-                && self.started
                 && other_stream.configured
                 && !other_stream.flushed
                 && other_stream.first_pts_ms >= 0
@@ -1538,10 +1558,10 @@ impl State {
         let Some(data) = data else {
             if !self.streams[k].eos_sent {
                 call("submit_eos_packet", self.es.submit_eos(stream));
-                let s = &mut self.streams[k];
-                s.eos_sent = true;
-                s.outputs.push_back(Output { pts_us: 0, size: 0, flags: END_OF_STREAM, picture: s.picture });
             }
+            let s = &mut self.streams[k];
+            s.eos_sent = true;
+            s.outputs.push_back(Output { pts_us: 0, size: 0, flags: END_OF_STREAM, picture: s.picture });
             return 0;
         };
         let pts_ms = (pts_us / 1000).max(0);
@@ -1550,8 +1570,7 @@ impl State {
         if stream == EsStream::Video && self.streams[AUDIO].configured {
             (display_pts, duration_ms) = self.rejoin.timing(pts_ms, duration_ms);
         }
-        // Only the clear start of an encrypted packet has a readable header. Without it, the functions give one frame.
-        let header = crypto.map_or(data, |crypto| &data[..data.len().min(crypto.clear_start())]);
+        let header = clear_part(data, crypto);
         let s = &self.streams[k];
         let mut output_size = s.output_size;
         match s.format {
@@ -1583,13 +1602,26 @@ impl State {
             s.picture = picture;
         }
         let output = Output { pts_us, size: output_size, flags: 0, picture: s.picture };
-        if s.resent_until_ms >= 0 && pts_us / 1000 <= s.resent_until_ms {
-            if s.first_pts_ms < 0 {
-                s.first_pts_ms = pts_us / 1000;
+        if s.resent_until_ms >= 0 {
+            // The app can use the codec again for the sound of another language.
+            let sound = match &self.software {
+                Some(Software { sound: Some((_, _, sound)), .. }) => &sound.data[..],
+                _ => data,
+            };
+            let resent = pts_ms <= s.resent_until_ms;
+            if resent && self.sent_audio.packets.iter().any(|packet| packet.pts == pts_ms && packet.data.ends_with(sound)) {
+                let s = &mut self.streams[k];
+                if s.first_pts_ms < 0 {
+                    s.first_pts_ms = pts_ms;
+                }
+                s.add_output(stream, output);
+                return 0;
             }
-            s.add_output(stream, output);
-            return 0;
+            if resent {
+                self.replace_sound();
+            }
         }
+        let s = &mut self.streams[k];
         s.resent_until_ms = -1;
         let last = s.last_pts_ms;
         if !self.feed_allows(last) {
@@ -1703,7 +1735,7 @@ impl State {
     }
 
     pub fn mark_flushed(&mut self, stream: EsStream) {
-        let waiting = self.waiting_seek(stream);
+        let own_seek = self.waiting_seek(stream) && !self.flush_seek;
         self.pending[stream as usize] = None;
         if stream == EsStream::Audio {
             self.forget_sound();
@@ -1711,12 +1743,10 @@ impl State {
             self.first_frame = FirstFrame::default();
         }
         let s = &mut self.streams[stream as usize];
-        if self.flush_seeked || (s.first_pts_ms >= 0 && !waiting) {
-            s.flushed = true;
-        }
+        s.flushed = !std::mem::take(&mut s.follows_seek) && !own_seek;
         self.seek_wait = None;
-        if self.streams.iter().all(|s| s.flushed) {
-            self.streams[AUDIO].eos_sent = false;
+        if self.streams.iter().all(|s| s.flushed || !s.configured) {
+            self.streams.iter_mut().for_each(|s| s.eos_sent = false);
         }
     }
 
@@ -1909,6 +1939,7 @@ static SOUND_WAITS: AtomicBool = AtomicBool::new(false);
 
 /// The time of the newest AudioTrack for PCM that found no video codec.
 static PCM_TRACK: Mutex<Option<Instant>> = Mutex::new(None);
+// Much longer than the measured time, for a slower TV.
 const TRACK_BEFORE_CODEC: Duration = Duration::from_millis(500);
 
 pub fn pcm_track_made() {
@@ -2079,9 +2110,10 @@ mod tests {
         assert_eq!(state.dequeue(EsStream::Audio), Some(Output { pts_us: 0, size: 4096, flags: 0, picture: (0, 0) }));
         // The fake player takes packets up to 2 s ahead of its clock.
         assert_eq!(state.queue(EsStream::Audio, Some(&[1, 2]), 3_000_000), 1);
-        state.seek(10_000);
-        assert_eq!(player.take_seek(EsStream::Video), 10_000);
-        assert_eq!(player.take_seek(EsStream::Audio), 10_000);
+        state.seek_player(10_000);
+        assert_eq!(state.take_seek(EsStream::Video), 10_000);
+        assert_eq!(state.take_seek(EsStream::Audio), 10_000);
+        flush_both(&mut state);
         assert_eq!(state.player_state() & 8, 8);
         assert_eq!(state.queue(EsStream::Audio, Some(&[1, 2]), 10_000_000), 0);
         assert_eq!(state.queue(EsStream::Video, Some(&[0, 0, 1, 0x65]), 10_000_000), 0);
@@ -2166,7 +2198,7 @@ mod tests {
     }
 
     #[test]
-    fn a_flush_during_the_prepare_seeks_after_its_end() {
+    fn a_flush_during_the_prepare_seeks_at_once() {
         let player = failing_player(&["prepared"]);
         let mut state = player.lock();
         state.codecs = 1;
@@ -2174,8 +2206,6 @@ mod tests {
         state.configure_audio(Format::Aac, &[0x12, 0x10], 44100, 2);
         assert_eq!(state.queue(EsStream::Audio, Some(&[1]), 0), 0);
         state.flush(EsStream::Audio);
-        assert_eq!(state.queue(EsStream::Audio, Some(&[2]), 10_000_000), 1);
-        player.signals.event(tizenforge_media::EsPlayerEvent::Prepared);
         assert_eq!(state.queue(EsStream::Audio, Some(&[2]), 10_000_000), 0);
         assert_eq!(state.position_ms, 10_000);
     }
@@ -2241,6 +2271,48 @@ mod tests {
         assert_eq!(state.queue(EsStream::Audio, None, 0), 0);
         let last = std::iter::from_fn(|| state.dequeue(EsStream::Audio)).last();
         assert_eq!(last.map(|output| output.flags), Some(END_OF_STREAM));
+    }
+
+    #[test]
+    fn a_codec_that_plays_another_language_replaces_the_sound() {
+        let player = playing_player();
+        let mut state = player.lock();
+        assert_eq!(state.queue(EsStream::Audio, Some(&[1]), 1_000_000), 0);
+        state.flush(EsStream::Audio);
+        // The same packet comes again, and the player already has it.
+        assert_eq!(state.queue(EsStream::Audio, Some(&[1]), 0), 0);
+        assert_eq!(state.sent_audio.packets.len(), 2);
+        state.flush(EsStream::Audio);
+        assert_eq!(state.queue(EsStream::Audio, Some(&[7]), 0), 0);
+        assert_eq!(state.sent_audio.packets.len(), 1);
+        assert_eq!(state.streams[AUDIO].last_pts_ms, 0);
+        assert_eq!(player.error(), 0);
+    }
+
+    #[test]
+    fn a_new_sound_after_the_video_codec_left_plays_alone() {
+        let player = playing_player();
+        let mut state = player.lock();
+        state.codecs = 1;
+        flush_both(&mut state);
+        assert_eq!(state.queue(EsStream::Audio, Some(&[2]), 5_000_000), 0);
+        assert!(!state.streams[VIDEO].configured);
+        assert!(!state.waiting_seek(EsStream::Audio));
+        assert_eq!(state.playing_ms(), 5_000);
+    }
+
+    #[test]
+    fn a_stream_that_only_ends_after_a_seek_stays_at_its_end() {
+        let player = playing_player();
+        let mut state = player.lock();
+        flush_both(&mut state);
+        assert_eq!(state.queue(EsStream::Audio, None, 0), 0);
+        assert_eq!(state.queue(EsStream::Video, Some(&[2]), 20_000_000), 0);
+        assert_eq!(state.playing_ms(), 20_000);
+        assert!(state.streams[AUDIO].eos_sent);
+        assert_eq!(state.queue(EsStream::Video, None, 0), 0);
+        let end = |state: &mut State, stream| std::iter::from_fn(|| state.dequeue(stream)).filter(|output| output.flags != 0).count();
+        assert_eq!((end(&mut state, EsStream::Audio), end(&mut state, EsStream::Video)), (1, 1));
     }
 
     #[test]
@@ -2463,6 +2535,32 @@ mod tests {
         assert_eq!(seen[0].1[6..], video);
         assert_eq!(seen[1].0, [Subsample { clear: 7, encrypted: 3 }]);
         assert_eq!(seen[1].1[7..], [8, 8, 8]);
+    }
+
+    #[test]
+    fn a_protected_video_with_own_sound_waits_for_its_key() {
+        let player = player();
+        let mut state = player.lock();
+        state.codecs = 1;
+        state.set_secure();
+        state.set_video_format(1280, 720, 25.0);
+        state.configure_video(Format::H264, &[]);
+        state.plays_own_sound();
+        let session = recorder();
+        *lock(&session.answer) = drm_code::NO_KEY;
+        for n in 0..20 {
+            let crypto = crypto(&session, 4, 2);
+            assert_eq!(state.queue_secure(EsStream::Video, Some(&[0, 0, 1, 0x65, 9, 9]), Some(&crypto), n * 40_000), 0);
+        }
+        let now = Instant::now();
+        state.first_frame.taken(0, now);
+        state.first_frame.released(0, true, now);
+        assert!(state.replay_first_frames());
+        assert_eq!(state.streams[VIDEO].submitted, 0);
+        *lock(&session.answer) = drm_code::OK;
+        while state.replay_first_frames() {}
+        assert_eq!(state.streams[VIDEO].submitted, 20);
+        assert_eq!(player.error(), 0);
     }
 
     #[test]

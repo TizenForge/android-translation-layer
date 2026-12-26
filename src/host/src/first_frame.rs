@@ -5,6 +5,8 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use crate::drm::Crypto;
+
 /// An app drops a frame well within this time.
 const KEPT: Duration = Duration::from_millis(30);
 /// The player must start also for an app that gives no answer.
@@ -13,6 +15,7 @@ const LIMIT: Duration = Duration::from_secs(1);
 pub struct Packet {
     pub pts_us: i64,
     pub data: Vec<u8>,
+    pub crypto: Option<Crypto>,
     pub hdr10_plus: Vec<u8>,
 }
 
@@ -64,7 +67,7 @@ mod tests {
         let at = |ms| start + Duration::from_millis(ms);
         let mut first = FirstFrame::default();
         for n in 0..6 {
-            first.push(Packet { pts_us: n * 1000, data: Vec::new(), hdr10_plus: Vec::new() }, at(0));
+            first.push(Packet { pts_us: n * 1000, data: Vec::new(), crypto: None, hdr10_plus: Vec::new() }, at(0));
         }
         for n in 0..3 {
             first.taken(n * 1000, at(n as u64));
@@ -83,7 +86,7 @@ mod tests {
     fn an_app_that_still_drops_frames_gets_more_time() {
         let start = Instant::now();
         let mut first = FirstFrame::default();
-        first.push(Packet { pts_us: 0, data: Vec::new(), hdr10_plus: Vec::new() }, start);
+        first.push(Packet { pts_us: 0, data: Vec::new(), crypto: None, hdr10_plus: Vec::new() }, start);
         let dropped = start + Duration::from_millis(900);
         first.taken(0, dropped);
         first.released(0, false, dropped);
@@ -96,7 +99,7 @@ mod tests {
         let start = Instant::now();
         let mut first = FirstFrame::default();
         assert_eq!(first.found(start), None);
-        first.push(Packet { pts_us: 7000, data: Vec::new(), hdr10_plus: Vec::new() }, start);
+        first.push(Packet { pts_us: 7000, data: Vec::new(), crypto: None, hdr10_plus: Vec::new() }, start);
         assert_eq!(first.found(start + Duration::from_millis(900)), None);
         assert_eq!(first.found(start + LIMIT), Some(7000));
     }

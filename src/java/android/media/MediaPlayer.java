@@ -639,8 +639,7 @@ public class MediaPlayer extends PlayerBase implements SubtitleController.Listen
 			durationMs = (int)(duration / 1000);
 			return list;
 		} catch (IOException | RuntimeException e) {
-			if (list == null || list[0] == null)
-				probe.release();
+			probe.release();
 			if (list != null) {
 				for (Feed feed : list) {
 					if (feed != null && feed.extractor != probe)
