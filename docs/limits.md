@@ -173,7 +173,7 @@ ATL leaves out the parts below, because no known app needs them.
 
 ## Tizen 3 and 2
 
-The libraries of Tizen 3.0 have what ATL needs, and each check that needs no TV passes with the firmware files. No TV with Tizen 3.0 ran ATL. The .NET entry of the package cannot start there, because Mono 4.4.2 has no `netstandard.dll`. A start program in native code is separate work. UEP of such a TV refuses unsigned files on a writable mount, so the start needs root access.
+The libraries of Tizen 3.0 have what ATL needs, and each check that needs no TV passes with the firmware files. A rooted TV with Tizen 3.0 ran SmartTube on 2026-12-26 up to its home screen with live content, but the app ended when a video started. The cause is not known. The .NET entry of the package cannot start there, because Mono 4.4.2 has no `netstandard.dll`, so the package `atl-tizen3` has a start program in native code. UEP of such a TV refuses unsigned files on a writable mount, so the start needs root access.
 
 ATL does not support Tizen 2. It has X11 and no Wayland, and 355 functions of ATL are absent. No way to start the package is known.
 
