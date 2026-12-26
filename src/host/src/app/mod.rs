@@ -54,7 +54,18 @@ fn main(app: &Application) -> Result<(), Box<dyn Error>> {
     result.map_err(Into::into)
 }
 
+// The web engine and EFL take the locale of the TV from the environment with setlocale(LC_ALL, ""). A decimal comma then
+// breaks each native number parser, for example the paths of the Android animations. Android always uses a point.
+fn keep_decimal_point() {
+    if let Ok(all) = std::env::var("LC_ALL") {
+        art::set_env("LANG", &all);
+        unsafe { libc::unsetenv(c"LC_ALL".as_ptr()) };
+    }
+    art::set_env("LC_NUMERIC", "C");
+}
+
 fn start(app: &Application, data_dir: &str, resource_dir: &str) -> Result<(), String> {
+    keep_decimal_point();
     let mut session = read_session(&join(resource_dir, "session.json"))?.unwrap_or_else(|| Value::Object(Default::default()));
     // Relative paths of the wrapper point into its package, so the wrapper still works when an installer gives it another ID.
     rebase(&mut session, resource_dir);
