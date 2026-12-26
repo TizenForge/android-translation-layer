@@ -449,7 +449,7 @@ public class WebView extends AbsoluteLayout
 		if (loadState == /*WEBKIT_LOAD_STARTED*/ 0)
 			channels.pageStarted();
 		if (loadState == /*WEBKIT_LOAD_FINISHED*/ 3)
-			evaluateJavascript("document.documentElement?document.documentElement.scrollHeight:0", height -> {
+			native_evaluateJavascript(widget, "document.documentElement?document.documentElement.scrollHeight:0", height -> {
 				try {
 					contentHeight = (int)Double.parseDouble(height);
 				} catch (NumberFormatException e) {

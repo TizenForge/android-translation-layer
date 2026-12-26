@@ -235,7 +235,6 @@ void web_should_override(void *java, const char *url, const char *method, bool r
 			jstring jurl = java_string(env, u), jmethod = java_string(env, m);
 			ignore = env->CallBooleanMethod(view, env->GetMethodID(env->GetObjectClass(view), "internalShouldOverrideUrlLoading", "(Ljava/lang/String;ZZLjava/lang/String;)Z"), jurl, JNI_TRUE, (jboolean)redirect, jmethod);
 			ignore = ignore && !env->ExceptionCheck();
-			check_uncaught(env, "WebView.internalShouldOverrideUrlLoading");
 			env->DeleteLocalRef(jmethod);
 			env->DeleteLocalRef(jurl);
 			env->DeleteLocalRef(view);
@@ -253,7 +252,6 @@ void web_result(void *callback, const char *value)
 		auto cb = static_cast<jobject>(callback);
 		jstring jvalue = java_string(env, v);
 		env->CallVoidMethod(cb, env->GetMethodID(find_class(env, "android/webkit/ValueCallback"), "onReceiveValue", "(Ljava/lang/Object;)V"), jvalue);
-		check_uncaught(env, "ValueCallback.onReceiveValue");
 		env->DeleteLocalRef(jvalue);
 		env->DeleteGlobalRef(cb);
 	});
