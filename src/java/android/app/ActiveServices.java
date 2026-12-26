@@ -27,6 +27,8 @@ public final class ActiveServices {
 
 	private static final boolean FLAG_FGS_NOTIFICATION_DEFERRAL_ENABLED = true;
 	private static final boolean FLAG_FGS_NOTIFICATION_DEFERRAL_API_GATED = true;
+	/** ACTIVITY_BG_START_GRACE_PERIOD_MS of Android: an app without an activity can start one for this time. */
+	private static final long NEW_SERVICE_TIME = 10_000;
 	private static final long FGS_NOTIFICATION_DEFERRAL_INTERVAL = 10_000;
 	private static final long FGS_NOTIFICATION_DEFERRAL_EXCLUSION_TIME = 120_000;
 
@@ -52,9 +54,21 @@ public final class ActiveServices {
 	}
 
 	public static void serviceCreated(Service r) {
+		r.createTime = SystemClock.uptimeMillis();
 		synchronized (sServices) {
 			sServices.add(r);
 		}
+	}
+
+	/** The start activity of VLC finishes, and its new service then starts the player activity. */
+	static boolean hasNewService(long lastActivityStart) {
+		synchronized (sServices) {
+			for (Service r : sServices) {
+				if (r.createTime >= lastActivityStart && SystemClock.uptimeMillis() - r.createTime < NEW_SERVICE_TIME)
+					return true;
+			}
+		}
+		return false;
 	}
 
 	private static String packageName(Service r) {

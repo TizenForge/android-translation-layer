@@ -27,6 +27,7 @@ public abstract class Service extends ContextWrapper implements ComponentCallbac
 	Notification foregroundNoti;
 	int foregroundServiceType;
 	boolean isForeground;
+	long createTime;
 	long fgDisplayTime;
 	boolean mFgsNotificationDeferred;
 	boolean mFgsNotificationWasDeferred;

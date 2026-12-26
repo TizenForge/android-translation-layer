@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import com.android.server.tv.AtlTvInputManagerService;
 import com.android.server.wm.AtlWindowManagerService;
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ final class ActivityTaskSupervisor {
 	static boolean mUserLeaving;
 	static Task mLastFocusedRootTask;
 	static ActivityRecord mTopResumedActivity;
+	private static long mLastActivityStart;
 	private static int mDeferResumeCount;
 	private static boolean mInVisibilityUpdate;
 	private static int nextTaskId = 1;
@@ -97,6 +99,14 @@ final class ActivityTaskSupervisor {
 		}
 		if (focused != getFocusedRootTask())
 			mLastFocusedRootTask = focused;
+	}
+
+	/** Tells if a task without a visible activity waits for its activity, or if a service of the last activity can start one. */
+	static boolean canActivityStart() {
+		if (!isTopRootTask(home))
+			return true;
+		boolean movedToBack = mRootTasks.size() > 1;
+		return !movedToBack && ActiveServices.hasNewService(mLastActivityStart);
 	}
 
 	static boolean isTopRootTask(Task task) {
@@ -349,6 +359,7 @@ final class ActivityTaskSupervisor {
 	}
 
 	static void startSpecificActivity(ActivityRecord r, boolean andResume) {
+		mLastActivityStart = SystemClock.uptimeMillis();
 		realStartActivityLocked(r, andResume);
 	}
 

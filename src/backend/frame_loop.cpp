@@ -31,6 +31,7 @@ constexpr int64_t hidden_poll = 10000 * ms;
 constexpr int64_t held_key_poll = 10 * ms;
 // MessageQueue polls before each message. In this time after a host part, such a poll reads the looper only.
 constexpr int64_t short_poll_time = 2 * ms;
+constexpr int64_t quit_delay_us = 500000;
 constexpr int64_t frame_log_interval_us = 5000000;
 // Work before a wait of this length does not delay the next frame.
 constexpr int64_t long_wait_us = 20000;
@@ -60,6 +61,7 @@ void run_tasks(JNIEnv *env)
 		if (env->ExceptionCheck()) {
 			std::lock_guard lock(backend.tasks_lock);
 			backend.tasks.insert(backend.tasks.begin(), std::make_move_iterator(task + 1), std::make_move_iterator(tasks.end()));
+			wake();
 			return;
 		}
 	}
@@ -149,13 +151,26 @@ int64_t poll_time(int timeout_ms)
 	return wait;
 }
 
-void check_quit_when_idle()
+bool activity_can_start(JNIEnv *env)
+{
+	jclass supervisor = find_class(env, "android/app/ActivityTaskSupervisor");
+	bool result = env->CallStaticBooleanMethod(supervisor, env->GetStaticMethodID(supervisor, "canActivityStart", "()Z"));
+	check(env, "ActivityTaskSupervisor.canActivityStart");
+	return result;
+}
+
+void check_quit_when_idle(JNIEnv *env)
 {
 	if (backend.quit_at_us < 0)
 		return;
+	int64_t now = now_us();
 	if (backend.has_activity)
 		backend.quit_at_us = -1;
-	else if (now_us() >= backend.quit_at_us)
+	else if (now < backend.quit_at_us)
+		return;
+	else if (activity_can_start(env))
+		backend.quit_at_us = now + quit_delay_us;
+	else
 		backend.quit = true;
 }
 
@@ -239,7 +254,7 @@ void run_host(JNIEnv *env, Looper *looper, int timeout_ms)
 		draw_frame(env);
 	else if (surface::composite_wanted() && !composing)
 		surface::skip_composite();
-	check_quit_when_idle();
+	check_quit_when_idle(env);
 	update_method_trace(env);
 	last_host_part = surface::now_ns();
 	if (!dispatching && !composing && !backend.closing && (backend.quit || host->should_quit(host->ctx)))
@@ -303,6 +318,6 @@ void run_on_main(std::function<void(JNIEnv *)> task)
 bool on_main_thread() { return pthread_equal(pthread_self(), backend.main_thread); }
 
 // An activity often finishes before the activity that it starts is created, so an empty stack ends the app only when it stays empty.
-void request_quit_when_idle() { backend.quit_at_us = now_us() + 500000; }
+void request_quit_when_idle() { backend.quit_at_us = now_us() + quit_delay_us; }
 
 const char *app_data_dir() { return backend.data_dir.c_str(); }

@@ -107,6 +107,22 @@ in
         grep -q 'desktop: DestroyJavaVM returned 0 after' $out
         ! grep -q 'over the limit' $out
       '';
+  desktop-service-start =
+    check "desktop-service-start"
+      {
+        apk = apk {
+          name = "desktop-service-start";
+          src = ./desktop/service-start;
+        };
+        DESTROY_LIMIT_MS = 500;
+      }
+      ''
+        unshare -rn bash ${./desktop/network.sh} bash ${./desktop/run.sh} $apk run 30 > log 2>&1 || true
+        grep -a -e 'service start:' -e 'seconds are over' -e 'desktop: DestroyJavaVM' run/log.txt | tee $out
+        grep -q 'service start: player activity' $out
+        grep -q 'desktop: DestroyJavaVM returned 0 after' $out
+        ! grep -q 'seconds are over' $out
+      '';
   # The names of the fonts in fonts.xml against the files in /usr/share/fonts of Tizen 5.0 and Tizen 7.
   device-fonts = pkgs.runCommand "device-fonts" { nativeBuildInputs = [ pkgs.jdk17_headless ]; } ''
     cp ${../src/java/android/atl/AtlDeviceFonts.java} AtlDeviceFonts.java
