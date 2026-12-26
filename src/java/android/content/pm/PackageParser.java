@@ -699,7 +699,8 @@ public class PackageParser {
 	 * lib.wrapApk writes them into signers.json.
 	 */
 	private SigningDetails readInstalledSigners() throws IOException {
-		File folder = new File(mArchiveSourcePath).getParentFile();
+		// ART can run the APK through a link in another folder.
+		File folder = new File(mArchiveSourcePath).getCanonicalFile().getParentFile();
 		File file = new File(folder, "apk.json");
 		if (!file.exists())
 			file = new File(folder, "signers.json");
