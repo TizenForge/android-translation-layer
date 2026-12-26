@@ -28,12 +28,15 @@ void *real_egl()
 struct {
 	EGLDisplay display = EGL_NO_DISPLAY;
 	EGLSurface surface = EGL_NO_SURFACE;
+	// The host context stays current with this surface while an app thread owns the window.
+	EGLSurface spare = EGL_NO_SURFACE;
 	EGLContext context = EGL_NO_CONTEXT;
 	EGLConfig config = nullptr;
 	std::mutex mutex;
 	std::condition_variable changed;
 	bool wanted = false;
 	bool released = false;
+	bool app_owned = false;
 	pid_t main_thread = 0;
 } host_gl;
 
@@ -50,6 +53,7 @@ void native_gl_init()
 	REAL(eglGetCurrentContext);
 	REAL(eglQuerySurface);
 	REAL(eglChooseConfig);
+	REAL(eglCreatePbufferSurface);
 	host_gl.main_thread = gettid();
 	host_gl.display = real_eglGetCurrentDisplay();
 	host_gl.surface = real_eglGetCurrentSurface(EGL_DRAW);
@@ -58,7 +62,9 @@ void native_gl_init()
 	real_eglQuerySurface(host_gl.display, host_gl.surface, EGL_CONFIG_ID, &id);
 	EGLint attrs[] = {EGL_CONFIG_ID, id, EGL_NONE};
 	real_eglChooseConfig(host_gl.display, attrs, &host_gl.config, 1, &count);
-	LOG("EGL: host config %d (%d found)", id, count);
+	EGLint size[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+	host_gl.spare = real_eglCreatePbufferSurface(host_gl.display, host_gl.config, size);
+	LOG("EGL: host config %d (%d found)%s", id, count, host_gl.spare == EGL_NO_SURFACE ? ", no pbuffer" : "");
 }
 
 bool native_gl_active()
@@ -72,7 +78,10 @@ static bool host_window() { return host_gl.surface != EGL_NO_SURFACE; }
 static void release_window()
 {
 	REAL(eglMakeCurrent);
-	real_eglMakeCurrent(host_gl.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+	if (!real_eglMakeCurrent(host_gl.display, host_gl.spare, host_gl.spare, host_gl.context)) {
+		LOG("EGL: the main thread has no GL context without its window");
+		real_eglMakeCurrent(host_gl.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+	}
 	host_gl.released = true;
 	host_gl.changed.notify_all();
 }
@@ -84,11 +93,11 @@ bool native_gl_main_thread()
 	std::lock_guard lock(host_gl.mutex);
 	if (host_gl.wanted && !host_gl.released) {
 		release_window();
-		LOG("EGL: the app thread owns the window surface");
 	} else if (!host_gl.wanted && host_gl.released) {
-		real_eglMakeCurrent(host_gl.display, host_gl.surface, host_gl.surface, host_gl.context);
-		host_gl.released = false;
-		LOG("EGL: the main thread owns the window surface again");
+		// It fails while the surface is still current on the app thread. The next iteration tries again.
+		host_gl.released = !real_eglMakeCurrent(host_gl.display, host_gl.surface, host_gl.surface, host_gl.context);
+		if (!host_gl.released && std::exchange(host_gl.app_owned, false))
+			LOG("EGL: the main thread owns the window surface again");
 	}
 	return host_gl.released;
 }
@@ -165,6 +174,8 @@ EXPORT EGLSurface eglCreateWindowSurface(EGLDisplay display, EGLConfig config, E
 		LOG("EGL: the main thread did not release the window surface");
 		return EGL_NO_SURFACE;
 	}
+	host_gl.app_owned = true;
+	LOG("EGL: the app thread owns the window surface");
 	return host_gl.surface;
 }
 
@@ -217,14 +228,38 @@ FORWARD(EGLBoolean, eglQuerySurface, (EGLDisplay d, EGLSurface s, EGLint attr, E
 FORWARD(EGLBoolean, eglBindAPI, (EGLenum api), (api))
 FORWARD(EGLenum, eglQueryAPI, (), ())
 FORWARD(EGLBoolean, eglWaitClient, (), ())
-FORWARD(EGLBoolean, eglReleaseThread, (), ())
 FORWARD(EGLBoolean, eglSurfaceAttrib, (EGLDisplay d, EGLSurface s, EGLint attr, EGLint value), (d, s, attr, value))
 FORWARD(EGLBoolean, eglBindTexImage, (EGLDisplay d, EGLSurface s, EGLint buffer), (d, s, buffer))
 FORWARD(EGLBoolean, eglReleaseTexImage, (EGLDisplay d, EGLSurface s, EGLint buffer), (d, s, buffer))
 FORWARD(EGLBoolean, eglSwapInterval, (EGLDisplay d, EGLint interval), (d, interval))
 FORWARD(EGLContext, eglCreateContext, (EGLDisplay d, EGLConfig c, EGLContext share, const EGLint *attrs), (d, c, share, attrs))
 FORWARD(EGLBoolean, eglDestroyContext, (EGLDisplay d, EGLContext c), (d, c))
-FORWARD(EGLBoolean, eglMakeCurrent, (EGLDisplay d, EGLSurface draw, EGLSurface read, EGLContext c), (d, draw, read, c))
+
+// The main thread waits for the window surface that the app destroyed while it was current.
+static void wake_waiting_main_thread()
+{
+	if (std::lock_guard lock(host_gl.mutex); host_gl.released && !host_gl.wanted)
+		atl::request_composite();
+}
+
+EXPORT EGLBoolean eglMakeCurrent(EGLDisplay display, EGLSurface draw, EGLSurface read, EGLContext context)
+{
+	REAL(eglMakeCurrent);
+	egl_impl::own_error = EGL_SUCCESS;
+	EGLBoolean result = real_eglMakeCurrent(display, draw, read, context);
+	wake_waiting_main_thread();
+	return result;
+}
+
+EXPORT EGLBoolean eglReleaseThread()
+{
+	REAL(eglReleaseThread);
+	egl_impl::own_error = EGL_SUCCESS;
+	EGLBoolean result = real_eglReleaseThread();
+	wake_waiting_main_thread();
+	return result;
+}
+
 FORWARD(EGLContext, eglGetCurrentContext, (), ())
 FORWARD(EGLSurface, eglGetCurrentSurface, (EGLint which), (which))
 FORWARD(EGLDisplay, eglGetCurrentDisplay, (), ())
@@ -271,6 +306,7 @@ EXPORT __eglMustCastToProperFunctionPointerType eglGetProcAddress(const char *na
 #define OWN(name) {#name, (__eglMustCastToProperFunctionPointerType)name}
 		OWN(eglGetDisplay), OWN(eglGetPlatformDisplay), OWN(eglTerminate), OWN(eglChooseConfig), OWN(eglCreateWindowSurface),
 		OWN(eglCreatePlatformWindowSurface), OWN(eglDestroySurface), OWN(eglSwapBuffers), OWN(eglSwapBuffersWithDamageKHR), OWN(eglPresentationTimeANDROID),
+		OWN(eglMakeCurrent), OWN(eglReleaseThread),
 #undef OWN
 	};
 	auto found = own.find(name);

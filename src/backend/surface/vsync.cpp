@@ -89,14 +89,16 @@ void vsync_dispatch(JNIEnv *env)
 		vsync = now;
 	last_vsync = vsync;
 	std::vector<Receiver *> due;
-	for (Receiver *receiver : receivers)
-		if (receiver->scheduled.exchange(false))
-			due.push_back(receiver);
-	for (Receiver *receiver : due)
-		if (std::find(receivers.begin(), receivers.end(), receiver) != receivers.end())
-			send(env, receiver, vsync);
-	if (env->ExceptionCheck())
-		return;
+	std::copy_if(receivers.begin(), receivers.end(), std::back_inserter(due), [](Receiver *receiver) { return receiver->scheduled.load(); });
+	for (Receiver *receiver : due) {
+		// The code of an earlier receiver can remove this one.
+		if (std::find(receivers.begin(), receivers.end(), receiver) == receivers.end() || !receiver->scheduled.exchange(false))
+			continue;
+		send(env, receiver, vsync);
+		// The exception leaves the main loop, and the other receivers get the next vsync.
+		if (env->ExceptionCheck())
+			return;
+	}
 	if (RenderThread::hasInstance())
 		RenderThread::getInstance().dispatchFrameCallbacks(vsync);
 }
