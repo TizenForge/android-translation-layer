@@ -310,6 +310,7 @@ Do only the rows of the area that changed.
 - The `media.paused aac` line has the result of `media.player aac`. Its seek and its start come during a pause.
 - Each `media.after` line and the `media.after_leave` line have the result of `media.player aac`. DTS and TrueHD sound goes to the TV as PCM with 5.1 channels. A player of such sound that closes before its start must not stop the next AAC video. `media.codecs` never starts the player, and `media.leave` closes it while it prepares.
 - `display.pal_mode` is 50, and `display.pal_video` gives 100 outputs.
+- `tts.init` is 0, and `tts.events` is `[start, done]`. The value -1 comes when the app `org.tizen.tts-engine-neural` is disabled on the TV.
 - The log has `media: video colors` and no `media: no ... decoder`.
 - `dmesg` on the TV shows `__dp_crtc_set_output_res framerate:5000` during the clip with 25 frames each second.
 
