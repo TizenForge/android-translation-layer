@@ -6,6 +6,7 @@ macro_rules! log {
 
 mod art;
 mod atl;
+mod bundled;
 mod devices;
 mod frames;
 mod keyboard;
@@ -25,7 +26,15 @@ pub type Ptr = *mut c_void;
 
 static DONE: AtomicBool = AtomicBool::new(false);
 
-tizenforge_app::app_main!(main);
+/// # Safety
+/// The host gives a valid `Host`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tizenforge_app_main(host: *const tizenforge_app::Host) -> c_int {
+    unsafe {
+        bundled::start_with_libraries(&*host);
+        tizenforge_app::run(host, main)
+    }
+}
 
 fn main(app: &Application) -> Result<(), Box<dyn Error>> {
     let dirs = app.directory_info();
