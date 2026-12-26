@@ -90,6 +90,6 @@ android/media/audiofx/Visualizer *
 # The TV has no infrared transmitter.
 android/hardware/ConsumerIrManager *
 android/hardware/ConsumerIrManager$CarrierFrequencyRange *
-# ATL has no video encoder, so an app has nothing to write to a video file.
+# ATL has no video encoder, so an app has nothing to write to a video file. ImageWriter gives an encoder its pictures.
 android/media/ImageWriter *
 android/media/MediaMuxer *

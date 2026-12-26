@@ -100,7 +100,7 @@ public class RuntimeInit {
 	 * that start with different ones wait for each other forever. The zygote of Android initializes them before the app.
 	 */
 	private static void initializeCyclicClasses() {
-		String[] names = {"android.net.Uri", "android.net.Uri$Part", "android.os.StrictMode", "android.graphics.ColorSpace",
+		String[] names = {"android.net.Uri", "android.icu.number.Notation", "android.os.StrictMode", "android.graphics.ColorSpace",
 			"android.net.MacAddress", "javax.microedition.khronos.egl.EGLContext", "java.util.TimeZone", "sun.util.calendar.CalendarSystem"};
 		try {
 			for (String name : names)
