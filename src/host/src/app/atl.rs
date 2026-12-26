@@ -328,7 +328,7 @@ pub fn run(app: &Application, data_dir: &str, resource_dir: &str, session: &Valu
                 art::register_profile(env, &join(&app_data, profile), &framework_jar);
             }
             // ART looks for the boot image in ANDROID_ROOT, but the CA store of the backend is there too.
-            art::set_env("XDG_DATA_HOME", &atl_dir);
+            art::set_env("XDG_DATA_HOME", &super::fonts::data_home(&atl_dir, data_dir));
             if Path::new(&join(&atl_dir, "etc/security/cacerts")).exists() {
                 art::set_env("ANDROID_ROOT", &atl_dir);
             }

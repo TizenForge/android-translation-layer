@@ -8,6 +8,7 @@ mod art;
 mod atl;
 mod bundled;
 mod devices;
+mod fonts;
 mod frames;
 mod keyboard;
 mod loader;
