@@ -143,12 +143,7 @@ pub struct Odex {
 
 impl Odex {
     /// `splits` has the order of the class path. `seed` is the profile from the build of the wrapper, if it has one.
-    /// The published odex folders go into `folder`.
-    pub fn open(folder: &Path, apk: &Path, splits: &[String], stamp: &str, seed: &Path) -> io::Result<Self> {
-        Self::open_with_publish(folder, folder, apk, splits, stamp, seed)
-    }
-
-    /// Like [`Odex::open`], but the published folders go into `publish` and the profile and state stay in `folder`.
+    /// The published folders go into `publish`, and the profile and the state stay in `folder`.
     pub fn open_with_publish(folder: &Path, publish: &Path, apk: &Path, splits: &[String], stamp: &str, seed: &Path) -> io::Result<Self> {
         let valid = !stamp.is_empty() && stamp.bytes().all(|b| b.is_ascii_alphanumeric());
         if !valid {

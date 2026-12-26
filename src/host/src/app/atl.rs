@@ -165,7 +165,7 @@ fn without_stale_odex(
     let state = join(app_data, "odex");
     let env = std::env::var(ODEX_ROOT_ENV).ok();
     let root = root_setting(session["odex_root"].as_str(), env.as_deref());
-    let publish = select_publish_folder(Path::new(&state), &root, &app_data);
+    let publish = select_publish_folder(Path::new(&state), &root, app_data);
     let odex = match Odex::open_with_publish(Path::new(&state), &publish, Path::new(&apk), splits, found, Path::new(resource_profile)) {
         Ok(odex) => odex,
         Err(e) => {
