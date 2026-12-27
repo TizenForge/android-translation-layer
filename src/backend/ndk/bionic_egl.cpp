@@ -312,3 +312,23 @@ EXPORT __eglMustCastToProperFunctionPointerType eglGetProcAddress(const char *na
 	auto found = own.find(name);
 	return found != own.end() ? found->second : real_eglGetProcAddress(name);
 }
+
+#ifdef ATL_TV_EGL_FIRST
+/* The bionic linker searches all the host libraries for an import, and on Tizen 3 libEGL of the TV comes before this file.
+   The linker takes a function with this prefix first. */
+#define PREFER(name) EXPORT decltype(name) bionic_##name __attribute__((alias(#name)));
+PREFER(eglGetDisplay)
+PREFER(eglGetPlatformDisplay)
+PREFER(eglTerminate)
+PREFER(eglChooseConfig)
+PREFER(eglCreateWindowSurface)
+PREFER(eglCreatePlatformWindowSurface)
+PREFER(eglDestroySurface)
+PREFER(eglSwapBuffers)
+PREFER(eglSwapBuffersWithDamageKHR)
+PREFER(eglPresentationTimeANDROID)
+PREFER(eglMakeCurrent)
+PREFER(eglReleaseThread)
+PREFER(eglGetError)
+PREFER(eglGetProcAddress)
+#endif

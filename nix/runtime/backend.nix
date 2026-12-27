@@ -43,7 +43,7 @@ pkgs.stdenv.mkDerivation {
     NIX_CFLAGS_COMPILE = deps.includeFlags;
     BACKEND_FLAGS = if desktop then "-I${pkgs.ffmpeg-headless.dev}/include -DATLTV_FFMPEG_DIR='\"${pkgs.ffmpeg-headless.lib}/lib\"'"
       # The backend opens the libraries of the TV with dlopen.
-      else "-idirafter ${ffmpeg.headers}/include";
+      else "-idirafter ${ffmpeg.headers}/include${lib.optionalString tizen3 " -DATL_TV_EGL_FIRST"}";
   };
   dontConfigure = true;
   buildPhase = ''
