@@ -71,6 +71,7 @@ pkgs.stdenv.mkDerivation {
     ${lib.optionalString (!desktop) ''
       $CC $flags -c renderscript/rsCpuIntrinsics_neon_Blur.S -o renderscript/blur.o
     ''}
+    # On Tizen 3, glibc finds libEGL of the TV before this library, so the EGL functions of ATL need -Bsymbolic.
     $CXX -shared -o libtranslation_layer_main.so \
       -Wl,--whole-archive core/libcore.a -Wl,--no-whole-archive generated/*.c.o ${
         lib.optionalString (!desktop) "renderscript/blur.o"
@@ -78,7 +79,7 @@ pkgs.stdenv.mkDerivation {
       ${hwui}/lib/libhwui.a ${skia}/lib/libskia.a ${skia}/lib/libjpeg.a -L${atlHost} -l:libatl_host.so ${
         lib.optionalString desktop "-Wl,-rpath,${atlHost}"
       } \
-      -Wl,--no-undefined -Wl,--gc-sections ${lib.optionalString tizen3 "-Wl,-z,lazy "}-Wl,--version-script=${./backend.map} -Wl,-soname,libtranslation_layer_main.so ${rpath} -L${art}/lib/art -Wl,-rpath,${art}/lib/art \
+      -Wl,--no-undefined -Wl,--gc-sections ${lib.optionalString tizen3 "-Wl,-z,lazy -Wl,-Bsymbolic "}-Wl,--version-script=${./backend.map} -Wl,-soname,libtranslation_layer_main.so ${rpath} -L${art}/lib/art -Wl,-rpath,${art}/lib/art \
       -lharfbuzz -lfreetype -lpng -lwebp -lwebpdemux -lwebpmux -lz -lexpat -licuuc -licui18n -lsqlite3 -l:libgif.a -lziparchive -lbase -lcutils -llog -lEGL -lGLESv2 -ldl -lresolv${lib.optionalString (!desktop) " -lpthread -lrt"}
     ${lib.optionalString desktop ''
       $CXX $flags -w -fpermissive -I${flake.inputs.art-standalone}/libnativehelper/include/nativehelper desktop.c -o atltv-desktop \
