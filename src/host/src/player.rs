@@ -486,6 +486,11 @@ impl Player {
     pub fn error(&self) -> i32 {
         self.signals.error.load(Ordering::SeqCst)
     }
+
+    #[cfg(test)]
+    pub fn fail(&self, error: i32) {
+        self.signals.fail(error);
+    }
 }
 
 /// A codec joins the player `join`, a new player when `own` is set, or else the shared player.
@@ -645,7 +650,7 @@ pub struct State {
     pace: Pace,
     catching_up: bool,
     /// The app decodes its sound itself and plays it as PCM.
-    own_sound: bool,
+    pub(crate) own_sound: bool,
     pub(crate) first_frame: FirstFrame,
     /// The packets of `first_frame` go to the player now.
     replaying: bool,

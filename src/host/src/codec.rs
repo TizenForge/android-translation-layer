@@ -1,12 +1,13 @@
 //! The C API of android.media.MediaCodec. The JNI code of the backend reads the Java buffers and calls these functions.
 
 use std::ffi::{CStr, c_char};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Arc, Mutex};
 
 use tizenforge_media::{EsStream, MasteringDisplay, VideoColor};
 use tizenforge_system_drm::{Subsample, code};
 
+use crate::backend::{lock, log};
 use crate::drm::{self, Crypto};
 use crate::format::Format;
 use crate::player::{self, Output, Player};
@@ -18,12 +19,35 @@ pub struct Codec {
     renders: AtomicI32,
     /// The picture size that the app knows. It changes only with the player lock.
     picture: [AtomicI32; 2],
-    player: Arc<Player>,
+    player: Mutex<Arc<Player>>,
 }
 
 impl Codec {
     fn stream(&self) -> EsStream {
         self.format.stream()
+    }
+
+    fn player(&self) -> Arc<Player> {
+        lock(&self.player).clone()
+    }
+
+    /// Another app can take the player while this app is in the background. An app can then configure its stopped codec again.
+    fn replace_failed_player(&self) {
+        let mut current = lock(&self.player);
+        if current.error() == 0 {
+            return;
+        }
+        let Some(new) = player::acquire(None, false) else { return };
+        log!("media: a new player after the error {}", current.error());
+        let audio = i32::from(self.stream() == EsStream::Audio);
+        {
+            let (mut old, mut new) = (current.lock(), new.lock());
+            old.audio_codecs -= audio;
+            new.audio_codecs += audio;
+            // The app can keep its AudioTrack.
+            new.own_sound = old.own_sound;
+        }
+        player::release(&std::mem::replace(&mut *current, new));
     }
 
     /// Gives true when the size is new for the app.
@@ -55,14 +79,14 @@ unsafe extern "C" fn atltv_codec_new(name: *const c_char, join: *const Codec, ow
     let Some(format) = unsafe { CStr::from_ptr(name) }.to_str().ok().and_then(Format::of_name) else {
         return std::ptr::null_mut();
     };
-    let join = unsafe { join.as_ref() }.map(|codec| &codec.player);
-    let Some(player) = player::acquire(join, own) else {
+    let join = unsafe { join.as_ref() }.map(Codec::player);
+    let Some(player) = player::acquire(join.as_ref(), own) else {
         return std::ptr::null_mut();
     };
     if format.stream() == EsStream::Audio {
         player.lock().audio_codecs += 1;
     }
-    Box::into_raw(Box::new(Codec { format, renders: AtomicI32::new(0), picture: Default::default(), player }))
+    Box::into_raw(Box::new(Codec { format, renders: AtomicI32::new(0), picture: Default::default(), player: Mutex::new(player) }))
 }
 
 #[unsafe(no_mangle)]
@@ -72,16 +96,18 @@ unsafe extern "C" fn atltv_codec_release(codec: *mut Codec) {
     }
     let codec = unsafe { Box::from_raw(codec) };
     if codec.stream() == EsStream::Audio {
-        codec.player.lock().audio_codecs -= 1;
+        codec.player().lock().audio_codecs -= 1;
     }
-    player::release(&codec.player);
+    player::release(&codec.player());
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_set_video_format(codec: *const Codec, width: i32, height: i32, fps: f32) {
     let codec = unsafe { &*codec };
     if codec.stream() == EsStream::Video {
-        let mut state = codec.player.lock();
+        codec.replace_failed_player();
+        let player = codec.player();
+        let mut state = player.lock();
         codec.know_picture((width, height));
         state.set_video_format(width, height, fps);
     }
@@ -142,14 +168,14 @@ unsafe extern "C" fn atltv_codec_set_video_color(
 ) {
     let codec = unsafe { &*codec };
     if let Some(color) = hdr_color(codec.format, standard, transfer, range, unsafe { bytes(info, size) }) {
-        codec.player.lock().set_video_color(color);
+        codec.player().lock().set_video_color(color);
     }
 }
 
 /// The HDR10+ data of the next frame.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_set_hdr10_plus(codec: *const Codec, data: *const u8, size: usize) {
-    unsafe { &*codec }.player.lock().set_hdr10_plus(unsafe { bytes(data, size) });
+    unsafe { &*codec }.player().lock().set_hdr10_plus(unsafe { bytes(data, size) });
 }
 
 /// Gives true when the TV or ATL has a decoder on the CPU for a format that the player does not have.
@@ -163,14 +189,16 @@ unsafe extern "C" fn atltv_software_codec(name: *const c_char) -> bool {
 unsafe extern "C" fn atltv_codec_configure_audio(codec: *const Codec, csd: *const u8, size: usize, sample_rate: i32, channels: i32) {
     let codec = unsafe { &*codec };
     let csd = unsafe { bytes(csd, size) };
-    codec.player.lock().configure_audio(codec.format, csd, sample_rate, channels);
+    codec.replace_failed_player();
+    codec.player().lock().configure_audio(codec.format, csd, sample_rate, channels);
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_configure_video(codec: *const Codec, config: *const u8, size: usize) {
     let codec = unsafe { &*codec };
     let config = unsafe { bytes(config, size) };
-    let mut state = codec.player.lock();
+    let player = codec.player();
+    let mut state = player.lock();
     codec.renders.store(0, Ordering::Relaxed);
     state.configure_video(codec.format, config);
 }
@@ -179,13 +207,13 @@ unsafe extern "C" fn atltv_codec_configure_video(codec: *const Codec, config: *c
 unsafe extern "C" fn atltv_codec_queue(codec: *const Codec, data: *const u8, size: usize, pts_us: i64) -> i32 {
     let codec = unsafe { &*codec };
     let data = (!data.is_null()).then(|| unsafe { bytes(data, size) });
-    codec.player.lock().queue(codec.stream(), data, pts_us)
+    codec.player().lock().queue(codec.stream(), data, pts_us)
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_queue_config(codec: *const Codec, data: *const u8, size: usize) {
     let codec = unsafe { &*codec };
-    codec.player.lock().queue_config(codec.stream(), unsafe { bytes(data, size) });
+    codec.player().lock().queue_config(codec.stream(), unsafe { bytes(data, size) });
 }
 
 /// The `struct atltv_crypto` of src/backend/host.h. The arrays have `count` elements.
@@ -216,7 +244,7 @@ impl CryptoInfo {
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_set_secure(codec: *const Codec) {
-    unsafe { &*codec }.player.lock().set_secure();
+    unsafe { &*codec }.player().lock().set_secure();
 }
 
 #[unsafe(no_mangle)]
@@ -237,13 +265,14 @@ unsafe extern "C" fn atltv_codec_queue_secure(
     } else {
         None
     };
-    codec.player.lock().queue_secure(codec.stream(), Some(data), crypto.as_ref(), pts_us)
+    codec.player().lock().queue_secure(codec.stream(), Some(data), crypto.as_ref(), pts_us)
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_dequeue(codec: *const Codec, out: *mut CodecOutput) -> bool {
     let codec = unsafe { &*codec };
-    let mut state = codec.player.lock();
+    let player = codec.player();
+    let mut state = player.lock();
     let Some(Output { pts_us, size, flags, picture }) = state.dequeue(codec.stream()) else {
         return false;
     };
@@ -257,14 +286,15 @@ unsafe extern "C" fn atltv_codec_dequeue(codec: *const Codec, out: *mut CodecOut
 unsafe extern "C" fn atltv_codec_rendered(codec: *const Codec, render: bool, pts_us: i64, time_ns: i64) {
     let codec = unsafe { &*codec };
     if codec.stream() == EsStream::Audio {
-        codec.player.lock().audio_released();
+        codec.player().lock().audio_released();
     } else {
-        codec.player.lock().video_released(pts_us, render);
+        codec.player().lock().video_released(pts_us, render);
     }
     if !render || codec.stream() != EsStream::Video {
         return;
     }
-    let mut state = codec.player.lock();
+    let player = codec.player();
+    let mut state = player.lock();
     let mut renders = codec.renders.load(Ordering::Relaxed);
     state.rendered(&mut renders);
     codec.renders.store(renders, Ordering::Relaxed);
@@ -276,7 +306,8 @@ unsafe extern "C" fn atltv_codec_rendered(codec: *const Codec, render: bool, pts
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_flush(codec: *const Codec) {
     let codec = unsafe { &*codec };
-    let mut state = codec.player.lock();
+    let player = codec.player();
+    let mut state = player.lock();
     codec.renders.store(0, Ordering::Relaxed);
     state.flush(codec.stream());
 }
@@ -284,30 +315,31 @@ unsafe extern "C" fn atltv_codec_flush(codec: *const Codec) {
 /// The error that the player gave, or 0. An asynchronous codec reports it with onError.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_error(codec: *const Codec) -> i32 {
-    unsafe { codec.as_ref() }.map_or(0, |codec| codec.player.error())
+    unsafe { codec.as_ref() }.map_or(0, |codec| codec.player().error())
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_set_visible(codec: *const Codec, visible: bool) {
-    unsafe { &*codec }.player.lock().set_visible(visible);
+    unsafe { &*codec }.player().lock().set_visible(visible);
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_player_state(codec: *const Codec) -> i32 {
-    unsafe { codec.as_ref() }.map_or(4, |codec| codec.player.lock().player_state())
+    unsafe { codec.as_ref() }.map_or(4, |codec| codec.player().lock().player_state())
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_play(codec: *const Codec, play: bool) {
     if let Some(codec) = unsafe { codec.as_ref() } {
-        codec.player.lock().play(play);
+        codec.player().lock().play(play);
     }
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_seek(codec: *const Codec, ms: i64) {
     if let Some(codec) = unsafe { codec.as_ref() } {
-        let mut state = codec.player.lock();
+        let player = codec.player();
+        let mut state = player.lock();
         state.forget_sound();
         state.seek_player(ms.max(0));
     }
@@ -316,30 +348,56 @@ unsafe extern "C" fn atltv_codec_seek(codec: *const Codec, ms: i64) {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_set_volume(codec: *const Codec, volume: f32) {
     if let Some(codec) = unsafe { codec.as_ref() } {
-        codec.player.lock().set_gain(volume);
+        codec.player().lock().set_gain(volume);
     }
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_set_speed(codec: *const Codec, speed: f32) {
     if let Some(codec) = unsafe { codec.as_ref() } {
-        codec.player.lock().set_speed(f64::from(speed));
+        codec.player().lock().set_speed(f64::from(speed));
     }
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_take_seek(codec: *const Codec) -> i64 {
-    unsafe { codec.as_ref() }.map_or(-1, |codec| codec.player.lock().take_seek(codec.stream()))
+    unsafe { codec.as_ref() }.map_or(-1, |codec| codec.player().lock().take_seek(codec.stream()))
 }
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn atltv_codec_position(codec: *const Codec) -> i64 {
-    unsafe { codec.as_ref() }.map_or(0, |codec| codec.player.lock().playing_ms())
+    unsafe { codec.as_ref() }.map_or(0, |codec| codec.player().lock().playing_ms())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // The build for the TV has no fake player.
+    #[cfg(not(target_arch = "arm"))]
+    #[test]
+    fn a_codec_that_lost_its_player_gets_a_new_one_at_its_next_configure() {
+        // SAFETY: the name is a C string, and the codec lives until its release.
+        unsafe {
+            let codec = atltv_codec_new(c"h264".as_ptr(), std::ptr::null(), true);
+            let configure = || {
+                atltv_codec_set_video_format(codec, 1920, 1080, 30.0);
+                atltv_codec_configure_video(codec, std::ptr::null(), 0);
+            };
+            configure();
+            let first = (*codec).player();
+            configure();
+            assert!(Arc::ptr_eq(&first, &(*codec).player()));
+            first.lock().own_sound = true;
+            first.fail(crate::es::error::RECLAIMED);
+            assert_eq!(atltv_codec_error(codec), crate::es::error::RECLAIMED);
+            configure();
+            assert!(!Arc::ptr_eq(&first, &(*codec).player()));
+            assert_eq!((atltv_codec_error(codec), first.lock().codecs), (0, 0));
+            assert!((*codec).player().lock().own_sound);
+            atltv_codec_release(codec);
+        }
+    }
 
     #[test]
     fn hdr_static_info_becomes_the_colors_of_the_player() {
