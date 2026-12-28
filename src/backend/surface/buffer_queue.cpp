@@ -139,6 +139,18 @@ bool on_display(ANativeWindow *window)
 	return window && window->queue->layer && window->queue->layer->on_display();
 }
 
+void mark_video(ANativeWindow *window)
+{
+	std::lock_guard guard(lock);
+	window->queue->video = true;
+}
+
+bool had_video(ANativeWindow *window)
+{
+	std::lock_guard guard(lock);
+	return window->queue->video;
+}
+
 }
 
 enum { no_init = -19, bad_value = -22, invalid_operation = -38, format_yv12 = 0x32315659 };

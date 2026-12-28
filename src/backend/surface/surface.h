@@ -30,6 +30,8 @@ struct BufferQueue : SkRefCnt {
 	int width = 1, height = 1;
 	int format = WINDOW_FORMAT_RGBA_8888;
 	bool abandoned = false;
+	// A video codec had this queue as its output.
+	bool video = false;
 	sk_sp<SkImage> image;
 	std::function<void(SkCanvas *)> draw;
 	uint64_t frame = 0;
@@ -94,6 +96,8 @@ ANativeWindow *new_window(sk_sp<BufferQueue> queue);
 sk_sp<BufferQueue> queue_of(ANativeWindow *window);
 // True when the frames of the window go to the display, so a player or a GL renderer can take the plane of the host.
 bool on_display(ANativeWindow *window);
+void mark_video(ANativeWindow *window);
+bool had_video(ANativeWindow *window);
 jobject new_java_surface(JNIEnv *env, ANativeWindow *window);
 // The newest frame. Main thread only when the renderer draws the window.
 sk_sp<SkImage> image_of(BufferQueue &queue);

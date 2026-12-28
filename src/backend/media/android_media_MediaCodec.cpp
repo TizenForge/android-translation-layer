@@ -168,8 +168,10 @@ EXPORT void Java_android_media_MediaCodec_native_1setSurface(JNIEnv *env, jobjec
 {
 	ANativeWindow *window = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
 	const bool on_display = window && surface::on_display(window);
-	if (window)
+	if (window) {
+		surface::mark_video(window);
 		ANativeWindow_release(window);
+	}
 	atltv_codec_set_visible(codec_of(codec), on_display);
 }
 

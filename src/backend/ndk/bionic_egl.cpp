@@ -160,8 +160,10 @@ EXPORT EGLSurface eglCreateWindowSurface(EGLDisplay display, EGLConfig config, E
 		return egl_impl::create_window_pbuffer(display, config, target, attribs);
 	std::unique_lock lock(host_gl.mutex);
 	// An app can draw on two windows at a time, for example Cobalt clears its video window while it starts its
-	// main window. The second window waits for the first, else it draws in a pbuffer.
-	if (!host_gl.changed.wait_for(lock, std::chrono::seconds(1), [] { return !host_gl.wanted; })) {
+	// main window. The second window waits for the first, else it draws in a pbuffer. Cobalt also clears the window
+	// after each video. The main window is not free then, and Cobalt stands still during the wait.
+	const auto limit = std::chrono::seconds(surface::had_video(target) ? 0 : 1);
+	if (!host_gl.changed.wait_for(lock, limit, [] { return !host_gl.wanted; })) {
 		LOG("EGL: a second window surface, which draws in a pbuffer");
 		lock.unlock();
 		return egl_impl::create_window_pbuffer(display, config, target, attribs);
