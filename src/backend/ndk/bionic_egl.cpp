@@ -37,6 +37,7 @@ struct {
 	bool wanted = false;
 	bool released = false;
 	bool app_owned = false;
+	sk_sp<surface::BufferQueue> queue;
 	pid_t main_thread = 0;
 } host_gl;
 
@@ -177,6 +178,7 @@ EXPORT EGLSurface eglCreateWindowSurface(EGLDisplay display, EGLConfig config, E
 		return EGL_NO_SURFACE;
 	}
 	host_gl.app_owned = true;
+	host_gl.queue = surface::queue_of(target);
 	LOG("EGL: the app thread owns the window surface");
 	return host_gl.surface;
 }
@@ -199,6 +201,7 @@ EXPORT EGLBoolean eglDestroySurface(EGLDisplay display, EGLSurface surface)
 	}
 	std::lock_guard lock(host_gl.mutex);
 	host_gl.wanted = false;
+	host_gl.queue = nullptr;
 	host_gl.changed.notify_all();
 	atl::request_composite();
 	return EGL_TRUE;
@@ -279,6 +282,13 @@ EXPORT EGLBoolean eglSwapBuffers(EGLDisplay display, EGLSurface surface)
 	if (EGLBoolean result; egl_impl::swap_window_pbuffer(surface, &result))
 		return result;
 	swaps++;
+	if (surface == host_gl.surface) {
+		std::unique_lock lock(host_gl.mutex);
+		sk_sp<surface::BufferQueue> queue = host_gl.queue;
+		lock.unlock();
+		if (queue && surface::is_opaque(*queue))
+			egl_impl::fill_alpha();
+	}
 	if (atltv_host *host = backend_host(); host && host->app_swap)
 		host->app_swap(host->ctx, display, surface);
 	return real_eglSwapBuffers(display, surface);

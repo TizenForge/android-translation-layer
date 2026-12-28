@@ -102,6 +102,41 @@ static void encode_srgb(std::vector<uint8_t> &pixels)
 			pixels[c] = table[pixels[c]];
 }
 
+void fill_alpha()
+{
+	auto version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
+	bool numbered = version && !strncmp(version, "OpenGL ES ", 10);
+	bool es2 = numbered && version[10] >= '2', es3 = numbered && version[10] >= '3';
+	GLenum target = es3 ? GL_DRAW_FRAMEBUFFER : GL_FRAMEBUFFER;
+	GLint framebuffer = 0;
+	GLboolean mask[4];
+	GLfloat color[4];
+	if (es2)
+		glGetIntegerv(es3 ? GL_DRAW_FRAMEBUFFER_BINDING : GL_FRAMEBUFFER_BINDING, &framebuffer);
+	glGetBooleanv(GL_COLOR_WRITEMASK, mask);
+	glGetFloatv(GL_COLOR_CLEAR_VALUE, color);
+	bool scissor = glIsEnabled(GL_SCISSOR_TEST), discard = es3 && glIsEnabled(GL_RASTERIZER_DISCARD);
+
+	if (framebuffer)
+		glBindFramebuffer(target, 0);
+	if (scissor)
+		glDisable(GL_SCISSOR_TEST);
+	if (discard)
+		glDisable(GL_RASTERIZER_DISCARD);
+	glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+	glClearColor(0, 0, 0, 1);
+	glClear(GL_COLOR_BUFFER_BIT);
+
+	glClearColor(color[0], color[1], color[2], color[3]);
+	glColorMask(mask[0], mask[1], mask[2], mask[3]);
+	if (discard)
+		glEnable(GL_RASTERIZER_DISCARD);
+	if (scissor)
+		glEnable(GL_SCISSOR_TEST);
+	if (framebuffer)
+		glBindFramebuffer(target, framebuffer);
+}
+
 static sk_sp<SkImage> read_back(const WindowPbuffer &pbuffer)
 {
 	const int width = pbuffer.width, height = pbuffer.height, format = pbuffer.format;
@@ -161,6 +196,8 @@ bool swap_window_pbuffer(EGLSurface surface, EGLBoolean *result)
 			return true;
 		}
 	}
+	if (surface::is_opaque(*pbuffer.queue))
+		fill_alpha();
 	pbuffer.queue->post(read_back(pbuffer), pbuffer.presentation_time);
 	if (wait > 0) {
 		timespec time{0, long(wait)};

@@ -80,7 +80,7 @@ void Transaction::apply()
 namespace {
 
 // The bits of SurfaceControl.java.
-enum { create_hidden = 0x4, kind_mask = 0xf0000, kind_color = 0x20000, kind_container = 0x80000, flag_hidden = 1 };
+enum { create_hidden = 0x4, create_opaque = 0x400, kind_mask = 0xf0000, kind_color = 0x20000, kind_container = 0x80000, flag_hidden = 1, flag_opaque = 2 };
 
 Transaction &transaction(jlong value) { return *ptr<Transaction>(value); }
 
@@ -101,6 +101,7 @@ CONTROL(jlong, nativeCreate)(JNIEnv *env, jclass, jobject, jstring name, jint wi
 	std::lock_guard guard(surface::lock);
 	layer->kind = (flags & kind_mask) == kind_color ? LayerKind::color : (flags & kind_mask) == kind_container ? LayerKind::container : LayerKind::buffer;
 	layer->hidden = flags & create_hidden;
+	layer->opaque = flags & create_opaque;
 	if (layer->kind == LayerKind::buffer && width > 0 && height > 0) {
 		BufferQueue *queue = layer->buffers();
 		queue->width = width;
@@ -264,6 +265,8 @@ CONTROL(void, nativeSetFlags)(JNIEnv *, jclass, jlong tx, jlong layer, jint flag
 {
 	if (mask & flag_hidden)
 		add(tx, layer, [hidden = bool(flags & flag_hidden)](Layer &l) { l.hidden = hidden; });
+	if (mask & flag_opaque)
+		add(tx, layer, [opaque = bool(flags & flag_opaque)](Layer &l) { l.opaque = opaque; });
 }
 
 CONTROL(void, nativeSetWindowCrop)(JNIEnv *, jclass, jlong tx, jlong layer, jint left, jint top, jint right, jint bottom)

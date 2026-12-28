@@ -28,6 +28,8 @@ EGLSurface create_window_pbuffer(EGLDisplay display, EGLConfig config, ANativeWi
 bool swap_window_pbuffer(EGLSurface surface, EGLBoolean *result);
 bool set_presentation_time(EGLSurface surface, int64_t time);
 void forget_window_pbuffer(EGLSurface surface);
+// Sets the alpha of the current window surface to 1, because an app can leave any alpha in an opaque window.
+void fill_alpha();
 
 // The error of a call that did not reach the real library. The next call replaces it.
 extern thread_local EGLint own_error;

@@ -151,6 +151,12 @@ bool had_video(ANativeWindow *window)
 	return window->queue->video;
 }
 
+bool is_opaque(const BufferQueue &queue)
+{
+	std::lock_guard guard(lock);
+	return queue.layer && queue.layer->opaque;
+}
+
 }
 
 enum { no_init = -19, bad_value = -22, invalid_operation = -38, format_yv12 = 0x32315659 };

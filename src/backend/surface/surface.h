@@ -70,6 +70,8 @@ struct Layer : SkRefCnt {
 	float alpha = 1;
 	float corner_radius = 0;
 	bool hidden = false;
+	// The composer ignores the alpha of the pixels.
+	bool opaque = false;
 	SkIRect crop = SkIRect::MakeEmpty();
 	SkColor4f color{0, 0, 0, 1};
 	sk_sp<BufferQueue> queue;
@@ -98,6 +100,7 @@ sk_sp<BufferQueue> queue_of(ANativeWindow *window);
 bool on_display(ANativeWindow *window);
 void mark_video(ANativeWindow *window);
 bool had_video(ANativeWindow *window);
+bool is_opaque(const BufferQueue &queue);
 jobject new_java_surface(JNIEnv *env, ANativeWindow *window);
 // The newest frame. Main thread only when the renderer draws the window.
 sk_sp<SkImage> image_of(BufferQueue &queue);
