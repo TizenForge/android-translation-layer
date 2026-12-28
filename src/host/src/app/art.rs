@@ -6,12 +6,16 @@ use serde_json::Value;
 use std::ffi::CString;
 use std::ffi::{c_char, c_int};
 use std::os::fd::{AsRawFd, OwnedFd};
+use std::path::Path;
 use std::ptr;
 use std::time::Instant;
 
 const JNI_VERSION_1_6: c_int = 0x0001_0006;
 const STACK_SIZE: usize = 16 << 20;
 const LOG_LIMIT: u64 = 4 << 20;
+// Below this free space, for example on Tizen 3 with 60 MB, the logs of a few apps can fill the disk.
+const LOW_DISK: u64 = 200 << 20;
+const LOW_DISK_LOG_LIMIT: u64 = 1 << 20;
 const FIND_CLASS: usize = 6;
 const EXCEPTION_DESCRIBE: usize = 16;
 const GET_STATIC_METHOD_ID: usize = 113;
@@ -100,6 +104,9 @@ pub fn dex2oat(data_dir: &str, session: &Value) -> std::io::Result<Vec<String>> 
 
 fn open_log(path: &str) {
     tizenforge_app::logger::keep_previous(path.as_ref());
+    if low_disk(path) {
+        remove_old_logs(path);
+    }
     let Ok(file) = std::fs::File::create(path) else { return };
     let file = OwnedFd::from(file);
     let copy = file.try_clone();
@@ -109,10 +116,24 @@ fn open_log(path: &str) {
     }
 }
 
-// An app that logs in a loop must not fill the TV disk, so the log keeps at most six parts of 4 MiB.
+fn low_disk(path: &str) -> bool {
+    let folder = Path::new(path).parent().unwrap_or(Path::new("/"));
+    crate::odex::free_space(folder).is_ok_and(|free| free < LOW_DISK)
+}
+
+// Keeps the parts .1 and .2.
+fn remove_old_logs(path: &str) {
+    for part in 3..=5 {
+        let _ = std::fs::remove_file(format!("{path}.{part}"));
+    }
+}
+
+// An app that logs in a loop must not fill the TV disk, so the log keeps at most six parts of 4 MiB, or three parts of 1 MiB
+// on a disk with little free space.
 pub fn rotate_log(data_dir: &str) {
     let path = join(data_dir, "art.log");
-    if std::fs::metadata(&path).is_ok_and(|m| m.len() > LOG_LIMIT) {
+    let size = std::fs::metadata(&path).map_or(0, |m| m.len());
+    if size > LOG_LIMIT || (size > LOW_DISK_LOG_LIMIT && low_disk(&path)) {
         open_log(&path);
     }
 }
@@ -279,5 +300,25 @@ pub unsafe fn set_default_time_zone(env: Env, zone: &str) {
             exception_describe(env);
             log!("art: TimeZone.setDefault({zone}) failed");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remove_old_logs_keeps_the_newest_parts() {
+        let dir = std::env::temp_dir().join(format!("atl-logs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("art.log");
+        for name in ["art.log", "art.log.1", "art.log.2", "art.log.3", "art.log.5", "other.log.3"] {
+            std::fs::write(dir.join(name), "x").unwrap();
+        }
+        remove_old_logs(path.to_str().unwrap());
+        let mut left: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, ["art.log", "art.log.1", "art.log.2", "other.log.3"]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
