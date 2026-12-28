@@ -44,7 +44,7 @@ fn is_static(path: &Path) -> Result<bool> {
     }
     let mut tables = vec![0; usize::from(u16::from_be_bytes([header[4], header[5]])) * 16];
     file.read_exact(&mut tables)?;
-    Ok(tables.chunks_exact(16).all(|table| &table[..4] != b"fvar"))
+    Ok(tables.as_chunks::<16>().0.iter().all(|table| &table[..4] != b"fvar"))
 }
 
 #[cfg(test)]
