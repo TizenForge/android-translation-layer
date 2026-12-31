@@ -801,18 +801,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, Wi
 
 	void atlStartActivity(Intent intent, String who, int requestCode, Bundle options) {
 		final ActivityOptions launchOptions = options != null ? new ActivityOptions(options) : null;
-		if (Intent.ACTION_CHOOSER.equals(intent.getAction()) && intent.getParcelableExtra(Intent.EXTRA_INTENT) instanceof Intent) {
-			// there is no chooser UI, so start the only match as if the user picked it
-			Intent target = (Intent)intent.getParcelableExtra(Intent.EXTRA_INTENT);
-			if (target.getComponent() == null && !(target.getPackage() == null && (Intent.ACTION_SEND.equals(target.getAction()) || ContextImpl.isWebIntent(target)))) {
-				ResolveInfo info = getPackageManager().resolveActivity(target, PackageManager.MATCH_DEFAULT_ONLY);
-				if (info != null) {
-					target = new Intent(target);
-					target.setComponent(new ComponentName(info.activityInfo.applicationInfo.packageName, info.activityInfo.name));
-				}
-			}
-			intent = target;
-		}
+		intent = ContextImpl.unwrapChooser(intent, getPackageManager());
 		intent = AtlSystemActivities.withoutPackage(intent);
 		if (AtlTizenApps.start(intent) || AtlTvInputManagerService.start(intent)) {
 			if (requestCode >= 0)

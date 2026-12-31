@@ -43,6 +43,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutManager;
 import android.content.pm.verify.domain.DomainVerificationManager;
 import android.content.res.AssetManager;
@@ -621,12 +622,44 @@ public final class ContextImpl extends Context {
 		return intent.getAction() != null && intent.getAction().startsWith("android.settings.");
 	}
 
+	// A filter that only names a scheme takes no typed intent, so a browser takes no video or audio.
+	private static boolean isWebType(String type) {
+		if (TextUtils.isEmpty(type))
+			return true;
+		int semicolon = type.indexOf(';');
+		if (semicolon >= 0)
+			type = type.substring(0, semicolon);
+		type = type.trim();
+		return type.isEmpty() || "*/*".equals(type) || "text/html".equalsIgnoreCase(type)
+		    || "text/plain".equalsIgnoreCase(type);
+	}
+
 	// AOSP gives a web intent only to browsers and to apps that the user approved for the domain.
 	public static boolean isWebIntent(Intent intent) {
 		Uri data = intent.getData();
 		return Intent.ACTION_VIEW.equals(intent.getAction()) && data != null
 		    && ("http".equals(data.getScheme()) || "https".equals(data.getScheme()))
-		    && !TextUtils.isEmpty(data.getHost());
+		    && !TextUtils.isEmpty(data.getHost()) && isWebType(intent.getType());
+	}
+
+	// The TV has no chooser, so start the one match of the chooser as if the user picked it.
+	static Intent unwrapChooser(Intent intent, PackageManager pm) {
+		if (!Intent.ACTION_CHOOSER.equals(intent.getAction()))
+			return intent;
+		Bundle extras = intent.getExtras();
+		Object extra = extras != null ? extras.get(Intent.EXTRA_INTENT) : null;
+		if (!(extra instanceof Intent))
+			return intent;
+		Intent target = (Intent)extra;
+		if (target.getComponent() == null && !(target.getPackage() == null
+		    && (Intent.ACTION_SEND.equals(target.getAction()) || isWebIntent(target)))) {
+			ResolveInfo info = pm.resolveActivity(target, PackageManager.MATCH_DEFAULT_ONLY);
+			if (info != null && info.activityInfo != null) {
+				target = new Intent(target);
+				target.setComponent(new ComponentName(info.activityInfo.applicationInfo.packageName, info.activityInfo.name));
+			}
+		}
+		return target;
 	}
 
 	@Override
@@ -648,9 +681,7 @@ public final class ContextImpl extends Context {
 
 	void atlStartActivity(Intent intent, Bundle options) {
 		final ActivityOptions launchOptions = options != null ? new ActivityOptions(options) : null;
-		if (intent.getAction() != null && intent.getAction().equals("android.intent.action.CHOOSER")) {
-			intent = (Intent)intent.getExtras().get("android.intent.extra.INTENT");
-		}
+		intent = unwrapChooser(intent, getPackageManager());
 		intent = AtlSystemActivities.withoutPackage(intent);
 		if (AtlTizenApps.start(intent) || AtlTvInputManagerService.start(intent))
 			return;

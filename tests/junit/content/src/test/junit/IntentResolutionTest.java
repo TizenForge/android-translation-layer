@@ -52,6 +52,9 @@ public class IntentResolutionTest extends InstrumentationTestCase {
 	public static class WebActivity extends ResultActivity {
 	}
 
+	public static class VideoActivity extends ResultActivity {
+	}
+
 	public static class ShareActivity extends ResultActivity {
 	}
 
@@ -118,6 +121,20 @@ public class IntentResolutionTest extends InstrumentationTestCase {
 		assertNull(own(new Intent("test.junit.NO_DEFAULT")).resolveActivity(packages()));
 	}
 
+	public void testMalformedChooserDoesNotCrash() {
+		Intent[] choosers = {
+			new Intent(Intent.ACTION_CHOOSER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+			new Intent(Intent.ACTION_CHOOSER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(Intent.EXTRA_INTENT, "not an intent"),
+		};
+		for (Intent chooser : choosers) {
+			try {
+				context().startActivity(chooser);
+			} catch (ActivityNotFoundException expected) {
+				// ATL has no chooser and no target to start.
+			}
+		}
+	}
+
 	public void testSystemPagesResolve() {
 		Intent[] intents = {
 			new Intent(android.provider.Settings.ACTION_SETTINGS),
@@ -132,6 +149,24 @@ public class IntentResolutionTest extends InstrumentationTestCase {
 			assertNotNull(info.loadLabel(packages()));
 			assertFalse(packages().queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).isEmpty());
 		}
+	}
+
+	public void testTypedVideoIntentReachesItsActivity() {
+		Intent video = new Intent(Intent.ACTION_VIEW)
+		    .setDataAndType(Uri.parse("http://junit.example.com/video"), "video/*");
+		List<ResolveInfo> infos = packages().queryIntentActivities(video, PackageManager.MATCH_DEFAULT_ONLY);
+		boolean found = false;
+		for (ResolveInfo info : infos)
+			found |= VideoActivity.class.getName().equals(info.activityInfo.name);
+		assertTrue(found);
+
+		Intent[] webIntents = {
+			new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("http://junit.example.com/page"), "text/html"),
+			new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("http://junit.example.com/page"), "*/*"),
+			web("junit.example.com"),
+		};
+		for (Intent intent : webIntents)
+			assertFalse(packages().queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).isEmpty());
 	}
 
 	public void testServiceOfAnotherPackageIsNotFound() {
