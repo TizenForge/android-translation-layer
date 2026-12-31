@@ -37,6 +37,16 @@
     <data android:host="junit.example.com" />
   </intent-filter>
 </activity>
+<activity android:name="test.junit.IntentResolutionTest$VideoActivity" android:exported="true">
+  <intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="http" />
+    <data android:scheme="https" />
+    <data android:mimeType="video/*" />
+  </intent-filter>
+</activity>
 <activity android:name="test.junit.IntentResolutionTest$ShareActivity" android:exported="true">
   <intent-filter>
     <action android:name="android.intent.action.SEND" />
