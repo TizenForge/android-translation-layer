@@ -264,6 +264,11 @@ pub fn run(app: &Application, data_dir: &str, resource_dir: &str, session: &Valu
     options.push(cstring(&format!("-Djava.library.path={lib_dir}:{app_lib}:{art_lib}")));
     options.push(cstring(&format!("-Datl.app.library.path={lib_dir}:{app_lib}:{art_lib}")));
     options.push(cstring(&format!("-Datl.app.library.dir={app_lib}")));
+    // A wrapper extracts the native libraries into app_lib, but a modern APK declares extractNativeLibs="false".
+    // The framework needs to know that the libraries are there, or it gives the app an empty nativeLibraryDir.
+    if crate::paths::has_extracted_libraries(&app_lib) {
+        options.push(cstring("-Datl.app.libraries.extracted=true"));
+    }
     options.push(cstring(&format!("-Datl.font.dir={}", join(&atl_dir, "fonts"))));
     if let Some(zone) = time_zone() {
         options.push(cstring(&format!("-Duser.timezone={zone}")));

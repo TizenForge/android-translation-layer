@@ -2031,9 +2031,10 @@ public class PackageParser {
 			ai.flags |= ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC;
 		}
 
+		// The packer of a wrapper extracts the libraries into its own folder and keeps the manifest of the APK.
 		if (sa.getBoolean(
 			com.android.internal.R.styleable.AndroidManifestApplication_extractNativeLibs,
-			true)) {
+			true) || "true".equals(System.getProperty("atl.app.libraries.extracted"))) {
 			ai.flags |= ApplicationInfo.FLAG_EXTRACT_NATIVE_LIBS;
 		}
 

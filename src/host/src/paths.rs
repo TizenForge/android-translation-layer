@@ -30,9 +30,14 @@ pub fn find_library(name: &str, dirs: &[String]) -> Option<String> {
     dirs.iter().map(|dir| format!("{}/{}", dir.trim_end_matches('/'), name)).find(|path| std::path::Path::new(path).is_file())
 }
 
+/// Whether a wrapper extracted a native library of the app into its library folder.
+pub fn has_extracted_libraries(folder: &str) -> bool {
+    std::fs::read_dir(folder).is_ok_and(|entries| entries.flatten().any(|entry| entry.file_name().to_string_lossy().ends_with(".so")))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{find_library, package_roots, shared_apk_folder};
+    use super::{find_library, has_extracted_libraries, package_roots, shared_apk_folder};
 
     #[test]
     fn the_package_roots_cover_tizen_3_and_later() {
@@ -62,5 +67,19 @@ mod tests {
     #[test]
     fn an_absent_package_has_no_apk_folder() {
         assert!(shared_apk_folder("org.example.absent.package.invalid").is_none());
+    }
+
+    #[test]
+    fn a_library_folder_is_known_by_its_libraries() {
+        let base = std::env::temp_dir().join(format!("atl-paths-libs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        assert!(!has_extracted_libraries(&base.to_string_lossy()));
+        std::fs::create_dir_all(&base).unwrap();
+        assert!(!has_extracted_libraries(&base.to_string_lossy()));
+        std::fs::write(base.join("readme"), b"x").unwrap();
+        assert!(!has_extracted_libraries(&base.to_string_lossy()));
+        std::fs::write(base.join("libapp.so"), b"x").unwrap();
+        assert!(has_extracted_libraries(&base.to_string_lossy()));
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
