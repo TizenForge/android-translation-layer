@@ -98,3 +98,4 @@
     <data android:mimeType="text/plain" />
   </intent-filter>
 </service>
+<activity android:name="test.junit.ImplicitIntentTest$Caller" />

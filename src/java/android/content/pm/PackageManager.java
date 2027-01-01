@@ -2747,7 +2747,26 @@ public class PackageManager {
 		    && intent.getScheme() == null && resolveType(intent) == null)
 			return null;
 		List<ResolveInfo> infos = resolveActivities(pkg.activities, intent, flags);
-		return infos.isEmpty() ? AtlSystemActivities.resolve(intent, flags) : infos.get(0);
+		if (!infos.isEmpty())
+			return infos.get(0);
+		ResolveInfo system = AtlSystemActivities.resolve(intent, flags);
+		if (system != null)
+			return system;
+		List<ResolveInfo> others = otherAppActivities(intent, flags);
+		return others.isEmpty() ? null : others.get(0);
+	}
+
+	/**
+	 * The activities of the other Android apps that take an implicit intent. The app sees these packages as its queries allow.
+	 * startActivity does not use this, because Android starts an implicit intent in an app that the caller does not see.
+	 */
+	private static List<ResolveInfo> otherAppActivities(Intent intent, int flags) {
+		if (intent.getComponent() != null || intent.getPackage() != null
+		    || Intent.ACTION_MAIN.equals(intent.getAction()) || ContextImpl.isWebIntent(intent))
+			return Collections.emptyList();
+		if (intent.getAction() == null && intent.getScheme() == null && resolveType(intent) == null)
+			return Collections.emptyList();
+		return activities(AtlTizenApps.androidPackages(), intent, flags);
 	}
 
 	// The framework starts the first activity before the application exists.
@@ -2908,6 +2927,8 @@ public class PackageManager {
 		if (Intent.ACTION_MAIN.equals(intent.getAction()) && packageName == null) {
 			for (PackageParser.Package app : AtlTizenApps.packages())
 				infos.addAll(resolveActivities(app.activities, intent, flags));
+		} else {
+			infos.addAll(otherAppActivities(intent, flags));
 		}
 		return infos;
 	}

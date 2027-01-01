@@ -219,6 +219,7 @@ Binder, services, content providers, broadcasts and the rights to documents work
 - `AtlTizenApps` gives the apps of the TV as Android packages. A launcher sees all of them. Another app sees the Android apps that its `<queries>` name, as on Android 11 and later. An app that targets an API level below 30 sees all Android apps.
 - A launch intent starts the Tizen app through `AppControl`.
 - `AtlTizenApps.start` opens one activity of an Android app. It writes the intent as one text with `Intent.toUri` and sends it as the extra `atltv_intent` of an `AppControl`. The text has the action, the URI, the MIME type, the categories, the flags and the simple extras: a text, a number, a character or a boolean. A Jellyfin card in a launcher needs this, because it names the film in the extra `ItemId`.
+- An implicit intent that this app and the ATL pages do not take goes to the best activity of another installed Android wrapper, when the intent is not `ACTION_MAIN` or a web link. `queryIntentActivities` and `resolveActivity` return the matches of the apps that `<queries>` show; `startActivity` starts an app that this app does not see, as on Android. The first match starts, because ATL has no chooser. A `content` URI, a `ClipData` and extras that are not simple still fail.
 - All apps open one [TV database](#tv-database) for the channels and the Watch Next programs.
 - `PackageInstaller` asks the System service of `tizenforge/system` to install an app, see [Installs from an app](#installs-from-an-app).
 
