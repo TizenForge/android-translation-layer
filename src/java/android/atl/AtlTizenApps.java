@@ -1,6 +1,7 @@
 package android.atl;
 
 import android.app.Application;
+import android.app.ContextImpl;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.ContentResolver;
@@ -374,7 +375,9 @@ public final class AtlTizenApps {
 			return true;
 		}
 		String packageName = component != null ? component.getPackageName() : intent.getPackage();
-		if (packageName == null || packageName.equals(AtlLoadedApp.getPrimaryApplication().pkg.packageName))
+		if (packageName == null)
+			return startImplicit(intent);
+		if (packageName.equals(AtlLoadedApp.getPrimaryApplication().pkg.packageName))
 			return false;
 		Entry entry = all().get(packageName);
 		if (entry == null)
@@ -390,6 +393,33 @@ public final class AtlTizenApps {
 			return false;
 		Slog.i(TAG, "start " + packageName);
 		native_launch(entry.tizenId);
+		return true;
+	}
+
+	/**
+	 * Starts the best activity of another installed Android app for an implicit intent. This app and the pages of ATL keep the
+	 * intents that they take, the caller resolves the intent of this app. A share is for the other apps, as on Android.
+	 */
+	private static boolean startImplicit(Intent intent) {
+		if (Intent.ACTION_MAIN.equals(intent.getAction()) || ContextImpl.isWebIntent(intent))
+			return false;
+		if (AtlSystemActivities.resolve(intent, PackageManager.MATCH_DEFAULT_ONLY) != null)
+			return false;
+		if (!Intent.ACTION_SEND.equals(intent.getAction())
+		    && !PackageManager.activities(Collections.singletonList(AtlLoadedApp.getPrimaryApplication().pkg), intent, PackageManager.MATCH_DEFAULT_ONLY).isEmpty())
+			return false;
+		ArrayList<PackageParser.Package> packages = new ArrayList<>();
+		for (Entry entry : all().values()) {
+			if (entry.android)
+				packages.add(entry.app().pkg);
+		}
+		List<ResolveInfo> matches = PackageManager.activities(packages, intent, PackageManager.MATCH_DEFAULT_ONLY);
+		if (matches.isEmpty())
+			return false;
+		Entry entry = all().get(matches.get(0).activityInfo.packageName);
+		if (entry == null || !entry.android)
+			return false;
+		send(entry.tizenId, entry.app().pkg, intent);
 		return true;
 	}
 
