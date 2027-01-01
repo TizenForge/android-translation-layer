@@ -4,6 +4,10 @@
 //! and `<stamp>` the `odex-stamp` of the ATL package. One rename publishes a complete folder, so a start of the app never
 //! sees a part. The session field `odex_root` or the environment variable `ATL_ODEX_ROOT` can move the published folders
 //! to a USB drive; the profile and the compile always stay in the internal app data folder.
+//!
+//! The first compile of an app that has no profile yet uses the filter `verify`. The filter needs no profile and only
+//! verifies the classes, which is most of the gain of an odex file with a fraction of the time and disk. A later start
+//! then uses verified classes. As soon as the profile has 2 KB, the next compile uses `speed-profile` with the profile.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -21,7 +25,8 @@ const GOOD_RUN: Duration = Duration::from_secs(20);
 /// After this number of starts in a row without a good run, the odex files can be the cause.
 const BAD_STARTS: u64 = 3;
 const MAX_FAILURES: usize = 3;
-/// The profile of a run that did not get past the first screen is not worth a compile.
+/// The profile of a run that did not get past the first screen is not worth a compile with it. Below this size the first
+/// compile uses `verify` without a profile.
 const MIN_PROFILE: u64 = 2048;
 const MIN_FREE: u64 = 200 << 20;
 /// Home and the next app start first.
@@ -76,15 +81,35 @@ const CONTEXT: &str = "--class-loader-context=PCL[]";
 
 /// The end of the app closes the pipe at stdin, also after a crash. dex2oat writes its files to the disk before it ends.
 /// ART accepts the odex file of a split only with the APKs before it in the stored class path.
+/// `VERIFY=1` when there is no published folder yet: a profile below `MIN_PROFILE` then compiles with the filter
+/// `verify` and without `--profile-file`, because dex2oat fails to load an empty profile. `record` is the profile size
+/// that `sizes` keeps: `0` for a verify compile, so that the next compile waits for `MIN_PROFILE` bytes again.
 const SCRIPT: &str = r#"
 compile() {
-  files= links= sizes=$size
+  if [ "$mode" = verify ]; then
+    n=$#
+    while [ "$n" -gt 0 ]; do
+      arg=$1
+      shift
+      n=$((n - 1))
+      case $arg in
+        --compiler-filter=*) arg=--compiler-filter=verify ;;
+      esac
+      set -- "$@" "$arg"
+    done
+  fi
+  files= links= sizes=$record
   IFS=:
   for name in $NAMES; do
     odex=tmp/oat/arm/${name%.apk}.odex link=$PUBLISH/$TARGET/$name
     ln -s "$APKS/$name" "tmp/$name" || return
-    "$@" --profile-file="$PROFILE" --dex-file="$APKS/$name" --dex-location="$link" --oat-file="$odex" \
-      --class-loader-context="PCL[$files]$PARENT" --stored-class-loader-context="PCL[$links]$PARENT" || return
+    if [ "$mode" = verify ]; then
+      "$@" --dex-file="$APKS/$name" --dex-location="$link" --oat-file="$odex" \
+        --class-loader-context="PCL[$files]$PARENT" --stored-class-loader-context="PCL[$links]$PARENT" || return
+    else
+      "$@" --profile-file="$PROFILE" --dex-file="$APKS/$name" --dex-location="$link" --oat-file="$odex" \
+        --class-loader-context="PCL[$files]$PARENT" --stored-class-loader-context="PCL[$links]$PARENT" || return
+    fi
     [ -s "$odex" ] || return
     sizes="$sizes $(wc -c < "$odex")"
     files=$files${files:+:}$APKS/$name links=$links${links:+:}$link
@@ -94,13 +119,24 @@ compile() {
 read -r _
 sleep "$DELAY"
 cd "$FOLDER" || exit
-size=$(wc -c < "$PROFILE") || exit
-[ "$size" -ge "$MIN_PROFILE" ] || exit
+size=0
+[ ! -r "$PROFILE" ] || size=$(wc -c < "$PROFILE") || exit
+if [ "$size" -ge "$MIN_PROFILE" ]; then
+  mode=profile; record=$size
+elif [ "$VERIFY" = 1 ]; then
+  mode=verify; record=0
+else
+  exit
+fi
 [ ! -e "$TARGET" ] && [ ! -e "$PUBLISH/$TARGET" ] || exit
 build() {
   rm -rf tmp
   mkdir -p tmp/oat/arm || exit
-  echo "compile $TARGET with a profile of $size bytes"
+  if [ "$mode" = verify ]; then
+    echo "verify $TARGET without a profile"
+  else
+    echo "compile $TARGET with a profile of $size bytes"
+  fi
   compile "$@" && return
   echo "dex2oat failed"
   echo "$KEY" >> failures
@@ -225,7 +261,9 @@ impl Odex {
         for current in candidates {
             let Some(size) = self.complete_size(&current) else { continue };
             self.append("starts", ".")?;
-            self.min_profile = size + size / 4;
+            // The first token of `sizes` is the profile size at the compile. A verify compile writes 0 there, so the
+            // next compile with the profile waits for `MIN_PROFILE` bytes.
+            self.min_profile = (size + size / 4).max(MIN_PROFILE);
             self.apk = Some(current.join(&self.names[0]));
             self.current = Some(current);
             return Ok(());
@@ -323,6 +361,9 @@ impl Odex {
         if failures.lines().filter(|key| *key == self.key).count() >= MAX_FAILURES || free_space(&self.folder)? < MIN_FREE {
             return Ok(None);
         }
+        // Without a published folder of this key, the compile is the first one for the APK: a profile below
+        // `MIN_PROFILE` compiles with the filter `verify` and without a profile file.
+        let verify = if self.apk.is_some() { "0" } else { "1" };
         // The log is also the lock. The script and dex2oat keep it until they end.
         let log = File::options().create(true).append(true).open(self.folder.join("log"))?;
         if unsafe { libc::flock(log.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
@@ -342,6 +383,7 @@ impl Odex {
             .env("PUBLISH", &self.publish)
             .env("PROFILE", &self.profile)
             .env("MIN_PROFILE", self.min_profile.to_string())
+            .env("VERIFY", verify)
             .env("SIZES", SIZES)
             .env("TARGET", format!("{}-{}", self.key, self.number + 1))
             .env("KEY", &self.key)
@@ -616,7 +658,7 @@ mod tests {
             let odex = self.open_with(stamp, publish);
             odex.clean().unwrap();
             fs::write(&odex.profile, vec![0; profile]).unwrap();
-            let command = ["sh", "-c", dex2oat, "dex2oat", "--class-loader-context=PCL[];PCL[framework.jar]"].map(String::from);
+            let command = dex2oat_command(dex2oat);
             drop(odex.spawn(&command, "0").unwrap());
             self.wait();
             odex
@@ -637,6 +679,14 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    /// The command that `art::dex2oat` gives the script: the binary, the filter of `deviceOptions` and the parent context
+    /// that the host takes out of the options.
+    fn dex2oat_command(script: &str) -> Vec<String> {
+        ["sh", "-c", script, "dex2oat", "--class-loader-context=PCL[];PCL[framework.jar]", "--compiler-filter=speed-profile"]
+            .map(String::from)
+            .to_vec()
     }
 
     #[test]
@@ -718,8 +768,6 @@ mod tests {
     #[test]
     fn only_a_larger_profile_compiles_again() {
         let folder = Folder::new("larger");
-        assert!(folder.run("a", 100, DEX2OAT_OK).apk.is_none());
-        assert!(folder.open("a").apk.is_none());
         folder.run("a", 4000, DEX2OAT_OK);
         let first = folder.run("a", 4100, DEX2OAT_OK).apk.unwrap();
         fs::remove_file(folder.0.join("odex/starts")).unwrap();
@@ -728,6 +776,54 @@ mod tests {
         assert!(second.apk.as_ref().unwrap() != &first);
         second.clean().unwrap();
         assert!(!first.exists() && second.apk.unwrap().exists());
+    }
+
+    #[test]
+    fn a_small_profile_compiles_with_verify_without_a_profile_file() {
+        let folder = Folder::new("verify");
+        let args = folder.0.join("args");
+        let record = format!(
+            r#"for arg; do case $arg in --oat-file=*) echo code > "${{arg#*=}}";; esac; done; printf '%s\n' "$@" > "{}""#,
+            args.display()
+        );
+        let list = |args: &Path| fs::read_to_string(args).unwrap();
+        let has = |args: &str, line: &str| args.lines().any(|value| value == line);
+        let first_line =
+            |path: &Path| fs::read_to_string(path.with_file_name("sizes")).unwrap().split_whitespace().next().map(String::from);
+
+        // A first run below 2 KB has no profile for speed-profile, so the compile verifies the classes.
+        folder.run("a", 100, &record);
+        let listed = list(&args);
+        assert!(has(&listed, "--compiler-filter=verify"));
+        assert!(!listed.lines().any(|value| value.starts_with("--profile-file=")));
+        let first = folder.open("a").apk.unwrap();
+        assert_eq!(first_line(&first).as_deref(), Some("0"));
+
+        // A later small profile does not compile again.
+        folder.run("a", 150, &record);
+        assert_eq!(folder.open("a").apk.unwrap(), first);
+
+        // With 2 KB the next compile uses the profile and speed-profile.
+        fs::remove_file(&args).unwrap();
+        folder.run("a", 4000, &record);
+        let listed = list(&args);
+        assert!(has(&listed, "--compiler-filter=speed-profile"));
+        let profile = folder.open("a").profile;
+        assert!(has(&listed, &format!("--profile-file={}", profile.display())));
+        let second = folder.open("a").apk.unwrap();
+        assert!(second != first);
+        assert_eq!(first_line(&second).as_deref(), Some("4000"));
+    }
+
+    #[test]
+    fn a_missing_profile_compiles_with_verify() {
+        let folder = Folder::new("no-profile");
+        let odex = folder.open("a");
+        odex.clean().unwrap();
+        assert!(!odex.profile.exists());
+        drop(odex.spawn(&dex2oat_command(DEX2OAT_OK), "0").unwrap());
+        folder.wait();
+        assert!(folder.open("a").apk.is_some());
     }
 
     #[test]
@@ -948,7 +1044,7 @@ mod tests {
         odex.clean().unwrap();
         fs::write(&odex.profile, vec![0; 4000]).unwrap();
         fs::remove_dir_all(&publish).unwrap();
-        let command = ["sh", "-c", DEX2OAT_OK, "dex2oat", "--class-loader-context=PCL[];PCL[framework.jar]"].map(String::from);
+        let command = dex2oat_command(DEX2OAT_OK);
         drop(odex.spawn(&command, "0").unwrap());
         folder.wait();
         assert!(fs::read_to_string(folder.0.join("odex/log")).unwrap().contains("using internal storage"));
